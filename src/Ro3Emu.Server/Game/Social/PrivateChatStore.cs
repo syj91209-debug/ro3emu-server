@@ -88,6 +88,15 @@ public sealed partial class PrivateChatStore : BackgroundService
             return [.. _lines.Where(l => l.To == to && l.From == from && !l.Delivered && l.Time >= cutoff).Select(ToMessage)];
     }
 
+    /// <summary>Every whisper to <paramref name="to"/> not yet marked delivered, from anyone, oldest first: the inbox of a
+    /// role that never logs in (the AI persona, Game/AiOps).</summary>
+    public List<TextChatMessage> UndeliveredTo(long to, int count)
+    {
+        long cutoff = Cutoff;
+        lock (_sync)
+            return [.. _lines.Where(l => l.To == to && !l.Delivered && l.Time >= cutoff).Take(Math.Max(1, count)).Select(ToMessage)];
+    }
+
     public void MarkDelivered(long to, string messageId)
     {
         lock (_sync)
