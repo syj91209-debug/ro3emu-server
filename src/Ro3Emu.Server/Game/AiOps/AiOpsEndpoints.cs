@@ -98,7 +98,8 @@ public static partial class AiOpsEndpoints
         {
             string id = await mail.SendRawOnceAsync(body.Role, body.Title!.Trim(), body.Content?.Trim() ?? "", items,
                 KeyPrefix + body.Key, _ => { });
-            LogMailed(log, body.Role, body.Key!, string.Join(',', items.Select(i => $"{i.Entry}x{i.Count}")), id);
+            if (log.IsEnabled(LogLevel.Information))
+                LogMailed(log, body.Role, body.Key!, string.Join(',', items.Select(i => $"{i.Entry}x{i.Count}")), id);
             return Results.Json(new { id });
         }
         catch (ArgumentException e) { return Results.BadRequest(e.Message); }
@@ -129,6 +130,7 @@ public static partial class AiOpsEndpoints
     [LoggerMessage(Level = LogLevel.Information, Message = "AI persona whispered role {Role} (online {Pushed})")]
     private static partial void LogReplied(ILogger logger, long role, bool pushed);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "AI persona mailed role {Role} grant {Key}: {Items} (letter {Letter})")]
+    [LoggerMessage(Level = LogLevel.Information, SkipEnabledCheck = true,
+        Message = "AI persona mailed role {Role} grant {Key}: {Items} (letter {Letter})")]
     private static partial void LogMailed(ILogger logger, long role, string key, string items, string letter);
 }
