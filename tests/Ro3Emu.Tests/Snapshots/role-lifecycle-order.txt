@@ -22,7 +22,7 @@ Load (23)
   210: TavernService.Load
   220: PowerService.Prime
   230: CharacterService.Refresh
-Login (65)
+Login (66)
   10: ChatService.OnRoleEntered [checkpoint]
   20: SeasonService.Login [checkpoint]
   30: CharacterService.SendLoginSync [checkpoint]
@@ -88,6 +88,7 @@ Login (65)
   620: WorldCoreService.Login [checkpoint]
   630: TavernService.Login [checkpoint]
   640: MountService.UseHeldVouchers
+  650: AiPersona.Befriend
 LoginKeys (9)
   10: PronteraDefenseService.LoginKeys
   20: NewActivityService.LoginKeys

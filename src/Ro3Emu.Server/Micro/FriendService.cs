@@ -16,7 +16,8 @@ public sealed class FriendService(AccountStore accounts, SocialOwnerCache cache,
     SessionRegistry sessions, MicroSessions micro, ILogger<FriendService> log) : IMicroService
 {
     /// <summary>PublicParamConfig FriendsMaxNum / FriendsRequestSaveNumMaxNum (the client only displays them).</summary>
-    private const int MaxFriends = 500, MaxApplicants = 50;
+    internal const int MaxFriends = 500;
+    private const int MaxApplicants = 50;
 
     public string Name => "FriendService";
     public MicroAdmission Admission => MicroAdmission.SelfManaged;

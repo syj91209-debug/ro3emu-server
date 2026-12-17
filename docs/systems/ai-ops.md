@@ -1,0 +1,59 @@
+# AI operator channel (fork addition)
+
+**Not original behavior.** The original game had no such character. This fork adds it so that an operator tool (an
+LLM harness on the same machine) can answer players and grant items. Players talk to an in-game character, the
+operator's *persona*. Replies reach them as whispers from it, and items as mail. The feature is off by default.
+
+## Configuration
+
+`Ro3Emu:AiOps` (`AiOpsOptions`):
+
+| Key | Default | Meaning |
+|---|---|---|
+| `Enabled` | `false` | Creates the persona and opens the channel. While off, the endpoints answer 404 and nobody is befriended. |
+| `PersonaName` | `AI助手` | The persona's role name, 2 to 16 characters. A name already taken leaves the realm without a persona (logged). |
+| `MaxReplyLength` | 500 | The longest reply, in characters. |
+| `MaxMailItems` | 5 | The most attachments in one grant. |
+| `MaxItemCount` | 999 | The largest count of one attachment. |
+
+## The persona
+
+| Rule | Where |
+|---|---|
+| A Novice role of the reserved account `bot-ai`, created at the first start with the feature on, at the spawn map's born point. `/sdk/login` refuses the `bot-` prefix, so no client ever plays it. | `AiPersona.EnsureAsync` |
+| At every login (step 650, after every other step), the role is linked as the persona's friend, as if it had accepted an application. Its client is then told with `onFriendAccept`. The link is posted to the loop, and the login does not wait for it. | `AiPersona.Befriend` |
+| Nothing is linked when the two are friends already, when either one blacklisted the other, or when the role's friend list is full (500). A player may remove the persona, and the next login adds it again. | `AiPersona.Linkable` |
+| The persona counts as a friend for the friend-count goals of tasks and achievements. *(Accepted side effect.)* | |
+
+The client lists friends and asks for each friend's missed whispers (`LC_FriendHelper.GetAllFriendChatHistory`), so
+the friendship is what lets a player whisper the persona and read replies sent while offline
+([ChatService](../../src/Ro3Emu.Server/Game/Social/ChatService.cs), the history request).
+
+## Endpoints
+
+These run on the HTTP port, under the operator rule of the other ops tools: a loopback peer, a local Host, no
+forwarding header and the `X-Ro3Emu-Operator` token. Anything else gets a 404 ([security model](security.md)). They
+answer 503 until the persona exists.
+
+| Request | Answer |
+|---|---|
+| `GET /ro3emu/ai/inbox?limit=50` | `[{id, role, name, time, text}]`: whispers to the persona not yet acknowledged, oldest first, at most 200. They are kept with the private chat history for seven days. |
+| `POST /ro3emu/ai/ack` `{"ids":["…"]}` | Marks those lines handled; they leave the inbox. |
+| `POST /ro3emu/ai/reply?role=<id>`, body the text | Whispers the role as the persona. `{pushed:true}` when the role was online. Otherwise the line waits for its history request, like any missed whisper. |
+| `POST /ro3emu/ai/mail` `{role, key, title, content, items:[{entry, count}]}` | Mails the role, once per `key`, and answers `{id}` with the letter id. |
+
+How `/ro3emu/ai/mail` answers:
+
+- A retry with the same key and the same content answers the same letter id and sends nothing new.
+- The same key with other content answers 409.
+- A request over the caps answers 400. So does an unknown role, an unconfigured item, a title over 32 characters, a
+  text over 1000 characters or a key over 64 characters.
+
+Grants go through `MailService.SendRawOnceAsync` with the delivery key `ai/<key>` (see [mail](mail.md)). Every reply
+and grant is logged.
+
+## Open questions (need the real client)
+
+- Does a friend who has never been online show in the friend list?
+- Can a player whisper an offline friend?
+- Does a server-sent whisper display correctly when it carries no `ExtraParam`?

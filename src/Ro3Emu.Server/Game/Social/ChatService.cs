@@ -169,6 +169,28 @@ public sealed partial class ChatService
         }
     }
 
+    /// <summary>
+    /// A whisper the server sends in the name of <paramref name="from"/>, a role that never logs in (the AI persona,
+    /// Game/AiOps): pushed to <paramref name="to"/> when it is online, else kept and handed over on its history request
+    /// for that friend, as a missed whisper. True when it was pushed. On the loop.
+    /// </summary>
+    public async Task<bool> WhisperAsAsync(long from, long to, string content)
+    {
+        var message = new TextChatMessage
+        {
+            MessageId = Interlocked.Increment(ref _nextMessageId).ToString(CultureInfo.InvariantCulture),
+            SenderId = from.ToString(CultureInfo.InvariantCulture), ReceiveId = to.ToString(CultureInfo.InvariantCulture),
+            SendTime = (ulong)_clock.GetUtcNow().ToUnixTimeSeconds(), Content = content,
+        };
+        GameSession? target;
+        lock (_sync) _online.TryGetValue(to, out target);
+        PrivateChats?.Add(message, from, to, delivered: target != null);
+        if (target == null) return false;
+        try { await DownAsync(target, Cmd.NotifyNewText, new NotifyNewTextChatMessage { Msg = message }); }
+        catch (Exception e) when (e is IOException or System.Net.Sockets.SocketException or ObjectDisposedException) { }
+        return true;
+    }
+
     public void OnRoleLeft(GameSession session)
     {
         lock (_sync)

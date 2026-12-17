@@ -241,6 +241,9 @@ public sealed class ServerOptions
     /// <summary>In-process players that populate the towns of a single-player realm (Game/Bots). Off by default.</summary>
     public SoloWorldOptions SoloWorld { get; set; } = new();
 
+    /// <summary>The AI operator's in-game persona (Game/AiOps, docs/systems/ai-ops.md; a fork addition). Off by default.</summary>
+    public Game.AiOps.AiOpsOptions AiOps { get; set; } = new();
+
     /// <summary>Database copies in DataDir/backups (DatabaseBackup).</summary>
     public BackupOptions Backup { get; set; } = new();
 

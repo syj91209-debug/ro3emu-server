@@ -29,6 +29,7 @@ public static class ServerHost
         TerritoryComposition.AddTerritory(builder.Services);
         SocialComposition.AddSocial(builder.Services, options);
         PanelComposition.AddPanel(builder.Services, options);
+        AiOpsComposition.AddAiOps(builder.Services);
         BotComposition.AddBots(builder.Services, options);
 
         var app = builder.Build();
@@ -36,6 +37,7 @@ public static class ServerHost
         CharacterComposition.WireCharacterCore(app);
         SocialComposition.WireChatChannelRule(app);
         CoreComposition.MapServerEndpoints(app);
+        AiOpsComposition.MapAiOps(app);
         WireFeatures(app);
         RegisterGmModules(app);
         PanelComposition.WirePanel(app, options);
