@@ -75,7 +75,9 @@ public static class ClientPatcher
     internal const string MarkerNamespace = "Ro3Emu", MarkerType = "PatchedByRo3Emu";
 
     /// <param name="purchaseUrl">Where the client's purchase links go (<see cref="OpenUrlPatch"/>); null: they open nothing.</param>
-    public static void Patch(string clientDir, string serverBaseUrl, string publicKeyPem, string? hooksDll = null, string? locDll = null, string? purchaseUrl = null)
+    /// <param name="translate">false: the client keeps its own Chinese texts and images (<see cref="Extra"/>).</param>
+    public static void Patch(string clientDir, string serverBaseUrl, string publicKeyPem, string? hooksDll = null, string? locDll = null, string? purchaseUrl = null,
+        bool translate = true)
     {
         var managed = ManagedDir(clientDir);
         string pem = publicKeyPem.Replace("\r\n", "\n").Trim();
@@ -98,7 +100,7 @@ public static class ClientPatcher
         Console.WriteLine($"installed {LocFile}");
 
         ReplaceManaged(clientDir, (file, source, destination) =>
-            RewriteStrings(clientDir, file, source, destination, rules, Extra(file, hooksDll, locDll)));
+            RewriteStrings(clientDir, file, source, destination, rules, Extra(file, hooksDll, locDll, translate)));
 
         var missing = rules.Where(r => r.Hits == 0).Select(r => r.Description).ToList();
         if (missing.Count > 0) throw new InvalidOperationException($"literal not found: {string.Join(" | ", missing)} "
@@ -110,16 +112,18 @@ public static class ClientPatcher
     /// <summary>
     /// The edits a patched DLL gets beyond the literal rewrites. UnityEngine.CoreModule always gets the purchase link
     /// redirect: with no purchase address the publisher's store links open nothing (issue #147).
+    /// Without <paramref name="translate"/> the translation's edits are left out: the text sinks (<see cref="TextSink"/>) and
+    /// the English images (<see cref="ImageSwapPatch"/>); those DLLs then keep their original code.
     /// </summary>
-    internal static Func<ModuleDefinition, string>? Extra(string file, string hooksDll, string locDll) => file switch
+    internal static Func<ModuleDefinition, string>? Extra(string file, string hooksDll, string locDll, bool translate = true) => file switch
     {
         "Assembly-CSharp.dll" => m => RedirectChat(m, hooksDll) + "; " + VoiceStubPatch.Patch(m, hooksDll) + "; " + VoiceEnablePatch.Patch(m)
-            + "; " + TextSink.PatchLanguageGet(m, locDll) + "; " + HudSpritePatch.Patch(m, hooksDll),
+            + (translate ? "; " + TextSink.PatchLanguageGet(m, locDll) : "") + "; " + HudSpritePatch.Patch(m, hooksDll),
         "Happyengine.Base.Runtime.dll" when VerboseLogs => ForceShowLog,
-        "Unity.TextMeshPro.dll" => m => TextSink.PatchTmp(m, locDll, hooksDll),
-        "HUD.dll" => m => TextSink.PatchHud(m, locDll),
-        "HappyEngine.Resource.dll" => m => TextSink.PatchLauncher(m, locDll),
-        "UnityEngine.UI.dll" => m => ImageSwapPatch.Patch(m, hooksDll),
+        "Unity.TextMeshPro.dll" when translate => m => TextSink.PatchTmp(m, locDll, hooksDll),
+        "HUD.dll" when translate => m => TextSink.PatchHud(m, locDll),
+        "HappyEngine.Resource.dll" when translate => m => TextSink.PatchLauncher(m, locDll),
+        "UnityEngine.UI.dll" when translate => m => ImageSwapPatch.Patch(m, hooksDll),
         "UnityEngine.CoreModule.dll" => m => OpenUrlPatch.Patch(m, hooksDll),
         _ => null,
     };

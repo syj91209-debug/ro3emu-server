@@ -24,11 +24,19 @@ public sealed class LocMapBuilder(string language = LocMapBuilder.English)
     /// </summary>
     public const string TraditionalChinese = "zh-TW";
 
+    /// <summary>
+    /// No map: the client draws its own Simplified Chinese texts (the default of RO3Emu.exe). The patcher leaves out the
+    /// text sinks, so nothing is translated.
+    /// </summary>
+    public const string SimplifiedChinese = "zh-CN";
+
+    /// <summary>Whether a map is built for <paramref name="language"/>.</summary>
     public static bool IsSupported(string? language) => language is English or TraditionalChinese;
 
-    /// <summary>The language code as written here ("zh-tw" -> "zh-TW"), or null when it is not one we build.</summary>
+    /// <summary>The language code as written here ("zh-tw" -> "zh-TW"), or null when RO3Emu.exe does not offer it.</summary>
     public static string? Supported(string? language) => language?.ToLowerInvariant() switch
     {
+        "zh-cn" => SimplifiedChinese,
         "en" => English,
         "zh-tw" => TraditionalChinese,
         _ => null,

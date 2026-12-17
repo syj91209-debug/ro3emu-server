@@ -126,7 +126,7 @@ internal static class Flows
     private static GameDataExport.Options ExportOptions(bool icons)
     {
         var last = Stopwatch.StartNew();
-        var language = TextLanguage();
+        var language = MapLanguage();
         return new GameDataExport.Options
         {
             Language = language,
@@ -164,8 +164,20 @@ internal static class Flows
         return result;
     }
 
-    /// <summary>The language of the in-game text map: "en" unless --lang (remembered in the settings) chose another.</summary>
-    internal static string TextLanguage() => LocMapBuilder.Supported(Settings.Load().Language) ?? LocMapBuilder.English;
+    /// <summary>
+    /// The language of the in-game texts: zh-CN, the client's own texts, unless --lang (remembered in the settings) chose
+    /// a translation.
+    /// </summary>
+    internal static string TextLanguage() => LocMapBuilder.Supported(Settings.Load().Language) ?? LocMapBuilder.SimplifiedChinese;
+
+    /// <summary>Whether the client's texts are translated: a map is copied next to the game and the text sinks are patched in.</summary>
+    internal static bool Translated() => TextLanguage() != LocMapBuilder.SimplifiedChinese;
+
+    /// <summary>
+    /// The language of data/loc_en.tsv. The export always writes a map (it is one of its files); when the texts are not
+    /// translated it is the English one, so a later --lang en finds it ready.
+    /// </summary>
+    private static string MapLanguage() => Translated() ? TextLanguage() : LocMapBuilder.English;
 
     /// <summary>Our translations into <paramref name="language"/>, embedded in RO3Emu.exe, in file name order.</summary>
     public static List<string> Translations(string language = LocMapBuilder.English)
@@ -385,7 +397,8 @@ internal static class Flows
     internal static void PatchClient(string client, string serverUrl, string pem, string? purchaseUrl)
     {
         Ui.Step("Patching the game for this server");
-        try { Quiet(() => { ClientPatcher.Patch(client, serverUrl, pem, HooksDll, LocDll, purchaseUrl); return 0; }); }
+        bool translate = Translated();
+        try { Quiet(() => { ClientPatcher.Patch(client, serverUrl, pem, HooksDll, LocDll, purchaseUrl, translate); return 0; }); }
         catch (UnauthorizedAccessException e)
         {
             throw new SetupException("The game folder cannot be written: " + e.Message,
@@ -395,19 +408,21 @@ internal static class Flows
         {
             throw new SetupException("A game file is in use: " + e.Message, "Close the game, then run RO3Emu.exe again.");
         }
-        var map = Path.Combine(SetupHome.DataDir, "loc_en.tsv");
-        if (File.Exists(map))
-        {
-            var target = Path.Combine(client, "ro3emu", "loc_en.tsv");
-            bool ours = !File.Exists(target) || File.ReadLines(target).FirstOrDefault()?.StartsWith(ClientPatcher.GeneratedLocHeader, StringComparison.Ordinal) == true;
-            if (ours)
-            {
-                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                File.Copy(map, target, overwrite: true);
-            }
-        }
+        if (translate) CopyLocMap(client);
         Ui.Ok($"the game now connects to {serverUrl} (RO3Emu.exe restore undoes this)");
         Ui.Warn("Do not use the Genesis launcher to repair this game folder while playing on RO3Emu: it undoes the patch.");
+    }
+
+    /// <summary>data/loc_en.tsv next to the game, where Ro3Loc reads it; a hand-made map there is kept.</summary>
+    private static void CopyLocMap(string client)
+    {
+        var map = Path.Combine(SetupHome.DataDir, "loc_en.tsv");
+        if (!File.Exists(map)) return;
+        var target = Path.Combine(client, "ro3emu", "loc_en.tsv");
+        bool ours = !File.Exists(target) || File.ReadLines(target).FirstOrDefault()?.StartsWith(ClientPatcher.GeneratedLocHeader, StringComparison.Ordinal) == true;
+        if (!ours) return;
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+        File.Copy(map, target, overwrite: true);
     }
 
     /// <summary>Runs patcher code whose Console output belongs in the log, not on the player's screen.</summary>
@@ -442,7 +457,7 @@ internal static class Flows
         return 0;
     }
 
-    /// <summary>Contacts someone else's server and patches the game for it (its gate key, our English texts).</summary>
+    /// <summary>Contacts someone else's server and patches the game for it (its gate key, the texts of --lang).</summary>
     internal static async Task PrepareJoinAsync(string client, string serverUrl, string? purchaseUrl = null)
     {
         Ui.Step($"Contacting {serverUrl}");
@@ -471,6 +486,7 @@ internal static class Flows
     /// for (the export has just built the map from the same sources, with the developer queue the map-only build lacks).</param>
     internal static void EnsureLocMap(string client, bool languageChangeOnly = false)
     {
+        if (!Translated()) return; // the client's own texts: the patch reads no map
         var map = Path.Combine(SetupHome.DataDir, "loc_en.tsv");
         var language = TextLanguage();
         var sources = GameDataExport.LocSourceFiles(client, language);
