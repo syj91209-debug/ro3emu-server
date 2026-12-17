@@ -99,7 +99,11 @@ public static partial class AiOpsEndpoints
             string id = await mail.SendRawOnceAsync(body.Role, body.Title!.Trim(), body.Content?.Trim() ?? "", items,
                 KeyPrefix + body.Key, _ => { });
             if (log.IsEnabled(LogLevel.Information))
-                LogMailed(log, body.Role, body.Key!, string.Join(',', items.Select(i => $"{i.Entry}x{i.Count}")), id);
+            {
+                // A local, not an argument: CA1873 does not see this guard around a static generated log method.
+                string granted = string.Join(',', items.Select(i => $"{i.Entry}x{i.Count}"));
+                LogMailed(log, body.Role, body.Key!, granted, id);
+            }
             return Results.Json(new { id });
         }
         catch (ArgumentException e) { return Results.BadRequest(e.Message); }
