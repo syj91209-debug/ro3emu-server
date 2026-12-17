@@ -231,6 +231,19 @@ public sealed class ClientPatcherTests : IDisposable
         Assert.Equal(releaseDll, ClientPatcher.FindDevBuild(baseDir, "Ro3Emu.ClientHooks", "Ro3Emu.ClientHooks.dll"));
     }
 
+    [Theory]
+    [InlineData("Unity.TextMeshPro.dll")]
+    [InlineData("HUD.dll")]
+    [InlineData("HappyEngine.Resource.dll")]
+    [InlineData("UnityEngine.UI.dll")]
+    public void WithoutTranslationTheTextAndImageDllsKeepTheirCode(string file)
+    {
+        // --lang zh-CN: the client's own texts and images, so the text sinks and the English images are not patched in.
+        Assert.Contains(file, ClientPatcher.PatchedFiles);
+        Assert.NotNull(ClientPatcher.Extra(file, "hooks.dll", "loc.dll"));
+        Assert.Null(ClientPatcher.Extra(file, "hooks.dll", "loc.dll", translate: false));
+    }
+
     private sealed class StubResourceAssembly(string resourceName, byte[] payload) : System.Reflection.Assembly
     {
         public override Stream? GetManifestResourceStream(string name) =>

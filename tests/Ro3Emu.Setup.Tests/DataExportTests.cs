@@ -297,14 +297,23 @@ public class DataExportTests
     }
 
     [Theory]
+    [InlineData("zh-cn", "zh-CN")]
+    [InlineData("zh-CN", "zh-CN")]
     [InlineData("en", "en")]
     [InlineData("EN", "en")]
     [InlineData("zh-tw", "zh-TW")]
     [InlineData("zh-TW", "zh-TW")]
     [InlineData("fr", null)]
     [InlineData(null, null)]
-    public void OnlyEnglishAndTraditionalChineseAreSupportedLanguages(string? given, string? expected) =>
+    public void SimplifiedChineseEnglishAndTraditionalChineseAreTheSupportedLanguages(string? given, string? expected) =>
         Assert.Equal(expected, LocMapBuilder.Supported(given));
+
+    [Fact]
+    public void SimplifiedChineseHasNoMap()
+    {
+        Assert.False(LocMapBuilder.IsSupported(LocMapBuilder.SimplifiedChinese));
+        Assert.True(LocMapBuilder.IsSupported(LocMapBuilder.English));
+    }
 
     [Fact]
     public void EmbeddedTraditionalChineseTranslationsAreWellFormed()

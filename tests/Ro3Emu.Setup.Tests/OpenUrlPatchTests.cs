@@ -137,6 +137,7 @@ public sealed class OpenUrlPatchTests : IDisposable
         Assert.NotNull(extra);
         using var core = CoreModule();
         Assert.Equal("Application.OpenURL -> UrlRewrite.Open", extra(core.MainModule));
+        Assert.NotNull(ClientPatcher.Extra("UnityEngine.CoreModule.dll", HooksDll(), "Ro3Emu.Loc.dll", translate: false));
     }
 
     [Theory]
