@@ -274,6 +274,7 @@ body[data-phase="error"] .status-text span{color:var(--rose-ink)}
 .btn:disabled{opacity:.45}
 .field.repair{display:flex;align-items:center;gap:20px}
 .field.repair .hint{margin-top:0}
+select.btn{font-family:inherit;color:var(--ink);border:0}
 .sheet-foot{display:flex;align-items:center;justify-content:space-between;padding-top:16px;border-top:1px solid var(--line);font-size:12.5px;color:var(--soft)}
 
 /* ---------- toast (mock host only) ---------- */

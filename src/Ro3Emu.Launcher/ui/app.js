@@ -2,7 +2,8 @@
    Host -> UI messages (LauncherController, Ro3EmuController): state, progress, server, settings, news, hero, notes, shortcuts, uninstall, toast.
    UI -> host commands: ready, primary, pause, repair, changeDir, openDir, shortcuts, notesSeen, uninstall, window, openUrl, panel
    (the title bar's Web panel entry, settings.panel: state open | start | checking | unavailable, url, hint);
-   RO3Emu mode (settings.mode "ro3emu") also: later, host, join, stopServer, and its own phases nogame, gameupdate,
+   RO3Emu mode (settings.mode "ro3emu") also: later, host, join, stopServer, language (settings.language: zh-CN | en |
+   zh-TW, the game's texts as RO3Emu.exe --lang sets them), and its own phases nogame, gameupdate,
    appupdate, working. ?app=ro3emu runs the RO3Emu mode mock (see createRo3EmuMock).
    Inside the launcher the host is WebView2 (window.chrome.webview); in a plain browser a mock host simulates the flow:
    ?mock=install|update|ready|downloading|installing|repair|offline|error|checking|running (default update),
@@ -439,6 +440,9 @@
       : "Checks every game file and downloads only what is missing or damaged. Your settings and screenshots are kept.";
     $("set-uninstall").disabled = busy || S.phase === "checking";
     $("set-friends-field").hidden = !app;
+    $("set-lang-field").hidden = !app;
+    $("set-lang").value = st.language || "zh-CN";
+    $("set-lang").disabled = busy || S.phase === "checking";
     $("set-friends").disabled = busy || !st.dir;
     $("set-server-field").hidden = !(app && st.serverRunning);
     $("set-server-text").textContent = st.serverKind === "host" ? "Hosting for friends. Characters are saved in " + (st.dataDir || "the data folder") + "."
@@ -581,6 +585,7 @@
       else send({ cmd: "changeDir" });
     });
     $("set-friends").addEventListener("click", openFriends);
+    $("set-lang").addEventListener("change", function () { send({ cmd: "language", value: this.value }); });
     $("set-server-stop").addEventListener("click", function () { send({ cmd: "stopServer" }); closeSettings(); });
     $("friends-x").addEventListener("click", closeFriends);
     $("friends").addEventListener("mousedown", function (e) { if (e.target === this) closeFriends(); });
@@ -786,12 +791,12 @@
     var timers = [];
     function later(ms, fn) { timers.push(setTimeout(fn, ms)); }
     function emit(m) { setTimeout(function () { handle(JSON.parse(JSON.stringify(m))); }, 0); }
-    var m = { dir: "D:\\Games\\Ragnarok3\\ROO_PC", running: false, kind: null, phase: "checking" };
+    var m = { dir: "D:\\Games\\Ragnarok3\\ROO_PC", running: false, kind: null, phase: "checking", language: "zh-CN" };
     function settings() {
       return { type: "settings", mode: "ro3emu", dir: mode === "nogame" ? "" : m.dir, launcher: "1.0.20", serverName: "RO3Emu",
         links: [{ label: "GitHub", url: "https://github.com/aethai/ro3emu-server", icon: "code" }, { label: "Discord", url: "https://discord.gg/vVkcvMFKy3", icon: "chat" }],
         canUninstall: false, lanAddress: "192.168.1.20", serverRunning: m.running, serverKind: m.kind, dataDir: "D:\\RO3Emu\\data",
-        panel: panel() };
+        language: m.language, panel: panel() };
     }
     // the Web panel entry: the joined server's (found, still looking, or not shared: &webpanel=0), else the local server's
     function panel() {
@@ -897,6 +902,7 @@
             else if (pn.state === "start") toast("Your server is not running. Press Play to start it, then open the web panel.");
             break;
           case "stopServer": m.running = false; m.kind = null; emit(settings()); server(); ready(); break;
+          case "language": m.language = c.value; emit(settings()); toast("Game language saved. It applies the next time you press Play or join a server."); break;
           case "pause": timers.forEach(clearTimeout); state(m.phase === "updating" ? "nogame" : m.phase, "Paused. Downloaded parts are kept; continue any time.", "Download paused"); break;
           case "openUrl": toast("Opens in your browser: " + c.url); break;
           case "changeDir": toast("Opens the folder picker"); break;
