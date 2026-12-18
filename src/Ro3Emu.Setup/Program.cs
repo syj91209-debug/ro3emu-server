@@ -38,12 +38,7 @@ internal static class Program
         if (options.Yes) Ui.Interactive = false;
         if (options.Language != null)
         {
-            try
-            {
-                var settings = Settings.Load();
-                settings.Language = options.Language;
-                settings.Save();
-            }
+            try { Flows.SaveTextLanguage(options.Language); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
                 SetupLog.Write("settings: " + e.Message);

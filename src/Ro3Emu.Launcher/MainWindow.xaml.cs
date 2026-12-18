@@ -52,11 +52,17 @@ public partial class MainWindow : Window
     {
         if (running)
         {
-            _tray ??= new TrayIcon(_exePath, _config.ServerName + " Launcher", ShowFromTray, Close);
+            bool app = _config.IsRo3EmuMode;
+            _tray ??= new TrayIcon(_exePath, ShowFromTray, Close);
+            // in the language of the moment: Settings → Language can change it between two games
+            _tray.Tip = $"{_config.ServerName} {LauncherTexts.Pick(app, "Launcher", "启动器", "啟動器")}";
+            _tray.ShowText = LauncherTexts.Pick(app, "Show launcher", "显示启动器", "顯示啟動器");
+            _tray.ExitText = LauncherTexts.Pick(app, "Exit", "退出", "結束");
             _tray.Visible = true;
             Hide();
-            _tray.ShowBalloon(_config.ServerName, _config.IsRo3EmuMode
-                ? "RO3Emu waits here while you play. Exiting it stops your server."
+            _tray.ShowBalloon(_config.ServerName, app
+                ? LauncherTexts.Pick(app, "RO3Emu waits here while you play. Exiting it stops your server.",
+                    "你玩游戏时，RO3Emu 会在这里等候。退出它会停止你的服务器。", "你玩遊戲時，RO3Emu 會在這裡等候。結束它會停止你的伺服器。")
                 : "The launcher waits here while you play.");
         }
         else
@@ -83,7 +89,10 @@ public partial class MainWindow : Window
         }
         catch (WebView2RuntimeNotFoundException)
         {
-            var answer = MessageBox.Show("The launcher needs the Microsoft Edge WebView2 Runtime, which is not installed on this PC.\n\nOpen the download page?",
+            var answer = MessageBox.Show(LauncherTexts.Pick(_config.IsRo3EmuMode,
+                    "The launcher needs the Microsoft Edge WebView2 Runtime, which is not installed on this PC.\n\nOpen the download page?",
+                    "启动器需要 Microsoft Edge WebView2 Runtime，但这台电脑上没有安装。\n\n要打开下载页面吗？",
+                    "啟動器需要 Microsoft Edge WebView2 Runtime，但這台電腦上沒有安裝。\n\n要開啟下載頁面嗎？"),
                 "RO3Emu", MessageBoxButton.YesNo, MessageBoxImage.Warning);
             if (answer == MessageBoxResult.Yes) OpenExternal("https://go.microsoft.com/fwlink/p/?LinkId=2124703");
             Application.Current.Shutdown();

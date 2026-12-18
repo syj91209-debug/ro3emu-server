@@ -21,10 +21,9 @@ public sealed class TrayIcon : IDisposable
     readonly Action _show;
     readonly Action _exit;
     readonly uint _taskbarCreated;
-    readonly string _tip;
     bool _added;
 
-    public TrayIcon(string exePath, string tip, Action show, Action exit)
+    public TrayIcon(string exePath, Action show, Action exit)
     {
         _show = show;
         _exit = exit;
@@ -34,8 +33,14 @@ public sealed class TrayIcon : IDisposable
         _icon = ExtractIcon(IntPtr.Zero, exePath, 0);
         if (_icon == IntPtr.Zero || _icon == new IntPtr(1)) _icon = LoadIcon(IntPtr.Zero, new IntPtr(32512)); // IDI_APPLICATION
         _taskbarCreated = RegisterWindowMessage("TaskbarCreated");
-        _tip = tip;
     }
+
+    /// <summary>The icon's tooltip; set before it shows (<see cref="Visible"/>).</summary>
+    public string Tip { get; set; } = "";
+
+    /// <summary>The right-click menu's entries.</summary>
+    public string ShowText { get; set; } = "Show launcher";
+    public string ExitText { get; set; } = "Exit";
 
     public bool Visible
     {
@@ -67,7 +72,7 @@ public sealed class TrayIcon : IDisposable
         uFlags = flags,
         uCallbackMessage = WM_APP_TRAY,
         hIcon = _icon,
-        szTip = _tip,
+        szTip = Tip,
         szInfo = "",
         szInfoTitle = "",
     };
@@ -93,8 +98,8 @@ public sealed class TrayIcon : IDisposable
     void ShowMenu()
     {
         IntPtr menu = CreatePopupMenu();
-        AppendMenu(menu, MF_STRING, CmdShow, "Show launcher");
-        AppendMenu(menu, MF_STRING, CmdExit, "Exit");
+        AppendMenu(menu, MF_STRING, CmdShow, ShowText);
+        AppendMenu(menu, MF_STRING, CmdExit, ExitText);
         GetCursorPos(out var point);
         SetForegroundWindow(_window.Handle); // so the menu closes when the player clicks elsewhere
         int chosen = TrackPopupMenu(menu, TPM_RIGHTBUTTON | TPM_RETURNCMD, point.X, point.Y, 0, _window.Handle, IntPtr.Zero);

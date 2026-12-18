@@ -120,6 +120,9 @@ public sealed class Ro3EmuController : ILauncherController, IUiSink
                 await StopServerAsync();
                 await CheckAsync();
                 break;
+            case "language":
+                SetLanguage(Text(message, "value"));
+                break;
             case "shortcuts":
                 CreateShortcuts(Flag(message, "desktop"), Flag(message, "startMenu"));
                 break;
@@ -168,8 +171,32 @@ public sealed class Ro3EmuController : ILauncherController, IUiSink
             serverRunning = _server != null,
             serverKind = _serverKind,
             dataDir = SetupHome.DataDir,
+            language = Flows.TextLanguage(),
             panel = PanelBody(),
         });
+    }
+
+    /// <summary>
+    /// Settings → Language: remembered as RO3Emu.exe --lang remembers it, not while a flow runs (it reads the language as it
+    /// goes). The page switches at once (ui/i18n.js); the game at the next Play (a server started for it:
+    /// <see cref="EnsureServerAsync"/>) or join, which patches the game for it.
+    /// </summary>
+    void SetLanguage(string? language)
+    {
+        string? note = null;
+        if (!_busy)
+        {
+            try
+            {
+                if (Flows.SaveTextLanguage(language)) note = "Language saved. The game's texts change the next time you press Play or join a server.";
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                note = "The language could not be saved: " + e.Message;
+            }
+        }
+        PostSettings(); // the language in force, also when this one was refused: the page switches to it
+        if (note != null) Toast(note); // after the settings, so the page shows it in the new language
     }
 
     void PostState(string phase, string? message = null, string? title = null, object? link = null)
@@ -316,8 +343,9 @@ public sealed class Ro3EmuController : ILauncherController, IUiSink
     /// <summary>The server Play or Host needs: the running one when it fits, else game data, then a new server.</summary>
     async Task<Flows.LocalServer> EnsureServerAsync(string client, string kind, string? publicAddress, IReadOnlyList<string> gms)
     {
-        // Hosting again with another address or other GM accounts needs a server started with them.
-        string setup = kind == "host" ? $"{publicAddress}|{string.Join(',', gms)}" : "";
+        // Hosting again with another address or other GM accounts needs a server started with them, and another game
+        // language a new patch, which only a server start applies (Flows.StartServerAsync).
+        string setup = (kind == "host" ? $"{publicAddress}|{string.Join(',', gms)}" : "") + "|" + Flows.TextLanguage();
         if (_server is { } running && _serverKind == kind && _serverSetup == setup && running.Process is not { HasExited: true }) return running;
         await StopServerAsync();
         _unit = "items";
@@ -326,6 +354,7 @@ public sealed class Ro3EmuController : ILauncherController, IUiSink
         {
             Flows.CheckClient(client, needExport: true);
             Flows.EnsureGameData(client, force: false);
+            Flows.EnsureLocMap(client, languageChangeOnly: true); // the game language may have changed since the export
         });
         _unit = "none";
         _serverStarting = true;

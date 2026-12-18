@@ -17,10 +17,11 @@ The launcher:
 Log in with any account name and password: the account is created on first login.
 The server runs while the launcher is open (it waits in the tray while you play);
 exiting the launcher stops it. Settings > Play with friends hosts a server for
-friends or joins someone else's. Web panel (top right) opens the server's web
-panel in your browser: your account, characters, rankings and, for GM accounts,
-the admin area. The launcher updates itself from RO3Emu's releases and shows
-what changed.
+friends or joins someone else's. Settings > Language shows the launcher and the
+game in Simplified Chinese (the game's own texts), English or Traditional
+Chinese. Web panel (top right) opens the server's web panel in your browser:
+your account, characters, rankings and, for GM accounts, the admin area. The
+launcher updates itself from RO3Emu's releases and shows what changed.
 
 RO3Emu.exe does the same from a console window, and more:
   RO3Emu.exe                       play on your own server (press Q to stop it)

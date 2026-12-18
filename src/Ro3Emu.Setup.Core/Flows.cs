@@ -170,6 +170,19 @@ internal static class Flows
     /// </summary>
     internal static string TextLanguage() => LocMapBuilder.Supported(Settings.Load().Language) ?? LocMapBuilder.SimplifiedChinese;
 
+    /// <summary>
+    /// Remembers the language of the in-game texts in RO3Emu.settings.json (--lang, the launcher's Game language); the next
+    /// start or join patches the game for it. False, and nothing saved, for a language RO3Emu does not offer.
+    /// </summary>
+    internal static bool SaveTextLanguage(string? language)
+    {
+        if (LocMapBuilder.Supported(language) is not { } supported) return false;
+        var settings = Settings.Load();
+        settings.Language = supported;
+        settings.Save();
+        return true;
+    }
+
     /// <summary>Whether the client's texts are translated: a map is copied next to the game and the text sinks are patched in.</summary>
     internal static bool Translated() => TextLanguage() != LocMapBuilder.SimplifiedChinese;
 
