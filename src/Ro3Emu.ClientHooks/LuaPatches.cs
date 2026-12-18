@@ -39,6 +39,8 @@ namespace Ro3Emu.ClientHooks
     /// <item>LC_TriggerAreaManager_AreaData compares areaId, reason and callback object in addition to mapId so multi-area maps do not drop cutscene triggers (TriggerAreaFix).</item>
     /// <item>Overhead guild names and emblems follow the original map limits by default and expand to all maps when enabled by the server (GuildOverhead).</item>
     /// <item>Guild statue NPCs get the display component their _iClientAct names, which this build's LC_Unit_NPC drops (NpcActComponents).</item>
+    /// <item>The season pre-heat tab gets its live data and guild top three: LC_DAL_Season registers no handler for the
+    /// 82961 and 82962 replies and nothing sends 82961 (PreheatPanel).</item>
     /// </list>
     /// </summary>
     public static class LuaPatches
@@ -127,6 +129,7 @@ namespace Ro3Emu.ClientHooks
                 NpcActComponents.Install((Obf_R.Obf_Cf)env, global, global.Obf_RuA<Obf_R.Obf_ff>("LC_Unit_NPC")
                     ?? Module(manager, global, "lc_unit_npc"), Module(manager, global, "lua_unitactconfig"));
                 GraphicsEnhancer.Install(global);
+                PreheatPanel.Install(manager, global);
                 // Last: requiring the panel's module pulls in lc_auctionserver and friends, and a throw there must not skip
                 // the installs above.
                 AuctionPanel.Install(Module(manager, global, "ui_sys_dungeon_auctionpanelctrl"));

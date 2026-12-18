@@ -26,7 +26,7 @@ public sealed partial class ActivityRuntimeState
 public sealed partial class AdventureActivityService
 {
     private const int PreCrystal = 1350001;
-    private const int PreCrystalScore = 50_000;
+    internal const int PreCrystalScore = 50_000;
     private readonly SemaphoreSlim _adventureSocialGate = new(1, 1);
 
     /// <summary>Shared Pre progress is durable across roles and server restart, keyed by cycle and realm area.</summary>

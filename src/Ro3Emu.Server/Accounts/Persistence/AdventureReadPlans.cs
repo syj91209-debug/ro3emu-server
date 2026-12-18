@@ -52,6 +52,25 @@ internal sealed class AdventurePreTotalsReadPlan(long activity, long cycle, int 
     }
 }
 
+/// <summary>Each role's donated crystals in one pre-heat cycle, every area and day summed (RankService board 2003).</summary>
+internal sealed class PreDonationByRoleReadPlan(long activity, long cycle) : DbReadPlan
+{
+    internal override int Bytes => 128;
+    internal override string Label => "adventure/pre-donation-by-role";
+    internal override object Execute(SqliteConnection db, SqliteTransaction tx)
+    {
+        using var cmd = DbSql.Command(db, tx, """
+            SELECT role_id, SUM(amount) FROM activity_pre_donation_area
+            WHERE activity_id=$activity AND cycle_start=$cycle GROUP BY role_id
+            """);
+        cmd.Parameters.AddWithValue("$activity", activity); cmd.Parameters.AddWithValue("$cycle", cycle);
+        using var reader = cmd.ExecuteReader();
+        var amounts = new Dictionary<long, long>();
+        while (reader.Read()) amounts[reader.GetInt64(0)] = reader.GetInt64(1);
+        return amounts;
+    }
+}
+
 internal sealed class AdventureEveGlobalReadPlan(long activity, long cycle) : DbReadPlan
 {
     internal override int Bytes => 128;
