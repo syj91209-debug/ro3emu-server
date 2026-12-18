@@ -27,7 +27,7 @@ public sealed partial class GameData(IOptions<ServerOptions> options, ILogger<Ga
     /// static lambda: it gets the tables as its argument.</summary>
     internal T Derived<T>(string key, Func<GameData, T> build) where T : class =>
         (T)(_derived.TryGetValue(key, out var hit) ? hit : _derived.GetOrAdd(key, static (_, s) => s.build(s.self), (self: this, build)));
-    private volatile Dictionary<long, string>? _texts;
+    private volatile TextIndex? _texts;
     private volatile FrozenDictionary<string, Dictionary<string, JsonElement>>? _frozen;
 
     private string Root => options.Value.GameDataDir ?? options.Value.DataDir;
@@ -127,41 +127,82 @@ public sealed partial class GameData(IOptions<ServerOptions> options, ILogger<Ga
         return rows.TryGetValue(id.ToString(), out var row) ? row : null;
     }
 
-    /// <summary>Localized text (Localization_en: id -> {_kDes}); config "names" are arrays of text ids.</summary>
-    public string Text(long id)
+    /// <summary>The client's text tables: id -> {_iID, _kDes} (ConfigExport JSON of Localization_*.luac).</summary>
+    public const string EnglishTable = "Localization_en", ChineseTable = "Localization_zh_CN";
+
+    /// <summary>
+    /// A text as the players see it: <see cref="ChineseTable"/>, the client's own Simplified Chinese, unless
+    /// <see cref="ServerOptions.TextLanguage"/> is en. An id that table lacks, and every id of an export without it (an
+    /// export before format 5), is English. Config "names" are arrays of text ids.
+    /// </summary>
+    public string Text(long id) => Texts().Shown.TryGetValue(id, out var text) ? text : "";
+
+    /// <summary>
+    /// The client's English text (<see cref="EnglishTable"/>) whatever players see: for the rules that read a text's
+    /// wording (a buff that "loses HP", a boss skill that "pulls"), so they hold in every language.
+    /// </summary>
+    public string EnglishText(long id) => Texts().English.TryGetValue(id, out var text) ? text : "";
+
+    private sealed record TextIndex(Dictionary<long, string> Shown, Dictionary<long, string> English);
+
+    private TextIndex Texts() => _texts ?? BuildTexts();
+
+    private TextIndex BuildTexts()
     {
-        var texts = _texts;
-        if (texts == null)
-            lock (_sync)
+        lock (_sync)
+        {
+            if (_texts is { } built) return built;
+            var english = TextTable(EnglishTable);
+            var shown = english;
+            if (!string.Equals(options.Value.TextLanguage, ServerOptions.English, StringComparison.OrdinalIgnoreCase))
             {
-                texts = _texts;
-                if (texts == null)
+                var chinese = TextTable(ChineseTable);
+                if (chinese.Count == 0) LogNoShownTexts(log, ChineseTable);
+                else
                 {
-                    texts = [];
-                    foreach (var (_, row) in Table("Localization_en"))
-                    {
-                        if (row.TryGetProperty("_iID", out var tid) && row.TryGetProperty("_kDes", out var des) && des.ValueKind == JsonValueKind.String)
-                            texts[tid.GetInt64()] = des.GetString()!;
-                    }
-                    _texts = texts; // published only when complete; readers never see a half-built index
+                    shown = new Dictionary<long, string>(english);
+                    foreach (var (id, text) in chinese) shown[id] = text;
                 }
             }
-        return texts.TryGetValue(id, out var text) ? text : "";
+            return _texts = new TextIndex(shown, english); // published only when complete; readers never see a half-built index
+        }
     }
 
-    /// <summary>Text of a field holding [textId, ...].</summary>
+    private Dictionary<long, string> TextTable(string table)
+    {
+        var texts = new Dictionary<long, string>();
+        foreach (var (_, row) in Table(table))
+        {
+            if (row.TryGetProperty("_iID", out var id) && row.TryGetProperty("_kDes", out var des)
+                && des.ValueKind == JsonValueKind.String && des.GetString() is { } text)
+                texts[id.GetInt64()] = text;
+        }
+        return texts;
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning,
+        Message = "No texts in config/{Table}.json: players see the server's texts (NPC names, mail) in English. Export the game data "
+            + "again to show them in Simplified Chinese (./server.sh --reexport, or RO3Emu.exe export)")]
+    private static partial void LogNoShownTexts(ILogger logger, string table);
+
     /// <summary>
-    /// A localized text field [textId, param1, param2, ...]: the text with @{n} replaced by the n-th parameter, as the
-    /// client's GetWordNew does (NPCConfig 7010001 _kName [10470000361, "1"] is "Lv. 1 Ore Vein").
+    /// A localized text field [textId, param1, param2, ...] as players see it (<see cref="Text"/>): the text with @{n}
+    /// replaced by the n-th parameter, as the client's GetWordNew does (NPCConfig 7010001 _kName [10470000361, "1"] is
+    /// "Lv. 1 Ore Vein" in English).
     /// </summary>
     public string TextOf(JsonElement row, string field) => row.TryGetField(field, out var v) ? TextOf(v) : "";
 
     /// <summary>A localized text value [textId, param1, ...] as a config view reads it (a Raw field), placeholders filled.</summary>
-    public string TextOf(JsonElement? value)
+    public string TextOf(JsonElement? value) => Fill(value, english: false);
+
+    /// <summary><see cref="TextOf(JsonElement, string)"/> in English (<see cref="EnglishText"/>), for rules that compare or read the wording.</summary>
+    public string EnglishTextOf(JsonElement row, string field) => row.TryGetField(field, out var v) ? Fill(v, english: true) : "";
+
+    private string Fill(JsonElement? value, bool english)
     {
         if (value is not { ValueKind: JsonValueKind.Array } v || v.GetArrayLength() == 0 || !v[0].TryGetInt64(out var id))
             return "";
-        string text = Text(id);
+        string text = english ? EnglishText(id) : Text(id);
         for (int i = 1; i < v.GetArrayLength(); i++)
         {
             string placeholder = "@{" + i + "}";
@@ -173,12 +214,21 @@ public sealed partial class GameData(IOptions<ServerOptions> options, ILogger<Ga
 
     public string ItemName(long itemId) => Row("ItemConfig", itemId) is { } row ? TextOf(row, "_iName") : "";
 
-    /// <summary>Items whose English name contains <paramref name="text"/> (case-insensitive), best match first.</summary>
-    public IEnumerable<(long Id, string Name)> FindItems(string text) =>
-        Table("ItemConfig").Values
-            .Select(r => (Id: r.GetProperty("_iID").GetInt64(), Name: TextOf(r, "_iName")))
-            .Where(i => i.Name.Contains(text, StringComparison.OrdinalIgnoreCase))
-            .OrderBy(i => i.Name.Length);
+    /// <summary>
+    /// Items whose name as players see it, or whose English name, contains <paramref name="text"/> (case-insensitive),
+    /// the shortest matching name first; each with the name players see.
+    /// </summary>
+    public IEnumerable<(long Id, string Name)> FindItems(string text)
+    {
+        int Match(string name) => name.Contains(text, StringComparison.OrdinalIgnoreCase) ? name.Length : int.MaxValue;
+        return Table("ItemConfig").Values
+            .Select(r => (Id: r.GetProperty("_iID").GetInt64(), Field: r.TryGetField("_iName", out var name) ? name : (JsonElement?)null))
+            .Select(i => (i.Id, Name: TextOf(i.Field), English: Fill(i.Field, english: true)))
+            .Select(i => (i.Id, i.Name, Best: Math.Min(Match(i.Name), Match(i.English))))
+            .Where(i => i.Best != int.MaxValue)
+            .OrderBy(i => i.Best)
+            .Select(i => (i.Id, i.Name));
+    }
 
     /// <summary>JobConfig _kAttri: [[attrIdx, value], ...] base attributes of a career (Novice: Speed 113 = 700).</summary>
     public IReadOnlyDictionary<long, long> JobAttributes(int career)

@@ -6,10 +6,10 @@ namespace Ro3Emu.DataExport;
 
 /// <summary>
 /// Everything the server reads from the client, exported in one go from a client folder into a data folder:
-/// config/ (DataConfig, ComplexConfig and Localization_en tables), sceneeditor/, skills/, nav/, msgtable.tsv, plus
-/// loc_en.tsv (the English map for the client, see <see cref="LocMapBuilder"/>) and export.json (what was exported
-/// from which client). Then the web panel's pictures go into icons/ (<see cref="IconExport"/>), outside the swap: they
-/// are updated in place, file by file, and the server runs without them. Nothing in the client folder is written.
+/// config/ (DataConfig, ComplexConfig, Localization_en and Localization_zh_CN tables), sceneeditor/, skills/, nav/,
+/// msgtable.tsv, plus loc_en.tsv (the English map for the client, see <see cref="LocMapBuilder"/>) and export.json (what
+/// was exported from which client). Then the web panel's pictures go into icons/ (<see cref="IconExport"/>), outside
+/// the swap: they are updated in place, file by file, and the server runs without them. Nothing in the client folder is written.
 /// - **Complete or flagged:** a table that fails to export is an error unless it is a known non-table module
 ///   (<see cref="ExpectedTableFailures"/>); any other failure is listed in the stamp and makes the export incomplete,
 ///   so <see cref="UpToDate"/> says no and the next start exports again (the player sees the warning).
@@ -26,7 +26,7 @@ namespace Ro3Emu.DataExport;
 public static class GameDataExport
 {
     /// <summary>Bumped when the export's output changes, so RO3Emu.exe exports again after an update of itself.</summary>
-    public const int FormatVersion = 4;
+    public const int FormatVersion = 5;
 
     /// <summary>Client modules under the exported folders that are code, not tables: they never export, and that is fine.</summary>
     public static readonly IReadOnlySet<string> ExpectedTableFailures = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Lua_DBManager" };
@@ -254,8 +254,9 @@ public static class GameDataExport
         Tables("Exporting the English texts", Path.Combine(staged, "config"), "Localization_en.luac");
         var scene = Tables("Exporting the maps", Path.Combine(staged, "sceneeditor"), @"Config\SceneEditor");
         var skills = Tables("Exporting the skills", Path.Combine(staged, "skills"), @"Config\Skill");
+        // The server shows its texts (NPC names, mail) from the Chinese table as well (GameData.Text).
+        Tables("Exporting the Chinese texts", Path.Combine(staged, "config"), "Localization_zh_CN.luac");
         var locDir = Path.Combine(work, "loc");
-        Tables("Exporting the Chinese texts", locDir, "Localization_zh_CN.luac");
         if (options.Language == LocMapBuilder.TraditionalChinese) Tables("Exporting the Traditional Chinese texts", locDir, "Localization_zh_TW.luac");
 
         var mapResource = Path.Combine(staged, "config", "MapResource.json");
@@ -284,7 +285,7 @@ public static class GameDataExport
         var target = options.Language == LocMapBuilder.TraditionalChinese
             ? Path.Combine(locDir, "Localization_zh_TW.json")
             : Path.Combine(staged, "config", "Localization_en.json");
-        var loc = BuildLocMap(Path.Combine(locDir, "Localization_zh_CN.json"), target, Path.Combine(staged, "loc_en.tsv"), options);
+        var loc = BuildLocMap(Path.Combine(staged, "config", "Localization_zh_CN.json"), target, Path.Combine(staged, "loc_en.tsv"), options);
 
         foreach (var e in errors.Take(50)) log("  " + e);
         if (failedTables.Count > 0) log($"INCOMPLETE: {failedTables.Count} game table(s) could not be exported: {string.Join(", ", failedTables.Take(20))}");

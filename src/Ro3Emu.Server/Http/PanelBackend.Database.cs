@@ -61,7 +61,7 @@ public sealed partial class PanelBackend
         var byMap = new Dictionary<long, Dictionary<long, (PanelMonsterSummary Monster, int Count, int Respawn)>>();
         foreach (var (npc, spawns) in index)
         {
-            if (!catalog.MonstersById.TryGetValue(npc, out var group) || PanelCatalog.Hidden(group.Rep.Summary.Name)) continue;
+            if (!catalog.MonstersById.TryGetValue(npc, out var group) || catalog.Unfinished(group)) continue;
             foreach (var spawn in spawns)
             {
                 if (!byMap.TryGetValue(spawn.MapId, out var monsters)) byMap[spawn.MapId] = monsters = [];
@@ -131,9 +131,9 @@ public sealed partial class PanelBackend
     // ---------------------------------------------------------------- names the client gives its enums
 
     /// <summary>
-    /// The client's own English for its enums: Localization_en 10100000010.. holds the quality colours, then races,
-    /// elements, sizes and weapon kinds in their id order (TypeConfig names them by these ids). A data set without the
-    /// texts falls back to the same English.
+    /// The client's own words for its enums (in the server's text language): the texts 10100000010.. hold the quality
+    /// colours, then races, elements, sizes and weapon kinds in their id order (TypeConfig names them by these ids). A
+    /// data set without the texts falls back to the English.
     /// </summary>
     private string EnumText(long textId, string fallback) => data.Text(textId) is { Length: > 0 } text ? text : fallback;
 
@@ -189,10 +189,15 @@ public sealed partial class PanelBackend
     private static string Rank(long subType, bool mvp) => mvp || subType == 4 ? "mvp" : subType switch { 3 => "mini", 6 => "boss", _ => "normal" };
 
     /// <summary>A name field [text id, param...] read through a view: the text with @{n} replaced by the n-th value.</summary>
-    private string Name(long[] text)
+    private string Name(long[] text) => FillName(text, data.Text);
+
+    /// <summary>The same name in the client's English, which the (inferred) word rules of the lists read.</summary>
+    private string EnglishName(long[] text) => FillName(text, data.EnglishText);
+
+    private static string FillName(long[] text, Func<long, string> textOf)
     {
         if (text.Length == 0) return "";
-        string name = data.Text(text[0]);
+        string name = textOf(text[0]);
         for (int i = 1; i < text.Length; i++) name = name.Replace("@{" + i.ToString(CultureInfo.InvariantCulture) + "}", text[i].ToString(CultureInfo.InvariantCulture));
         return name;
     }
@@ -202,7 +207,8 @@ public sealed partial class PanelBackend
     private static partial Regex ColourMark();
 
     /// <summary>(inferred) The developers' own monster rows ("Test Death", "3D Bounding Box Test", "Magic Circle_Empty",
-    /// "Blank NPC"): no player meets them, so the database leaves them out, as it does rows of level 0.</summary>
+    /// "Blank NPC", matched on the English name): no player meets them, so the database leaves them out, as it does rows of
+    /// level 0.</summary>
     [GeneratedRegex(@"\btest\b|_|\bblank npc\b", RegexOptions.IgnoreCase)]
     private static partial Regex DeveloperRow();
 

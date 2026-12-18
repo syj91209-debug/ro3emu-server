@@ -276,7 +276,7 @@ internal sealed partial class BuffRuleTables
         else if (row.TryGetProperty("_iDescription", out var desc) && desc.ValueKind == JsonValueKind.Array
                  && desc.GetArrayLength() > 0 && desc[0].TryGetInt64(out long textId))
         {
-            string text = _data.Text(textId);
+            string text = _data.EnglishText(textId); // the patterns read the English wording
             if (!HurtsText().IsMatch(text)) return null;
             if (EveryFirstParameter().IsMatch(text) && desc.GetArrayLength() > 1 && GameData.Number(desc[1]) is { } seconds)
                 interval = (int)Math.Round(seconds * 1000);

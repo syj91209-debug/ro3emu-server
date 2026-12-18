@@ -35,6 +35,15 @@ Open TCP `5380`, `20000` and `33100`, and the voice port if you turn voice on wi
   Linux, an access list of that user, SYSTEM and the Administrators on Windows. Your own scripts send
   that token (`data/operator.token`) to the loopback tools ([GM access](gm-access.md#the-loopback-tool)).
 - **Bug reports from players:** the Feedback button in the game menu or `/bug <text>` in chat ([feedback](feedback.md)), optionally posted to a Discord channel.
+- **Language of the server's texts** (Simplified Chinese by default): the names and texts the server itself sends (NPC
+  and monster names over their heads, item names in mail and in GM replies, the web panel's database) come from the
+  game's own `Localization_zh_CN` table. `Ro3Emu__TextLanguage=en` takes them from its English table
+  (`Localization_en`) instead. The original server's own choice is not in the client, so the default is the emulator's
+  (inferred). An export made by an older RO3Emu has only the English table: the server then warns and shows English
+  until the game data is exported again (`./server.sh --reexport` on Linux; `RO3Emu.exe` exports again by itself at its
+  next start). Players who patched their game to English or Traditional Chinese still see their language, since the
+  patch translates what the server sends. GM item search (`!item`, `!finditem`, the panel's GM tools) takes a name in
+  either language.
 - **Monsters that attack on sight as in RO1** (on by default, as a trial): set `Ro3Emu__Ro1AggressiveMonsters=false` (or
   `"Ro1AggressiveMonsters": false` under `Ro3Emu` in `appsettings.json`) to turn it off. The field monsters whose Ragnarok Online 1
   counterpart is aggressive then attack players they see, like the few that already do. This follows RO1

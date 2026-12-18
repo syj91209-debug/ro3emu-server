@@ -437,6 +437,13 @@ public sealed class PureRulesSyntheticTests : IDisposable
               "90002": { "_iID": 90002, "_kDes": "Takes damage periodically." }
             }
             """),
+            // Shown to players by default; the rules still read the English wording.
+            ("Localization_zh_CN", """
+            {
+              "90001": { "_iID": 90001, "_kDes": "每@{1}秒失去生命。" },
+              "90002": { "_iID": 90002, "_kDes": "持续受到伤害。" }
+            }
+            """),
             ("BuffConfig", """
             {
               "5001": { "_iID": 5001, "_iBuffID": 500, "_iType": 1, "_kLogicData": [5001, 5002] },
@@ -470,5 +477,6 @@ public sealed class PureRulesSyntheticTests : IDisposable
 
         var dot = rules.Periodic[6004];
         Assert.Equal((BuffRuleTables.PeriodicKind.Damage, 1000, true, 2, 3000L), (dot.Kind, dot.IntervalMs, dot.Magic, dot.Element, dot.RatioBp));
+        Assert.Equal("持续受到伤害。", data.Text(90002));
     }
 }

@@ -39,7 +39,8 @@ different ports for it too (`--http-port`, `--micro-port`, `--game-port`, `--pan
 translations; `--lang zh-TW` shows them in Traditional Chinese, from its Taiwan texts (`Localization_zh_TW`) plus our
 translations for what that table lacks. `--lang zh-CN` goes back. The launcher's Settings → Language makes the
 same choice and shows the launcher itself in that language too. It is remembered in `RO3Emu.settings.json` and applies at the next start or join; a new translation builds
-its text map once, then. The few buttons and tips RO3Emu adds to the game are in
+its text map once, then. The names the server sends (NPCs and monsters, items in mail) are the game's Simplified
+Chinese texts too, and follow the same choice: the translation turns them into English or Traditional Chinese. The few buttons and tips RO3Emu adds to the game are in
 English in every language.
 
 **What it changes.** In the game folder: a few DLLs in `ro3_Data\Managed` (the originals are kept in `ro3emu-backup`)

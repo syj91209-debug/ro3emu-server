@@ -45,6 +45,28 @@ public sealed class ServerOptions
 
     public string DataDir { get; set; } = "data";
 
+    /// <summary>
+    /// The language of the texts the server writes for players: NPC names, mail, stall titles, announcements. zh-CN: the
+    /// client's own Simplified Chinese (Localization_zh_CN), the language it draws its own texts in, as RO3Emu.exe's
+    /// default --lang leaves them; en: the client's English (Localization_en). Which table the original server read is
+    /// not in the client; zh-CN matches the texts around them (inferred). A player whose RO3Emu patch translates sees
+    /// these translated too: the patch maps every text the client draws. The web panel and GM commands use the same
+    /// language; rules that read a text's wording read the English whatever this is (GameData.EnglishText).
+    /// </summary>
+    public string TextLanguage { get; set; } = SimplifiedChinese;
+
+    /// <summary>The <see cref="TextLanguage"/> values.</summary>
+    public const string SimplifiedChinese = "zh-CN", English = "en";
+
+    /// <summary>The <see cref="TextLanguage"/> value <paramref name="name"/> names, in any case; null when it names none.</summary>
+    public static string? TextLanguageOf(string? name) =>
+        string.Equals(name, SimplifiedChinese, StringComparison.OrdinalIgnoreCase) ? SimplifiedChinese
+        : string.Equals(name, English, StringComparison.OrdinalIgnoreCase) ? English : null;
+
+    /// <summary>Sets <see cref="TextLanguage"/> to the value it names; a value that names neither table refuses the start.</summary>
+    public void ResolveTextLanguage() => TextLanguage = TextLanguageOf(TextLanguage)
+        ?? throw new ArgumentOutOfRangeException(nameof(TextLanguage), TextLanguage, "Ro3Emu:TextLanguage must be zh-CN or en.");
+
     /// <summary>Story dungeons whose encounter scripts are not in the client use the reconstructed waves in
     /// Reconstructed/dungeon-monsters.json (inferred, marked "odtworzone"); off refuses them as before.</summary>
     public bool ReconstructedDungeons { get; set; } = true;

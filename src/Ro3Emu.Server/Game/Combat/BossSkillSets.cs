@@ -499,14 +499,14 @@ public sealed partial class BossSkillSets(GameData data, BossSkillOptions option
         return effect;
     }
 
-    /// <summary>The show's displacement EffectData (id, time, curve) and the skill's lower-case name and description.</summary>
+    /// <summary>The show's displacement EffectData (id, time, curve) and the skill's lower-case English name and description.</summary>
     private (int Effect, int Ms, string Curve, string Text) Displacement(SkillConfig skill)
     {
         var (effect, time, curve) = CombatService.FindMovementEffect(data, skill.ScriptShow);
         if (effect == 0) return (0, 0, curve, "");
-        string name = skill.Name is [var nameId, ..] ? data.Text(nameId) : "";
+        string name = skill.Name is [var nameId, ..] ? data.EnglishText(nameId) : "";
         string desc = skill.Description is { ValueKind: JsonValueKind.Array } d && d.GetArrayLength() > 0
-            && GameData.Number(d[0]) is { } descId ? data.Text((long)descId) : "";
+            && GameData.Number(d[0]) is { } descId ? data.EnglishText((long)descId) : "";
         return (effect, time, curve, (name + " " + desc).ToLowerInvariant());
     }
 
