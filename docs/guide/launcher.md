@@ -104,6 +104,28 @@ Set `repository` to the public URL of your repository folder and `server` to you
   the last one in `%LOCALAPPDATA%\RO3Emu\hero.cache` for starts without the repository. Use art you have the rights
   to.
 
+### A launcher for one server's players
+
+In RO3Emu mode, `server` turns the app into a launcher for the players of that server: build it with a file like
+
+```json
+{
+  "mode": "ro3emu",
+  // The server's address as RO3Emu.exe join takes it: 203.0.113.10, a host name, host:port or an http(s) URL.
+  "server": "203.0.113.10"
+}
+```
+
+- **Play** joins that server, as Settings → Play with friends → Join does: it patches the game for it and starts it.
+  No game data is exported and no server runs on the player's PC, so the zip needs only `Ro3EmuLauncher.exe` and
+  `client\`.
+- Play with friends is gone, and the server line under the news shows that server online or offline, with its
+  players (`/ro3emu/status`, every 30 seconds).
+- There are no news and no updates from RO3Emu's releases: the launcher in them does not have your `server` built
+  in, so an update would turn your players' launcher back into one that starts its own server. Give them a new zip
+  instead.
+- The Web panel entry is the one of a joined server: `panelUrl` when set, else the panel the server announces.
+
 ## What the player sees
 
 - **Install / Update / Play** in the bottom bar, with the installed and available version, the status, and the

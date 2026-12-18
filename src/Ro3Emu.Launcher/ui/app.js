@@ -4,7 +4,8 @@
    (the title bar's Web panel entry, settings.panel: state open | start | checking | unavailable, url, hint);
    RO3Emu mode (settings.mode "ro3emu") also: later, host, join, stopServer, language (settings.language: zh-CN | en |
    zh-TW, the game's texts as RO3Emu.exe --lang sets them, and this page's: i18n.js), and its own phases nogame,
-   gameupdate, appupdate, working. ?app=ro3emu runs the RO3Emu mode mock (see createRo3EmuMock; &lang=en|zh-TW).
+   gameupdate, appupdate, working. settings.playServer: launcher.json's "server", the one server Play joins (no Play
+   with friends then). ?app=ro3emu runs the RO3Emu mode mock (see createRo3EmuMock; &lang=en|zh-TW, &server=<address>).
    Inside the launcher the host is WebView2 (window.chrome.webview); in a plain browser a mock host simulates the flow:
    ?mock=install|update|ready|downloading|installing|repair|offline|error|checking|running (default update),
    &panel=settings, &notes=1 (What's new), &first=1 (the shortcuts question), &hero=<image url>, &links=0,
@@ -191,6 +192,8 @@
   function isTransfer(phase) { return phase === "updating" || phase === "working"; }
   function serverName() { return (S.settings && S.settings.serverName) || ""; }
   function ro3emuMode() { return !!(S.settings && S.settings.mode === "ro3emu"); }
+  // RO3Emu mode for one server's players: Play joins it, and there is nothing to host or join
+  function playServer() { return ro3emuMode() && S.settings.playServer || null; }
 
   // ---------- formatting ----------
   var MB = 1024 * 1024, GB = MB * 1024;
@@ -336,7 +339,7 @@
     // a host-given action under the status (RO3Emu mode: Later, Pick game folder, Play with friends); else Change folder
     var link = $("status-change");
     if (S.link) { link.hidden = false; link.textContent = t(S.link.text); }
-    else if (ro3emuMode() && p === "ready") { link.hidden = false; link.textContent = t("Play with friends"); }
+    else if (ro3emuMode() && !playServer() && p === "ready") { link.hidden = false; link.textContent = t("Play with friends"); }
     else { link.hidden = p !== "install"; link.textContent = t("Change folder"); }
     $("status-title").textContent = title;
     $("status-sub").textContent = sub;
@@ -537,7 +540,7 @@
       ? "Checks every game file against Genesis' release and fixes what differs. Your settings and screenshots are kept."
       : "Checks every game file and downloads only what is missing or damaged. Your settings and screenshots are kept.");
     $("set-uninstall").disabled = busy || S.phase === "checking";
-    $("set-friends-field").hidden = !app;
+    $("set-friends-field").hidden = !app || !!st.playServer;
     $("set-lang-field").hidden = !app;
     $("set-lang").value = st.language || "zh-CN";
     $("set-lang").disabled = busy || S.phase === "checking";
@@ -680,7 +683,7 @@
     $("status-change").addEventListener("click", function () {
       if (S.link && S.link.cmd === "friends") openFriends();
       else if (S.link) send({ cmd: S.link.cmd });
-      else if (ro3emuMode() && S.phase === "ready") openFriends();
+      else if (ro3emuMode() && !playServer() && S.phase === "ready") openFriends();
       else send({ cmd: "changeDir" });
     });
     $("set-friends").addEventListener("click", openFriends);
@@ -890,17 +893,20 @@
     var timers = [];
     function later(ms, fn) { timers.push(setTimeout(fn, ms)); }
     function emit(m) { setTimeout(function () { handle(JSON.parse(JSON.stringify(m))); }, 0); }
+    var q = new URLSearchParams(location.search);
+    // &server=<address>: a launcher built for one server (launcher.json "server"), Play joins it
+    var playServer = q.get("server") ? "http://" + q.get("server") + ":5380" : null;
     var m = { dir: "D:\\Games\\Ragnarok3\\ROO_PC", running: false, kind: null, phase: "checking",
-      language: new URLSearchParams(location.search).get("lang") || "zh-CN" };
+      language: q.get("lang") || "zh-CN" };
     function settings() {
       return { type: "settings", mode: "ro3emu", dir: mode === "nogame" ? "" : m.dir, launcher: "1.0.20", serverName: "RO3Emu",
         links: [{ label: "GitHub", url: "https://github.com/aethai/ro3emu-server", icon: "code" }, { label: "Discord", url: "https://discord.gg/vVkcvMFKy3", icon: "chat" }],
         canUninstall: false, lanAddress: "192.168.1.20", serverRunning: m.running, serverKind: m.kind, dataDir: "D:\\RO3Emu\\data",
-        language: m.language, panel: panel() };
+        language: m.language, playServer: playServer, panel: panel() };
     }
     // the Web panel entry: the joined server's (found, still looking, or not shared: &webpanel=0), else the local server's
     function panel() {
-      if (m.kind === "join") return m.joinPanel ? { state: "open", url: m.joinPanel }
+      if (m.kind === "join" || playServer) return m.joinPanel ? { state: "open", url: m.joinPanel }
         : m.joinProbing ? { state: "checking", hint: "Looking for the web panel of the server you joined." }
         : { state: "unavailable", hint: "The server you joined has not shared its web panel." };
       return m.running ? { state: "open", url: "http://127.0.0.1:5381" }
@@ -911,6 +917,7 @@
       emit({ type: "state", phase: phase, installed: "1.0.20", remote: remote || "1.0.20", message: message, title: title, link: link });
     }
     function server() {
+      if (playServer) return emit({ type: "server", online: true, players: 12 });
       emit(m.running ? { type: "server", online: true, players: m.kind === "host" ? 3 : 1, label: m.kind === "host" ? "Hosting on 192.168.1.20" : "Your server is running" }
         : { type: "server", online: false, label: "Your server is stopped" });
     }
@@ -919,7 +926,22 @@
         text: "The war warehouse and the Tactics panel, cannons you can reserve and build in the siege, and bolt skills show their projectiles again." },
       { tag: "Release", date: "2026-10-28", url: "https://github.com/aethai/ro3emu-server/releases", title: "v1.0.19: Commander tools" },
       { tag: "Release", date: "2026-10-24", url: "https://github.com/aethai/ro3emu-server/releases", title: "v1.0.18: Survivor Battle" }] };
-    function ready() { state("ready", "Game 2026.10.25.1. " + (m.running ? "Your server is running." : "Play starts your own server on this PC.")); }
+    function ready() {
+      state("ready", "Game 2026.10.25.1. " + (playServer ? "Play connects to " + playServer + "."
+        : m.running ? "Your server is running." : "Play starts your own server on this PC."));
+    }
+    function join(url) {
+      state("working", null, "Contacting " + url);
+      later(1200, function () {
+        m.kind = "join"; m.joinPanel = null; m.joinProbing = true; emit(settings());
+        state("running", "Playing on " + url + ".");
+        later(900, function () {
+          m.joinProbing = false;
+          m.joinPanel = q.get("webpanel") === "0" ? null : url.replace(/:5380$/, ":5381");
+          emit(settings());
+        });
+      });
+    }
     function exportThenPlay(kind) {
       var stages = [["Reading the game scripts", 4120], ["Exporting the game tables", 1494], ["Exporting the walk maps", 212]], i = 0, done = 0;
       state("working", null, "Getting ready");
@@ -952,7 +974,7 @@
     function boot() {
       emit(settings());
       state("checking", "Looking for the game...");
-      emit(NEWS);
+      if (!playServer) emit(NEWS);
       if (mode === "running" || mode === "hosting") { m.running = true; m.kind = mode === "hosting" ? "host" : "local"; emit(settings()); }
       server();
       later(700, function () {
@@ -976,25 +998,15 @@
         switch (c.cmd) {
           case "ready": boot(); break;
           case "primary":
-            if (m.phase === "ready") exportThenPlay("local");
+            if (m.phase === "ready" && playServer) join(playServer);
+            else if (m.phase === "ready") exportThenPlay("local");
             else if (m.phase === "nogame" || m.phase === "gameupdate") download(23.7 * GB, function () { mode = "ready"; emit(settings()); ready(); });
             else if (m.phase === "appupdate") download(96 * MB, function () { toast("RO3Emu restarts into the new version"); });
             else if (m.phase === "error") ready();
             break;
           case "later": ready(); break;
           case "host": exportThenPlay("host"); break;
-          case "join":
-            state("working", null, "Contacting http://" + c.address + ":5380");
-            later(1200, function () {
-              m.kind = "join"; m.joinPanel = null; m.joinProbing = true; emit(settings());
-              state("running", "Playing on http://" + c.address + ":5380.");
-              later(900, function () {
-                m.joinProbing = false;
-                m.joinPanel = new URLSearchParams(location.search).get("webpanel") === "0" ? null : "http://" + c.address + ":5381";
-                emit(settings());
-              });
-            });
-            break;
+          case "join": join("http://" + c.address + ":5380"); break;
           case "panel":
             var pn = panel();
             if (pn.state === "open") toast("Opens in your browser: " + pn.url);

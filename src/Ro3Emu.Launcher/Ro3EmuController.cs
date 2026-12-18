@@ -14,6 +14,7 @@ namespace Ro3Emu.Launcher;
 /// Phases sent to the page: checking, nogame (no game found: download it or pick its folder), gameupdate (the game
 /// does not fit: update it from Genesis' update servers), appupdate (a newer RO3Emu), updating (a download, pausable),
 /// working (export / server start, not pausable), ready (Play), launching, running, error.
+/// With launcher.json "server" it is a launcher for that one server's players (<see cref="_playServer"/>).
 /// </summary>
 public sealed class Ro3EmuController : ILauncherController, IUiSink
 {
@@ -48,6 +49,11 @@ public sealed class Ro3EmuController : ILauncherController, IUiSink
     bool _serverStarting;
     /// <summary>launcher.json "panelUrl": the Web panel entry's address whatever the server (PanelLink.ForLauncher).</summary>
     readonly string? _panelUrl;
+    /// <summary>
+    /// launcher.json "server" (LauncherConfig.PlayServer): the one server Play joins. Then there is no server of the
+    /// player's own, no Play with friends, and no news or update from RO3Emu's releases.
+    /// </summary>
+    readonly string? _playServer;
     /// <summary>The joined server's web panel once found; <see cref="_joinProbing"/> while looking; <see cref="_joinProbe"/> drops an older join's answer.</summary>
     string? _joinedPanel;
     bool _joinProbing;
@@ -58,10 +64,12 @@ public sealed class Ro3EmuController : ILauncherController, IUiSink
     readonly TransferSpeedMeter _meter = new();
     readonly Stopwatch _sinceProgress = Stopwatch.StartNew();
 
-    public Ro3EmuController(string exePath, Action<object> post, Func<string, string?> pickFolder, Action<bool> gameRunningChanged, string? panelUrl = null)
+    public Ro3EmuController(string exePath, Action<object> post, Func<string, string?> pickFolder, Action<bool> gameRunningChanged,
+        string? panelUrl = null, string? playServer = null)
     {
         _exePath = exePath;
         _panelUrl = panelUrl;
+        _playServer = playServer;
         _post = post;
         _pickFolder = pickFolder;
         _gameRunningChanged = gameRunningChanged;
@@ -89,6 +97,7 @@ public sealed class Ro3EmuController : ILauncherController, IUiSink
                     case "appupdate": await UpdateAppAsync(); break;
                     case "nogame": await InstallGameAsync(InstallFlow.SuggestedFolder()); break;
                     case "gameupdate": await InstallGameAsync(Client()!); break;
+                    case "ready" when _playServer != null: await JoinAsync(_playServer); break;
                     case "ready": await PlayAsync("local", null, []); break;
                     case "error" or "offline": await CheckAsync(); break;
                 }
@@ -110,13 +119,13 @@ public sealed class Ro3EmuController : ILauncherController, IUiSink
                 if (Client() is { } dir && Directory.Exists(dir))
                     Process.Start(new ProcessStartInfo("explorer.exe", $"\"{dir}\"") { UseShellExecute = true });
                 break;
-            case "host":
+            case "host" when _playServer == null:
                 if (!_busy) await PlayAsync("host", Text(message, "address"), Text(message, "gm")?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? []);
                 break;
-            case "join":
+            case "join" when _playServer == null:
                 if (!_busy) await JoinAsync(Text(message, "address") ?? "");
                 break;
-            case "stopServer":
+            case "stopServer" when _playServer == null:
                 await StopServerAsync();
                 await CheckAsync();
                 break;
@@ -147,7 +156,8 @@ public sealed class Ro3EmuController : ILauncherController, IUiSink
             _started = true;
             _ = ServerLoopAsync();
             if (!_user.ShortcutsAsked) _post(new { type = "shortcuts", status = "ask" });
-            await LoadReleasesAsync();
+            if (_playServer != null) _ = FindJoinedPanelAsync(_playServer);
+            else await LoadReleasesAsync();
         }
         else PostNews();
         if (GameRunning()) ShowForeignGame();
@@ -172,6 +182,7 @@ public sealed class Ro3EmuController : ILauncherController, IUiSink
             serverKind = _serverKind,
             dataDir = SetupHome.DataDir,
             language = Flows.TextLanguage(),
+            playServer = _playServer,
             panel = PanelBody(),
         });
     }
@@ -250,7 +261,7 @@ public sealed class Ro3EmuController : ILauncherController, IUiSink
         }
         try
         {
-            await Task.Run(() => Flows.CheckClient(client, needExport: true));
+            await Task.Run(() => Flows.CheckClient(client, needExport: _playServer == null)); // a join exports nothing
         }
         catch (SetupException e)
         {
@@ -259,7 +270,8 @@ public sealed class Ro3EmuController : ILauncherController, IUiSink
             return;
         }
         string release = ClientLocator.InstalledRelease(client) ?? "release unknown";
-        PostState("ready", _server != null ? $"Game {release}. Your server is running." : $"Game {release}. Play starts your own server on this PC.");
+        PostState("ready", _playServer != null ? $"Game {release}. Play connects to {_playServer}."
+            : _server != null ? $"Game {release}. Your server is running." : $"Game {release}. Play starts your own server on this PC.");
     }
 
     /// <summary>A Setup message for the one-line status: its first line, with the first detail line when it lists some.</summary>
@@ -526,7 +538,8 @@ public sealed class Ro3EmuController : ILauncherController, IUiSink
     /// The title bar's Web panel entry (PanelLink.ForLauncher): launcher.json's panelUrl, else the joined server's panel,
     /// else the local server's (started by the entry when it is not running).
     /// </summary>
-    PanelLink.Entry? PanelEntry() => PanelLink.ForLauncher(_panelUrl, ro3emuMode: true, joined: _serverKind == "join", _joinedPanel, _joinProbing,
+    PanelLink.Entry? PanelEntry() => PanelLink.ForLauncher(_panelUrl, ro3emuMode: true, joined: _playServer != null || _serverKind == "join",
+        _joinedPanel, _joinProbing,
         LocalPanel(), localRunning: _server != null && _server.Process is not { HasExited: true });
 
     /// <summary>The local server's panel: the ports it runs with (or will start with) and the bind address of its settings.</summary>
@@ -587,13 +600,19 @@ public sealed class Ro3EmuController : ILauncherController, IUiSink
         while (!_life.IsCancellationRequested)
         {
             PostServer();
-            try { await Task.Delay(TimeSpan.FromSeconds(5), _life.Token); }
+            // another PC's server is asked less often than this PC's
+            try { await Task.Delay(TimeSpan.FromSeconds(_playServer == null ? 5 : 30), _life.Token); }
             catch (TaskCanceledException) { return; }
         }
     }
 
     void PostServer()
     {
+        if (_playServer != null)
+        {
+            _ = PostPlayServerAsync(_playServer);
+            return;
+        }
         if (_serverStarting)
         {
             _post(new { type = "server", online = false, starting = true, label = "Your server is starting" });
@@ -614,18 +633,31 @@ public sealed class Ro3EmuController : ILauncherController, IUiSink
 
     async Task PostPlayersAsync(Flows.LocalServer server)
     {
-        int? players = null;
+        var (_, players) = await StatusAsync($"http://127.0.0.1:{server.Ports.Http}");
+        _post(new { type = "server", online = true, players, label = _serverKind == "host" ? $"Hosting on {server.PublicHost}" : "Your server is running" });
+    }
+
+    /// <summary>The server Play joins, as an operator's launcher shows its server: online or not, with its players.</summary>
+    async Task PostPlayServerAsync(string server)
+    {
+        var (online, players) = await StatusAsync(server);
+        if (!_life.IsCancellationRequested) _post(new { type = "server", online, players });
+    }
+
+    /// <summary>A server's public /ro3emu/status (CoreComposition): whether it answers, and its player count.</summary>
+    async Task<(bool Online, int? Players)> StatusAsync(string server)
+    {
         try
         {
-            using var status = await _ping.GetAsync($"http://127.0.0.1:{server.Ports.Http}/ro3emu/status", _life.Token);
-            if (status.IsSuccessStatusCode)
-            {
-                using var json = JsonDocument.Parse(await status.Content.ReadAsStringAsync(_life.Token));
-                if (json.RootElement.TryGetProperty("players", out var p) && p.TryGetInt32(out int n)) players = n;
-            }
+            using var status = await _ping.GetAsync(server + "/ro3emu/status", _life.Token);
+            if (!status.IsSuccessStatusCode) return (false, null);
+            using var json = JsonDocument.Parse(await status.Content.ReadAsStringAsync(_life.Token));
+            return (true, json.RootElement.TryGetProperty("players", out var p) && p.TryGetInt32(out int n) ? n : null);
         }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException) { }
-        _post(new { type = "server", online = true, players, label = _serverKind == "host" ? $"Hosting on {server.PublicHost}" : "Your server is running" });
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException)
+        {
+            return (false, null);
+        }
     }
 
     // ---------- releases: news, What's new, the app's own update ----------
