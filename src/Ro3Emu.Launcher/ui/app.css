@@ -32,6 +32,7 @@
   --line:rgba(29,27,79,.12); --paper:rgba(255,255,255,.8);
   --display:"Young Serif",Georgia,serif;
   --body:"Zen Maru Gothic","Segoe UI",system-ui,sans-serif;
+  --caps:.14em;           /* the spacing of the small uppercase labels */
 
   --title-h:56px;
   --edge:40px;            /* left gutter of the sky column */
@@ -40,6 +41,19 @@
   --dock-gap:18px;        /* dock inset from the window edge */
   --art-bottom:136px;     /* the artwork ends above the dock so its big rounded corner shows */
   --radius-art:48px;
+}
+
+/* Chinese (RO3Emu mode's Settings > Language): the brand fonts carry only Latin, so Han characters fall to the system's
+   Chinese UI font; the wide spacing of the uppercase labels only spreads them apart. */
+html:lang(zh-CN){
+  --display:"Young Serif","Microsoft YaHei UI","Microsoft YaHei","PingFang SC","Noto Sans CJK SC",serif;
+  --body:"Zen Maru Gothic","Microsoft YaHei UI","Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif;
+  --caps:.04em;
+}
+html:lang(zh-TW){
+  --display:"Young Serif","Microsoft JhengHei UI","Microsoft JhengHei","PingFang TC","Noto Sans CJK TC",serif;
+  --body:"Zen Maru Gothic","Microsoft JhengHei UI","Microsoft JhengHei","PingFang TC","Noto Sans CJK TC",sans-serif;
+  --caps:.04em;
 }
 
 *{box-sizing:border-box}
@@ -126,7 +140,7 @@ svg.i{width:1em;height:1em;flex:none;overflow:visible}
   padding:12px 44px 20px var(--edge);
   display:flex;flex-direction:column;justify-content:center;gap:22px}
 .col>.feature,.col>.list{max-width:560px}
-.kicker{font-weight:700;font-size:12.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--rose);margin-bottom:10px}
+.kicker{font-weight:700;font-size:12.5px;letter-spacing:var(--caps);text-transform:uppercase;color:var(--rose);margin-bottom:10px}
 .feature h1{font-family:var(--display);font-size:36px;line-height:1.1;letter-spacing:-.005em;text-wrap:balance;
   display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .excerpt{margin-top:12px;font-size:15.5px;color:var(--muted);max-width:44ch;
@@ -135,7 +149,7 @@ svg.i{width:1em;height:1em;flex:none;overflow:visible}
 .more svg{transition:transform .15s}
 .more:hover svg{transform:translateX(3px)}
 
-.list .label,.dock .label,.field .label{display:block;font-weight:700;font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--soft)}
+.list .label,.dock .label,.field .label{display:block;font-weight:700;font-size:11.5px;letter-spacing:var(--caps);text-transform:uppercase;color:var(--soft)}
 .list .label{margin-bottom:6px}
 .list ul{border-top:1px solid var(--line)}
 .list li{border-bottom:1px solid var(--line)}

@@ -177,23 +177,26 @@ public sealed class Ro3EmuController : ILauncherController, IUiSink
     }
 
     /// <summary>
-    /// Settings → Game language: remembered as RO3Emu.exe --lang remembers it. Not while a flow runs (it reads the language
-    /// as it goes); the next Play (a server started for it: <see cref="EnsureServerAsync"/>) or join patches the game for it.
+    /// Settings → Language: remembered as RO3Emu.exe --lang remembers it, not while a flow runs (it reads the language as it
+    /// goes). The page switches at once (ui/i18n.js); the game at the next Play (a server started for it:
+    /// <see cref="EnsureServerAsync"/>) or join, which patches the game for it.
     /// </summary>
     void SetLanguage(string? language)
     {
+        string? note = null;
         if (!_busy)
         {
             try
             {
-                if (Flows.SaveTextLanguage(language)) Toast("Game language saved. It applies the next time you press Play or join a server.");
+                if (Flows.SaveTextLanguage(language)) note = "Language saved. The game's texts change the next time you press Play or join a server.";
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                Toast("The game language could not be saved: " + e.Message);
+                note = "The language could not be saved: " + e.Message;
             }
         }
-        PostSettings(); // shows the language in force, also when this one was refused
+        PostSettings(); // the language in force, also when this one was refused: the page switches to it
+        if (note != null) Toast(note); // after the settings, so the page shows it in the new language
     }
 
     void PostState(string phase, string? message = null, string? title = null, object? link = null)

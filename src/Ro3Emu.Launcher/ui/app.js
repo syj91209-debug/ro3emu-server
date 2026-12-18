@@ -3,8 +3,8 @@
    UI -> host commands: ready, primary, pause, repair, changeDir, openDir, shortcuts, notesSeen, uninstall, window, openUrl, panel
    (the title bar's Web panel entry, settings.panel: state open | start | checking | unavailable, url, hint);
    RO3Emu mode (settings.mode "ro3emu") also: later, host, join, stopServer, language (settings.language: zh-CN | en |
-   zh-TW, the game's texts as RO3Emu.exe --lang sets them), and its own phases nogame, gameupdate,
-   appupdate, working. ?app=ro3emu runs the RO3Emu mode mock (see createRo3EmuMock).
+   zh-TW, the game's texts as RO3Emu.exe --lang sets them, and this page's: i18n.js), and its own phases nogame,
+   gameupdate, appupdate, working. ?app=ro3emu runs the RO3Emu mode mock (see createRo3EmuMock; &lang=en|zh-TW).
    Inside the launcher the host is WebView2 (window.chrome.webview); in a plain browser a mock host simulates the flow:
    ?mock=install|update|ready|downloading|installing|repair|offline|error|checking|running (default update),
    &panel=settings, &notes=1 (What's new), &first=1 (the shortcuts question), &hero=<image url>, &links=0,
@@ -87,6 +87,7 @@
         break;
       case "settings":
         S.settings = msg;
+        if (setLanguage(ro3emuMode() ? msg.language : "en")) { renderServer(); renderProgress(); }
         renderBrand();
         renderNews();
         renderState();
@@ -94,6 +95,97 @@
         break;
     }
   }
+
+  // ---------- language ----------
+  // RO3Emu mode shows the page in settings.language (Settings > Language, also the game's); an operator's launcher stays
+  // English. i18n.js has the texts, keyed by the English one; the host keeps sending English and t() translates it.
+  var LANGS = { "zh-CN": 1, "zh-TW": 2 };   // the column of i18n.js's rows
+  var LANG = "en", DICT = null, dicts = {};
+  var STORED = "ro3emu.lang";              // the last language, so a restart does not flash English first
+
+  function dictFor(lang) {
+    var col = LANGS[lang];
+    if (!col) return null;
+    if (dicts[lang]) return dicts[lang];
+    var d = { exact: {}, patterns: [] };
+    (window.RO3EMU_TEXTS || []).forEach(function (row) {
+      var en = row[0], tr = row[col];
+      if (!tr) return;
+      d.exact[en] = tr;
+      if (!/\{\d\}/.test(en)) return;
+      // "Contacting {0}" -> /^Contacting (.+?)$/, its values in the order they appear in the English text
+      var ids = [], source = en.split(/(\{\d\})/).map(function (part) {
+        var id = /^\{(\d)\}$/.exec(part);
+        if (id) { ids.push(id[1]); return "(.+?)"; }
+        return part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      }).join("");
+      d.patterns.push({ re: new RegExp("^" + source + "$"), ids: ids, tr: tr, fixed: en.replace(/\{\d\}/g, "").length });
+    });
+    d.patterns.sort(function (a, b) { return b.fixed - a.fixed; });   // the most specific first
+    return (dicts[lang] = d);
+  }
+
+  function lookup(s) {
+    if (Object.prototype.hasOwnProperty.call(DICT.exact, s)) return DICT.exact[s];
+    for (var i = 0; i < DICT.patterns.length; i++) {
+      var p = DICT.patterns[i], m = p.re.exec(s);
+      if (m) return p.tr.replace(/\{(\d)\}/g, function (x, id) { return m[p.ids.indexOf(id) + 1]; });
+    }
+    return null;
+  }
+
+  // A text in the page's language: whole, else sentence by sentence (a host message often joins a few); what has no
+  // translation stays English. Patterns only ever match one sentence, so a value cannot swallow the next one.
+  function t(s) {
+    if (s == null || s === "" || !DICT) return s;
+    s = String(s);
+    if (Object.prototype.hasOwnProperty.call(DICT.exact, s)) return DICT.exact[s];
+    var out = "";
+    s.split(/(?<=[.!?…])\s+/).forEach(function (part) {
+      var tr = lookup(part);
+      if (out) out += /[　-〿＀-￯]$/.test(out) ? "" : " ";   // Chinese needs no space after 。，：
+      out += tr != null ? tr : part;
+    });
+    return out;
+  }
+
+  // The page's own text with values: tf("Version {0} is out.", "1.0.21")
+  function tf(template) {
+    var args = arguments, s = (DICT && DICT.exact[template]) || template;
+    return s.replace(/\{(\d)\}/g, function (x, i) { return String(args[+i + 1]); });
+  }
+
+  // The page's static texts and labels as index.html has them, read once before anything renders.
+  var staticTexts = [];
+  function collectStatic() {
+    var walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (var n = walk.nextNode(); n; n = walk.nextNode()) {
+      // not the language list: each language is named in itself
+      if (n.nodeValue.trim() && !n.parentElement.closest("script,style,svg,select")) staticTexts.push({ node: n, text: n.nodeValue });
+    }
+    document.querySelectorAll("[title],[aria-label],[placeholder]").forEach(function (el) {
+      ["title", "aria-label", "placeholder"].forEach(function (a) {
+        if (el.hasAttribute(a)) staticTexts.push({ el: el, attr: a, text: el.getAttribute(a) });
+      });
+    });
+  }
+
+  // Switches the page to a language; true when it changed (the caller renders again).
+  function setLanguage(lang) {
+    lang = LANGS[lang] ? lang : "en";
+    try { localStorage.setItem(STORED, lang); } catch (e) { /* storage off: the next start begins in English */ }
+    if (lang === LANG) return false;
+    LANG = lang;
+    DICT = dictFor(lang);
+    document.documentElement.lang = lang;
+    staticTexts.forEach(function (x) {
+      if (x.el) { x.el.setAttribute(x.attr, t(x.text)); return; }
+      var core = x.text.trim(), tr = t(core);
+      x.node.nodeValue = x.text.replace(core, function () { return tr; });
+    });
+    return true;
+  }
+  function storedLanguage() { try { return localStorage.getItem(STORED); } catch (e) { return null; } }
 
   // "working" (RO3Emu mode: export, server start) shows the bar like a download but cannot be paused
   function isTransfer(phase) { return phase === "updating" || phase === "working"; }
@@ -115,18 +207,21 @@
   }
   function fmtEta(s) {
     s = Math.round(s);
-    if (s < 60) return s + " s left";
-    if (s < 600) return Math.floor(s / 60) + " min " + (s % 60) + " s left";
-    if (s < 3600) return Math.round(s / 60) + " min left";
-    return Math.floor(s / 3600) + " h " + Math.round((s % 3600) / 60) + " min left";
+    if (s < 60) return tf("{0} s left", s);
+    if (s < 600) return tf("{0} min {1} s left", Math.floor(s / 60), s % 60);
+    if (s < 3600) return tf("{0} min left", Math.round(s / 60));
+    return tf("{0} h {1} min left", Math.floor(s / 3600), Math.round((s % 3600) / 60));
   }
   var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   function fmtDate(d, short) {
     if (!d) return "";
     var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d));
     if (!m) return String(d);
-    return (+m[3]) + " " + MONTHS[(+m[2]) - 1] + (short && +m[1] === new Date().getFullYear() ? "" : " " + m[1]);
+    var thisYear = short && +m[1] === new Date().getFullYear();
+    if (LANG !== "en") return (thisYear ? "" : m[1] + "年") + (+m[2]) + "月" + (+m[3]) + "日";
+    return (+m[3]) + " " + MONTHS[(+m[2]) - 1] + (thisYear ? "" : " " + m[1]);
   }
+  function adventurers(n) { return tf(n === 1 ? "{0} adventurer" : "{0} adventurers", n.toLocaleString("en-US")); }
   function esc(s) {
     return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
@@ -173,6 +268,7 @@
     }
     btn.className = "primary" + (cls ? " " + cls : "") + (busy ? " busy" : "");
     btn.disabled = disabled;
+    text = t(text);
     label.textContent = text;
     useEl.setAttribute("href", "#" + ico);
     btn.setAttribute("aria-label", text);
@@ -190,11 +286,13 @@
     switch (p) {
       case "install":
         title = pausedByUser ? "Installation paused" : "Ready to install";
-        sub = S.message || (dir ? "Version " + (rv || "") + (S.downloadBytes ? " (" + fmtBytes(S.downloadBytes) + " download)" : "") + " will be installed to " + dir : "Install the game to start your adventure.");
+        sub = S.message || (!dir ? t("Install the game to start your adventure.")
+          : S.downloadBytes ? tf("Version {0} ({1} download) will be installed to {2}", rv || "", fmtBytes(S.downloadBytes), dir)
+          : tf("Version {0} will be installed to {1}", rv || "", dir));
         ico = "i-download"; break;
       case "update":
         title = pausedByUser ? "Update paused" : "Update available";
-        sub = S.message || ("Version " + (rv || "") + " is ready. Only the parts that changed are downloaded.");
+        sub = S.message || tf("Version {0} is ready. Only the parts that changed are downloaded.", rv || "");
         ico = "i-download"; break;
       case "repair":
         title = "Some files need repair";
@@ -210,17 +308,17 @@
         ico = "i-download"; break;
       case "appupdate":
         title = "A new version is available";
-        sub = S.message || ("Version " + (rv || "") + " is out.");
+        sub = S.message || tf("Version {0} is out.", rv || "");
         ico = "i-download"; break;
       case "ready":
         title = "Ready to play";
-        sub = S.message || ("Version " + (iv || rv || "") + " is installed and up to date.");
+        sub = S.message || tf("Version {0} is installed and up to date.", iv || rv || "");
         ico = "i-check"; break;
       case "launching":
-        title = name ? "Starting " + name : "Starting the game";
+        title = name ? tf("Starting {0}", name) : t("Starting the game");
         sub = S.message || "The game window opens in a moment…"; break;
       case "running":
-        title = name ? name + " is running" : "The game is running";
+        title = name ? tf("{0} is running", name) : t("The game is running");
         sub = S.message || "Have a good adventure! The launcher waits in the tray."; ico = "i-play"; break;
       case "error":
         title = "Something went wrong";
@@ -232,12 +330,14 @@
         title = "Checking for updates";
         sub = S.message || "Comparing your files with the latest release…";
     }
-    if (S.title) title = S.title;
+    // t() is a no-op on a text already translated (the page's own, above), so every title and sub goes through it
+    title = t(S.title || title);
+    sub = t(sub);
     // a host-given action under the status (RO3Emu mode: Later, Pick game folder, Play with friends); else Change folder
     var link = $("status-change");
-    if (S.link) { link.hidden = false; link.textContent = S.link.text; }
-    else if (ro3emuMode() && p === "ready") { link.hidden = false; link.textContent = "Play with friends"; }
-    else { link.hidden = p !== "install"; link.textContent = "Change folder"; }
+    if (S.link) { link.hidden = false; link.textContent = t(S.link.text); }
+    else if (ro3emuMode() && p === "ready") { link.hidden = false; link.textContent = t("Play with friends"); }
+    else { link.hidden = p !== "install"; link.textContent = t("Change folder"); }
     $("status-title").textContent = title;
     $("status-sub").textContent = sub;
     $("status-sub").title = sub;
@@ -246,30 +346,30 @@
 
   function renderVersion() {
     var iv = S.installed, rv = S.remote, el = $("ver-line");
-    if (!iv && !rv) el.innerHTML = '<span class="na">' + (S.phase === "checking" ? "Checking…" : "Unknown") + "</span>";
-    else if (!iv) el.innerHTML = '<span class="na">Not installed</span>';
+    if (!iv && !rv) el.innerHTML = '<span class="na">' + esc(t(S.phase === "checking" ? "Checking…" : "Unknown")) + "</span>";
+    else if (!iv) el.innerHTML = '<span class="na">' + esc(t("Not installed")) + "</span>";
     else if (rv && rv !== iv && S.phase !== "ready" && S.phase !== "running" && S.phase !== "launching")
       // both fit side by side when short; long (date) versions show the new one only
       el.innerHTML = iv.length + rv.length <= 12
         ? '<b class="old">' + esc(iv) + "</b>" + icon("i-arrow") + "<b>" + esc(rv) + "</b>"
         : icon("i-arrow") + "<b>" + esc(rv) + "</b>";
     else el.innerHTML = "<b>" + esc(iv) + "</b>";
-    el.title = iv && rv && rv !== iv ? "Installed " + iv + ", available " + rv : "";
+    el.title = iv && rv && rv !== iv ? tf("Installed {0}, available {1}", iv, rv) : "";
   }
 
   function renderProgress() {
     if (!isTransfer(S.phase)) return;
     var pr = S.progress, bar = $("p-bar"), fill = $("p-fill");
     if (!pr) {
-      $("p-stage").textContent = S.title || "Preparing";
+      $("p-stage").textContent = t(S.title || "Preparing");
       $("p-file").textContent = "";
       $("p-pct").textContent = "";
       bar.classList.add("indet");
-      $("p-bytes").textContent = S.phase === "working" ? "" : "Getting the update ready…";
+      $("p-bytes").textContent = S.phase === "working" ? "" : t("Getting the update ready…");
       $("p-rate").textContent = "";
       return;
     }
-    $("p-stage").textContent = STAGES[pr.stage] || pr.stage || "Working";
+    $("p-stage").textContent = t(STAGES[pr.stage] || pr.stage || "Working");
     $("p-file").textContent = pr.file || "";
     $("p-file").title = pr.file || "";
     var total = +pr.total || 0, done = Math.min(+pr.done || 0, total || Infinity);
@@ -283,7 +383,7 @@
     } else {
       bar.classList.add("indet");
       $("p-pct").textContent = "";
-      $("p-bytes").textContent = pr.stage === "committing" ? "Moving the new files into place…" : "";
+      $("p-bytes").textContent = pr.stage === "committing" ? t("Moving the new files into place…") : "";
     }
     var rate = [];
     if (pr.rate > 0) rate.push(fmtSpeed(pr.rate));
@@ -295,7 +395,7 @@
   function renderBrand() {
     var name = serverName();
     $("brand-name").textContent = name;
-    document.title = name || "Launcher";
+    document.title = name || t("Launcher");
     renderLinks();
   }
 
@@ -337,8 +437,8 @@
     var b = document.createElement("button");
     b.type = "button";
     b.className = "link" + (on ? "" : " off");
-    b.innerHTML = icon("i-panel") + "Web panel";
-    b.title = pn.state === "open" ? (safeUrl(pn.url) || "") : (pn.hint || "");
+    b.innerHTML = icon("i-panel") + esc(t("Web panel"));
+    b.title = pn.state === "open" ? (safeUrl(pn.url) || "") : (t(pn.hint) || "");
     if (!on) b.setAttribute("aria-disabled", "true");
     b.addEventListener("click", function () {
       if (on) send({ cmd: "panel" });
@@ -363,9 +463,9 @@
     var f = items[0];
     if (f) {
       var bits = [];
-      if (f.tag) bits.push(f.tag);
+      if (f.tag) bits.push(t(f.tag));
       if (f.date) bits.push(fmtDate(f.date));
-      $("feat-kicker").textContent = bits.join(" · ") || "Latest news";
+      $("feat-kicker").textContent = bits.join(" · ") || t("Latest news");
       $("feat-kicker").hidden = false;
       $("feat-title").textContent = f.title || "";
       var text = f.text || f.excerpt || "";
@@ -389,7 +489,7 @@
       b.type = "button";
       b.className = "item";
       b.innerHTML = '<span class="t">' + esc(it.title) + "</span>" +
-        '<span class="m"><span class="tag ' + tagClass(it.tag) + '">' + esc(it.tag || "News") + "</span>" +
+        '<span class="m"><span class="tag ' + tagClass(it.tag) + '">' + esc(t(it.tag || "News")) + "</span>" +
         (it.date ? "<i></i><time>" + esc(fmtDate(it.date, true)) + "</time>" : "") + "</span>" + icon("i-arrow");
       b.title = it.title || "";
       var u = safeUrl(it.url);
@@ -402,24 +502,22 @@
   }
 
   function renderServer() {
-    var el = $("server"), t = $("server-text"), s = S.server;
-    if (!s) { el.setAttribute("data-state", "unknown"); t.textContent = "Checking server…"; return; }
+    var el = $("server"), line = $("server-text"), s = S.server;
+    if (!s) { el.setAttribute("data-state", "unknown"); line.textContent = t("Checking server…"); return; }
     if (s.label) {
       // RO3Emu mode: the player's own server (stopped, starting, running or hosting, with its players)
       el.setAttribute("data-state", s.online ? "online" : s.starting ? "unknown" : "offline");
       var count = s.players;
-      t.innerHTML = "<b>" + esc(s.label) + "</b>" + (s.online && typeof count === "number"
-        ? " · " + count.toLocaleString("en-US") + (count === 1 ? " adventurer" : " adventurers") : "");
+      line.innerHTML = "<b>" + esc(t(s.label)) + "</b>" + (s.online && typeof count === "number" ? " · " + esc(adventurers(count)) : "");
       return;
     }
     if (s.online) {
       el.setAttribute("data-state", "online");
       var n = s.players;
-      t.innerHTML = "<b>Online</b>" + (typeof n === "number"
-        ? " · " + n.toLocaleString("en-US") + (n === 1 ? " adventurer" : " adventurers") : "");
+      line.innerHTML = "<b>" + esc(t("Online")) + "</b>" + (typeof n === "number" ? " · " + esc(adventurers(n)) : "");
     } else {
       el.setAttribute("data-state", "offline");
-      t.innerHTML = "<b>Server offline</b>";
+      line.innerHTML = "<b>" + esc(t("Server offline")) + "</b>";
     }
   }
 
@@ -435,9 +533,9 @@
     $("set-dir-change").disabled = busy || S.phase === "checking";
     // RO3Emu mode: repair compares the game with Genesis' release; there is always an installed app version
     $("set-repair").disabled = busy || (app ? !st.dir : !S.installed) || S.phase === "checking" || S.phase === "offline";
-    $("set-repair-hint").textContent = app
+    $("set-repair-hint").textContent = t(app
       ? "Checks every game file against Genesis' release and fixes what differs. Your settings and screenshots are kept."
-      : "Checks every game file and downloads only what is missing or damaged. Your settings and screenshots are kept.";
+      : "Checks every game file and downloads only what is missing or damaged. Your settings and screenshots are kept.");
     $("set-uninstall").disabled = busy || S.phase === "checking";
     $("set-friends-field").hidden = !app;
     $("set-lang-field").hidden = !app;
@@ -445,8 +543,8 @@
     $("set-lang").disabled = busy || S.phase === "checking";
     $("set-friends").disabled = busy || !st.dir;
     $("set-server-field").hidden = !(app && st.serverRunning);
-    $("set-server-text").textContent = st.serverKind === "host" ? "Hosting for friends. Characters are saved in " + (st.dataDir || "the data folder") + "."
-      : "Running on this PC. Characters are saved in " + (st.dataDir || "the data folder") + ".";
+    $("set-server-text").textContent = tf(st.serverKind === "host" ? "Hosting for friends. Characters are saved in {0}."
+      : "Running on this PC. Characters are saved in {0}.", st.dataDir || t("the data folder"));
     $("set-server-stop").disabled = S.phase === "running" || S.phase === "launching" || S.phase === "working";
   }
 
@@ -455,7 +553,7 @@
     closeSettings();
     var st = S.settings || {};
     if (!$("host-address").value) $("host-address").value = st.lanAddress || "";
-    $("host-address").placeholder = st.lanAddress ? "This PC's address, " + st.lanAddress : "This PC's address";
+    $("host-address").placeholder = st.lanAddress ? tf("This PC's address, {0}", st.lanAddress) : t("This PC's address");
     $("friends").hidden = false;
     setTimeout(function () { $("join-address").focus(); }, 30);
   }
@@ -472,7 +570,7 @@
   var toastTimer = null;
   function toast(text) {
     var el = $("toast");
-    el.textContent = text;
+    el.textContent = t(text);
     el.classList.add("show");
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { el.classList.remove("show"); }, 2200);
@@ -492,7 +590,8 @@
         break;
       case "error":
         $("shortcuts").hidden = true;
-        toast("Couldn't add the " + (msg.failed || []).join(" and ") + " shortcut.");
+        var failed = (msg.failed || []).map(function (f) { return t(f); });   // Desktop, Start menu
+        toast(tf("Couldn't add the {0} shortcut.", failed.length === 2 ? tf("{0} and {1}", failed[0], failed[1]) : failed.join(", ")));
         break;
     }
   }
@@ -505,7 +604,7 @@
   function openNotes(msg) {
     var items = Array.isArray(msg.items) ? msg.items : [];
     if (!items.length) return;
-    $("notes-version").textContent = "Version " + (msg.version || "") + " is installed. What changed:";
+    $("notes-version").textContent = tf("Version {0} is installed. What changed:", msg.version || "");
     var ul = $("notes-list");
     ul.innerHTML = "";
     items.forEach(function (t) { var li = document.createElement("li"); li.textContent = String(t); ul.appendChild(li); });
@@ -529,7 +628,7 @@
     if (msg.status === "done") { closeUninstall(); toast("The game was removed."); return; }
     $("uninstall").hidden = false;
     $("uninstall-go").disabled = false;
-    $("uninstall-error").textContent = msg.message || "Uninstalling failed.";
+    $("uninstall-error").textContent = t(msg.message || "Uninstalling failed.");
     $("uninstall-error").hidden = false;
   }
 
@@ -791,7 +890,8 @@
     var timers = [];
     function later(ms, fn) { timers.push(setTimeout(fn, ms)); }
     function emit(m) { setTimeout(function () { handle(JSON.parse(JSON.stringify(m))); }, 0); }
-    var m = { dir: "D:\\Games\\Ragnarok3\\ROO_PC", running: false, kind: null, phase: "checking", language: "zh-CN" };
+    var m = { dir: "D:\\Games\\Ragnarok3\\ROO_PC", running: false, kind: null, phase: "checking",
+      language: new URLSearchParams(location.search).get("lang") || "zh-CN" };
     function settings() {
       return { type: "settings", mode: "ro3emu", dir: mode === "nogame" ? "" : m.dir, launcher: "1.0.20", serverName: "RO3Emu",
         links: [{ label: "GitHub", url: "https://github.com/aethai/ro3emu-server", icon: "code" }, { label: "Discord", url: "https://discord.gg/vVkcvMFKy3", icon: "chat" }],
@@ -902,7 +1002,10 @@
             else if (pn.state === "start") toast("Your server is not running. Press Play to start it, then open the web panel.");
             break;
           case "stopServer": m.running = false; m.kind = null; emit(settings()); server(); ready(); break;
-          case "language": m.language = c.value; emit(settings()); toast("Game language saved. It applies the next time you press Play or join a server."); break;
+          case "language":
+            m.language = c.value; emit(settings());
+            later(0, function () { toast("Language saved. The game's texts change the next time you press Play or join a server."); });
+            break;
           case "pause": timers.forEach(clearTimeout); state(m.phase === "updating" ? "nogame" : m.phase, "Paused. Downloaded parts are kept; continue any time.", "Download paused"); break;
           case "openUrl": toast("Opens in your browser: " + c.url); break;
           case "changeDir": toast("Opens the folder picker"); break;
@@ -917,6 +1020,8 @@
   // ---------- start ----------
   function start() {
     var params = new URLSearchParams(location.search);
+    collectStatic();
+    setLanguage(storedLanguage());   // until the host's settings say which
     var wv = window.chrome && window.chrome.webview;
     if (wv) {
       host = { post: function (o) { wv.postMessage(o); } };

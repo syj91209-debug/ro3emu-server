@@ -10,8 +10,9 @@ The same exe runs in one of two modes, chosen by its `launcher.json`:
 - **RO3Emu mode** (`"mode": "ro3emu"`, the built-in default, and what the release zip ships): RO3Emu's own app, the
   window over what `RO3Emu.exe` does. It finds the game (or downloads it from Genesis' update servers), exports the game
   data, starts your own server on this PC, patches the game and starts it. Settings → Play with friends hosts a server
-  for friends or joins someone else's; Settings → Game language picks the game's texts (简体中文, English or 繁體中文,
-  as `RO3Emu.exe --lang` does) for the next Play or join. Its news are RO3Emu's GitHub releases, it updates itself from the latest
+  for friends or joins someone else's; Settings → Language picks 简体中文, English or 繁體中文 for the launcher, at once
+  (its texts are in `ui/i18n.js`), and for the game's texts, as `RO3Emu.exe --lang` does, from the next Play or join.
+  News and release notes stay as written. Its news are RO3Emu's GitHub releases, it updates itself from the latest
   release (`RO3Emu-win-x64.zip`: downloaded, size and checksum checked, swapped in on restart; your game, `data`,
   `logs` and settings stay), and after an update it shows that release's notes once. Closing it stops the server it
   started. `RO3Emu.exe` stays for the command line.
