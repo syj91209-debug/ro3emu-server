@@ -32,7 +32,7 @@ public partial class MainWindow : Window
         _exePath = exePath;
         Title = config.ServerName;
         _controller = config.IsRo3EmuMode
-            ? new Ro3EmuController(exePath, Post, PickFolder, OnGameRunningChanged, config.PanelUrl)
+            ? new Ro3EmuController(exePath, Post, PickFolder, OnGameRunningChanged, config.PanelUrl, config.PlayServer)
             : new LauncherController(config, exePath, Post, PickFolder, OnGameRunningChanged);
         SourceInitialized += (_, _) => RoundCorners();
         Loaded += async (_, _) => await InitializeWebAsync();
@@ -60,10 +60,10 @@ public partial class MainWindow : Window
             _tray.ExitText = LauncherTexts.Pick(app, "Exit", "退出", "結束");
             _tray.Visible = true;
             Hide();
-            _tray.ShowBalloon(_config.ServerName, app
+            _tray.ShowBalloon(_config.ServerName, app && _config.PlayServer == null
                 ? LauncherTexts.Pick(app, "RO3Emu waits here while you play. Exiting it stops your server.",
                     "你玩游戏时，RO3Emu 会在这里等候。退出它会停止你的服务器。", "你玩遊戲時，RO3Emu 會在這裡等候。結束它會停止你的伺服器。")
-                : "The launcher waits here while you play.");
+                : LauncherTexts.Pick(app, "The launcher waits here while you play.", "你玩游戏时，启动器会在这里等候。", "你玩遊戲時，啟動器會在這裡等候。"));
         }
         else
         {

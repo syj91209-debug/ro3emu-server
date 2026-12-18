@@ -174,6 +174,7 @@ window.RO3EMU_TEXTS = [
   ["Game {0}.", "游戏版本 {0}。", "遊戲版本 {0}。"],
   ["Your server is running.", "你的服务器正在运行。", "你的伺服器正在執行。"],
   ["Play starts your own server on this PC.", "点击“开始游戏”会在这台电脑上启动你自己的服务器。", "按「開始遊戲」會在這台電腦上啟動你自己的伺服器。"],
+  ["Play connects to {0}.", "点击“开始游戏”会连接到 {0}。", "按「開始遊戲」會連線到 {0}。"],
   ["Close the game before updating it.", "请先关闭游戏再更新。", "請先關閉遊戲再更新。"],
   ["Close the game before updating RO3Emu.", "请先关闭游戏再更新 RO3Emu。", "請先關閉遊戲再更新 RO3Emu。"],
   ["Paused. Downloaded parts are kept; continue any time.", "已暂停。已下载的部分会保留，随时可以继续。", "已暫停。已下載的部分會保留，隨時可以繼續。"],

@@ -1,6 +1,7 @@
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Ro3Emu.Setup;
 
 namespace Ro3Emu.Launcher;
 
@@ -17,6 +18,10 @@ public sealed class LauncherConfig
     [JsonPropertyName("channel")] public string Channel { get; set; } = "test";
     /// <summary>Optional RSA-3072 public key PEM pinning channels/&lt;channel&gt;.json.sig verification.</summary>
     [JsonPropertyName("channelPublicKey")] public string? ChannelPublicKey { get; set; }
+    /// <summary>
+    /// An operator's game server, pinged for the online indicator. In RO3Emu mode the one server Play joins (a launcher
+    /// for that server's players: see <see cref="PlayServer"/>).
+    /// </summary>
     [JsonPropertyName("server")] public string? Server { get; set; }
     /// <summary>The name on the title bar, the built-in hero, the tray and the shortcuts.</summary>
     [JsonPropertyName("serverName")] public string ServerName { get; set; } = "RO3Emu";
@@ -39,6 +44,14 @@ public sealed class LauncherConfig
     public bool IsRo3EmuMode => Mode is { } mode
         ? string.Equals(mode, "ro3emu", StringComparison.OrdinalIgnoreCase)
         : string.IsNullOrWhiteSpace(Repository);
+
+    /// <summary>
+    /// RO3Emu mode with a "server": the base URL Play joins (an address as RO3Emu.exe join takes it). Such a launcher
+    /// starts no server of its own and offers no other, and it takes no update from RO3Emu's releases, whose launcher
+    /// would not have this setting built in. Null: Play starts the player's own server.
+    /// </summary>
+    [JsonIgnore]
+    public string? PlayServer => IsRo3EmuMode && !string.IsNullOrWhiteSpace(Server) ? Flows.ServerUrl(Server) : null;
 
     /// <summary>The operator's repository; the old default for a config that names none in operator mode.</summary>
     [JsonIgnore]
