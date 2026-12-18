@@ -17,14 +17,18 @@ public sealed class ServerTextLanguageTests : IDisposable
         {
           "71001": { "_iID": 71001, "_kDes": "Glow Berry" },
           "71002": { "_iID": 71002, "_kDes": "Glow Berry Jam" },
-          "71003": { "_iID": 71003, "_kDes": "Lv. @{1} Moss Stone" }
+          "71003": { "_iID": 71003, "_kDes": "Lv. @{1} Moss Stone" },
+          "71004": { "_iID": 71004, "_kDes": "Moss Warden" },
+          "71005": { "_iID": 71005, "_kDes": "(No Translation Required)" }
         }
         """;
 
     private const string Chinese = """
         {
           "71001": { "_iID": 71001, "_kDes": "微光莓" },
-          "71003": { "_iID": 71003, "_kDes": "@{1}级苔石" }
+          "71003": { "_iID": 71003, "_kDes": "@{1}级苔石" },
+          "71004": { "_iID": 71004, "_kDes": "苔石守卫（无需翻译）" },
+          "71005": { "_iID": 71005, "_kDes": "【无需翻译】" }
         }
         """;
 
@@ -77,6 +81,16 @@ public sealed class ServerTextLanguageTests : IDisposable
         var data = Build(ServerOptions.English);
         Assert.Equal("Glow Berry", data.Text(71001));
         Assert.Equal("Lv. 7 Moss Stone", data.ItemName(88003));
+    }
+
+    [Fact]
+    public void TheTranslatorsNoteIsLeftOutOfTheChineseTexts()
+    {
+        var data = Build(ServerOptions.SimplifiedChinese);
+        Assert.Equal("苔石守卫", data.Text(71004));
+        Assert.Equal("", data.Text(71005)); // nothing but the note
+        Assert.Equal("Moss Warden", data.EnglishText(71004));
+        Assert.Equal("(No Translation Required)", Build(ServerOptions.English).Text(71005)); // English is shown as it is
     }
 
     [Fact]

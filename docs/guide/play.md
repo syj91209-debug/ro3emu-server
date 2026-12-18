@@ -34,7 +34,8 @@ Your server also serves a [web panel](panel.md) on `http://127.0.0.1:5381` (your
 an admin area for GM accounts). `--panel-port <n>` moves it, `--no-panel` turns it off; two servers on one PC need
 different ports for it too (`--http-port`, `--micro-port`, `--game-port`, `--panel-port`).
 
-**Language.** The game shows its own Simplified Chinese texts by default (`--lang zh-CN`): RO3Emu translates nothing.
+**Language.** The game shows its own Simplified Chinese texts by default (`--lang zh-CN`): RO3Emu translates nothing;
+it only takes out the developers' note to translators that some of them carry, 无需翻译 ("no translation needed").
 `RO3Emu.exe --lang en` shows them in English, from the English texts of your own game (`Localization_en`) plus our
 translations; `--lang zh-TW` shows them in Traditional Chinese, from its Taiwan texts (`Localization_zh_TW`) plus our
 translations for what that table lacks. `--lang zh-CN` goes back. The launcher's Settings → Language makes the

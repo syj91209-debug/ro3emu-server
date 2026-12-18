@@ -3,6 +3,7 @@ using System.Collections.Frozen;
 using System.Diagnostics;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
+using Ro3Emu.Loc;
 
 namespace Ro3Emu.Server.Data;
 
@@ -133,7 +134,8 @@ public sealed partial class GameData(IOptions<ServerOptions> options, ILogger<Ga
     /// <summary>
     /// A text as the players see it: <see cref="ChineseTable"/>, the client's own Simplified Chinese, unless
     /// <see cref="ServerOptions.TextLanguage"/> is en. An id that table lacks, and every id of an export without it (an
-    /// export before format 5), is English. Config "names" are arrays of text ids.
+    /// export before format 5), is English. Config "names" are arrays of text ids. The developers' note to translators
+    /// some Chinese texts carry ("军需官（无需翻译）") is left out (<see cref="TranslatorNote"/>, inferred).
     /// </summary>
     public string Text(long id) => Texts().Shown.TryGetValue(id, out var text) ? text : "";
 
@@ -161,7 +163,7 @@ public sealed partial class GameData(IOptions<ServerOptions> options, ILogger<Ga
                 else
                 {
                     shown = new Dictionary<long, string>(english);
-                    foreach (var (id, text) in chinese) shown[id] = text;
+                    foreach (var (id, text) in chinese) shown[id] = TranslatorNote.Strip(text);
                 }
             }
             return _texts = new TextIndex(shown, english); // published only when complete; readers never see a half-built index

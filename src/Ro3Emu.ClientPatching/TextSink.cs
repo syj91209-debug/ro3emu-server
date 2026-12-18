@@ -10,18 +10,20 @@ namespace Ro3Emu.ClientPatching;
 /// <item>TextMeshProUGUI.Awake / TextMeshPro.Awake: m_text (text baked into the prefab) is mapped before the first layout;</item>
 /// <item>HUDTextHelper.SetWordCell: kName (overhead names, titles, bubbles) is mapped at entry.</item>
 /// </list>
+/// A client that keeps its own Chinese (no translation) gets the same sinks with Ro3Loc.Plain, which only takes out the
+/// developers' note to translators (Ro3Emu.Loc.TranslatorNote), and no TextFit: its labels keep their own text.
 /// </summary>
 internal static class TextSink
 {
-    public static string PatchTmp(ModuleDefinition module, string locDll, string hooksDll)
+    /// <summary>The Ro3Loc method that leaves the client's own Chinese as it is but for the translators' note.</summary>
+    public const string Plain = "Plain";
+
+    public static string PatchTmp(ModuleDefinition module, string locDll, string hooksDll, bool translate = true)
     {
         using var loc = AssemblyDefinition.ReadAssembly(locDll, new ReaderParameters { InMemory = true });
-        var map = module.ImportReference(Method(loc, "Map"));
-        var mapAwake = module.ImportReference(Method(loc, "MapAwake"));
-        // Ro3Emu.ClientHooks.TextFit.Touch(object): labels whose English no longer fits get auto-size one frame later.
-        using var hooks = AssemblyDefinition.ReadAssembly(hooksDll, new ReaderParameters { InMemory = true });
-        var touch = module.ImportReference((hooks.MainModule.GetType("Ro3Emu.ClientHooks.TextFit") ?? throw new InvalidOperationException("TextFit not found in the hooks"))
-            .Methods.Single(m => m.Name == "Touch" && m.Parameters.Count == 1));
+        var map = module.ImportReference(Method(loc, translate ? "Map" : Plain));
+        var mapAwake = module.ImportReference(Method(loc, translate ? "MapAwake" : Plain));
+        var touch = translate ? TextFitTouch(module, hooksDll) : null;
 
         var tmpText = module.GetType("TMPro.TMP_Text") ?? throw new InvalidOperationException("TMPro.TMP_Text not found");
         int setters = 0;
@@ -31,11 +33,25 @@ internal static class TextSink
             bool setText = method.Name == "SetText" && method.Parameters.Count >= 1 && method.Parameters[0].ParameterType.FullName == "System.String";
             if (!setter && !setText) continue;
             MapArgument(method, method.Parameters[0], map);
-            Report(method, touch);
+            if (touch != null) Report(method, touch);
             setters++;
         }
         if (setters < 2) throw new InvalidOperationException($"TMP_Text setters not found ({setters})");
+        PatchAwake(module, tmpText, mapAwake, touch);
+        return translate ? $"text sink: TMP_Text {setters} setters + 2 Awake -> Ro3Loc, TextFit" : $"text sink: TMP_Text {setters} setters + 2 Awake -> Ro3Loc.Plain";
+    }
 
+    /// <summary>Ro3Emu.ClientHooks.TextFit.Touch(object): labels whose English no longer fits get auto-size one frame later.</summary>
+    private static MethodReference TextFitTouch(ModuleDefinition module, string hooksDll)
+    {
+        using var hooks = AssemblyDefinition.ReadAssembly(hooksDll, new ReaderParameters { InMemory = true });
+        var textFit = hooks.MainModule.GetType("Ro3Emu.ClientHooks.TextFit") ?? throw new InvalidOperationException("TextFit not found in the hooks");
+        return module.ImportReference(textFit.Methods.Single(m => m.Name == "Touch" && m.Parameters.Count == 1));
+    }
+
+    /// <summary>TextMeshProUGUI.Awake / TextMeshPro.Awake: the text baked into the prefab goes through the sink before the first layout.</summary>
+    private static void PatchAwake(ModuleDefinition module, TypeDefinition tmpText, MethodReference mapAwake, MethodReference? touch)
+    {
         var field = tmpText.Fields.SingleOrDefault(f => f.Name == "m_text") ?? throw new InvalidOperationException("TMP_Text.m_text not found");
         foreach (var typeName in new[] { "TMPro.TextMeshProUGUI", "TMPro.TextMeshPro" })
         {
@@ -49,15 +65,14 @@ internal static class TextSink
             il.InsertBefore(first, il.Create(OpCodes.Ldfld, field));
             il.InsertBefore(first, il.Create(OpCodes.Call, mapAwake));
             il.InsertBefore(first, il.Create(OpCodes.Stfld, field));
-            Report(awake, touch);
+            if (touch != null) Report(awake, touch);
         }
-        return $"text sink: TMP_Text {setters} setters + 2 Awake -> Ro3Loc, TextFit";
     }
 
-    public static string PatchHud(ModuleDefinition module, string locDll)
+    public static string PatchHud(ModuleDefinition module, string locDll, bool translate = true)
     {
         using var loc = AssemblyDefinition.ReadAssembly(locDll, new ReaderParameters { InMemory = true });
-        var map = module.ImportReference(Method(loc, "MapHud"));
+        var map = module.ImportReference(Method(loc, translate ? "MapHud" : Plain));
         var helper = module.GetType("HUDTextHelper") ?? throw new InvalidOperationException("HUDTextHelper not found");
         int patched = 0;
         foreach (var method in helper.Methods.Where(m => m.Name == "SetWordCell"))
@@ -68,17 +83,17 @@ internal static class TextSink
             patched++;
         }
         if (patched == 0) throw new InvalidOperationException("HUDTextHelper.SetWordCell(kName) not found");
-        return $"text sink: HUDTextHelper.SetWordCell x{patched} -> Ro3Loc";
+        return $"text sink: HUDTextHelper.SetWordCell x{patched} -> Ro3Loc{(translate ? "" : "." + Plain)}";
     }
 
     /// <summary>
     /// Boot / patch screen: LauncherLanguage.Get(key) falls back to its hard-coded Chinese because the shipped
-    /// GameUpdateContent_en.json has "None" keys; every value it returns goes through Map.
+    /// GameUpdateContent_en.json has "None" keys; every value it returns goes through Map (Plain without translation).
     /// </summary>
-    public static string PatchLauncher(ModuleDefinition module, string locDll)
+    public static string PatchLauncher(ModuleDefinition module, string locDll, bool translate = true)
     {
         using var loc = AssemblyDefinition.ReadAssembly(locDll, new ReaderParameters { InMemory = true });
-        var map = module.ImportReference(Method(loc, "Map"));
+        var map = module.ImportReference(Method(loc, translate ? "Map" : Plain));
         var get = module.GetType("HappyEngine.Runtime.NewRuntimeSystem.LauncherLanguage")?.Methods
             .SingleOrDefault(m => m.Name == "Get" && m.Parameters.Count == 1) ?? throw new InvalidOperationException("LauncherLanguage.Get not found");
         var il = get.Body.GetILProcessor();
@@ -91,7 +106,7 @@ internal static class TextSink
             foreach (var i in get.Body.Instructions)
                 if (i.Operand == ret && i != call) i.Operand = call;
         }
-        return $"text sink: LauncherLanguage.Get x{returns.Count} -> Ro3Loc";
+        return $"text sink: LauncherLanguage.Get x{returns.Count} -> Ro3Loc{(translate ? "" : "." + Plain)}";
     }
 
     /// <summary>
