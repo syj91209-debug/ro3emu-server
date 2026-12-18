@@ -97,4 +97,15 @@ public sealed class ServerOptionsTests
         Assert.Equal(100, new ServerOptions().MeditationRecoveryPercent);
         Assert.Equal(300, ServerHost.ResolveOptions(["--Ro3Emu:MeditationRecoveryPercent=300"]).MeditationRecoveryPercent);
     }
+
+    [Fact]
+    public void OpenContentForcesThePassAndTheSeasonPreHeatOnlyWhenEnabled()
+    {
+        // 200 Pass I and 102 Otherworldly Invasion (the season pre-heat tab) both ask for base level 99.
+        Assert.False(new ServerOptions().OpenContent.ForcesActivity(102));
+        var open = ServerHost.ResolveOptions(["--Ro3Emu:OpenContent:Enabled=true"]).OpenContent;
+        Assert.True(open.ForcesActivity(200));
+        Assert.True(open.ForcesActivity(102));
+        Assert.False(open.ForcesActivity(112)); // Novice Challenge stays closed
+    }
 }

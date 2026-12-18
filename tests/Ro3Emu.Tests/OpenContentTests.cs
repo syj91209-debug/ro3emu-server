@@ -129,6 +129,15 @@ public sealed class OpenContentTests : IAsyncLifetime
     }
 
     [ClientDataFact]
+    public async Task TheSeasonPreHeatTabAnswersANewRole()
+    {
+        // Activity 102's condition 21000000 is [1002,99]; forced open, a level-1 role gets the tab's data.
+        await using var alice = await InWorld("Alice");
+        await alice.SendGameAsync(NewActivityService.PreGetData, new NewActivityPreGetDataReq { ActivityID = 102 });
+        Assert.Equal(0, (await Next(alice, NewActivityService.PreGetData, NewActivityPreGetDataResp.Parser)).Result);
+    }
+
+    [ClientDataFact]
     public void ServerOpenAndSeasonStageWindowsAreOpenFromTheFirstDayAndNeverClose()
     {
         var clock = _app.Services.GetRequiredService<ActivityClock>();
