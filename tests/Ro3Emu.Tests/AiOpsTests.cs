@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Ro3Emu.Bot;
 using Ro3Emu.Server.Accounts;
 using Ro3Emu.Server.Game;
@@ -19,6 +20,7 @@ namespace Ro3Emu.Tests;
 public sealed class AiOpsTests
 {
     private const int Potion = 1000000;
+    private const int FriendChatCondition = 9450, FriendChatLevel = 12; // invented: FriendChat opens at base level 12
     private static readonly TimeSpan Wait = TimeSpan.FromSeconds(10);
 
     [Fact]
@@ -91,6 +93,29 @@ public sealed class AiOpsTests
     }
 
     [Fact]
+    public async Task ThePersonaStandsAtTheLevelThatLetsPlayersWhisperIt()
+    {
+        string root = CopyOfSyntheticData();
+        try
+        {
+            await using var host = await SyntheticHost.StartAsync(o => { o.AiOps.Enabled = true; o.GameDataDir = root; });
+            long persona = await PersonaAsync(host);
+            Assert.Equal(1, await PublicLevelAsync(host, persona)); // no FriendChat row: the client asks for no level
+
+            // FriendChat now opens at a base level: the next start raises the persona that exists to it.
+            AddRow(root, "FunctionConfig", AiPersona.FriendChatFunction,
+                new { _iID = AiPersona.FriendChatFunction, _kOpenCondition = FriendChatCondition });
+            AddRow(root, "LC_ConditionList", FriendChatCondition,
+                new { m_eType = 1, m_kSubConditionList = new[] { new { m_eType = 3, m_kData = new[] { 1002, FriendChatLevel } } } });
+            await host.RestartAsync();
+            Assert.Equal(persona, await PersonaAsync(host));
+            Assert.Equal(FriendChatLevel, await PublicLevelAsync(host, persona));
+            Assert.Equal(FriendChatLevel, Assert.Single(await host.Service<RoleStore>().ForAccountAsync(AiPersona.Account)).Level);
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [Fact]
     public async Task WhileOffThereIsNoPersonaAndNoChannel()
     {
         await using var host = await SyntheticHost.StartAsync();
@@ -110,6 +135,34 @@ public sealed class AiOpsTests
         await persona.Ready.WaitAsync(Wait);
         Assert.NotEqual(0, persona.RoleId);
         return persona.RoleId;
+    }
+
+    /// <summary>The level a friend's client is sent for an offline role: its profile's (UserDataService's public Level).</summary>
+    private static Task<int> PublicLevelAsync(SyntheticHost host, long role) => host.Service<GameLoop>().InvokeAsync(async () =>
+    {
+        var cache = host.Service<SocialOwnerCache>();
+        return (await cache.LoadProfilesAsync([role], await cache.GuildStampsAsync([role])))[role]!.Role.Level;
+    });
+
+    private static string CopyOfSyntheticData()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "ro3emu-aiops-" + Guid.NewGuid().ToString("N"));
+        foreach (string file in Directory.EnumerateFiles(SyntheticData.Dir, "*", SearchOption.AllDirectories))
+        {
+            string dest = Path.Combine(root, Path.GetRelativePath(SyntheticData.Dir, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
+            File.Copy(file, dest);
+        }
+        return root;
+    }
+
+    /// <summary>Adds a row to a table of the copy, creating the table when the synthetic set has none.</summary>
+    private static void AddRow(string root, string table, int id, object row)
+    {
+        string path = Path.Combine(root, "config", table + ".json");
+        var rows = File.Exists(path) ? JsonNode.Parse(File.ReadAllText(path))!.AsObject() : [];
+        rows[id.ToString(CultureInfo.InvariantCulture)] = JsonSerializer.SerializeToNode(row);
+        File.WriteAllText(path, rows.ToJsonString());
     }
 
     private static Task<long[]> FriendsAsync(SyntheticHost host, long role) => host.Service<GameLoop>().InvokeAsync(async () =>

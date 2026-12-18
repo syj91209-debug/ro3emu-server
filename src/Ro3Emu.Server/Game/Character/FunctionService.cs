@@ -107,6 +107,16 @@ public sealed partial class FunctionService
     }
 
     /// <summary>
+    /// The base level a function opens at, as the client reads it (LC_FunctionHelper._getFunctionLvLimit): the target of
+    /// the last CheckBaseLevel sub-condition of FunctionConfig[functionId]._kOpenCondition, 0 without a row or one. The
+    /// client gates what one player may do with another by it, reading the other's level (the friend chat refuses to send
+    /// to a friend below FriendChat's, UI_Sys_Friend_FriendChatWidgetCtrl).
+    /// </summary>
+    internal static int LevelLimit(GameData data, long functionId) =>
+        FunctionConfig.Get(data, functionId) is { } function && LCConditionList.Get(data, function.OpenCondition) is { } condition
+            ? (int)condition.SubConditionValues(CondBaseLevel).LastOrDefault() : 0;
+
+    /// <summary>
     /// A service that owns the meaning of particular condition ids (AdventureGroupService: the group quests' 88000081-85,
     /// level 999 in this export) decides them; null leaves the condition to the table.
     /// </summary>
