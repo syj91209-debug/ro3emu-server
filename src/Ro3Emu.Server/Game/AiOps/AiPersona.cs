@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.Extensions.Options;
 using Ro3Emu.Server.Accounts;
 using Ro3Emu.Server.Accounts.Persistence;
+using Ro3Emu.Server.Data;
 using Ro3Emu.Server.Game.Ownership;
 using Ro3Emu.Server.Micro;
 
@@ -12,9 +13,10 @@ namespace Ro3Emu.Server.Game.AiOps;
 /// role of the reserved account <see cref="Account"/>, created at the first start with the feature on and never logged
 /// in (/sdk/login refuses the bot prefix). Every role becomes its friend at login, so the client lists it, whispers to it
 /// and asks for the whispers it missed (ChatService's history request). A role that blacklisted it, or that it
-/// blacklisted, is left alone, as is one with a full friend list.
+/// blacklisted, is left alone, as is one with a full friend list. It stands at the level the client's friend chat asks of
+/// the friend it writes to (<see cref="WhisperLevel"/>), so a player can whisper it.
 /// </summary>
-public sealed partial class AiPersona(IOptions<ServerOptions> options, AccountStore accounts, RoleStore roles, SceneService scene,
+public sealed partial class AiPersona(IOptions<ServerOptions> options, GameData data, AccountStore accounts, RoleStore roles, SceneService scene,
     GameLoop loop, SocialOwnerCache cache, OwnerRegistry owners, SessionRegistry sessions, MicroSessions micro,
     TimeProvider clock, ILogger<AiPersona> log) : IHostedService, IRoleLifecycle
 {
@@ -27,6 +29,9 @@ public sealed partial class AiPersona(IOptions<ServerOptions> options, AccountSt
     /// <summary>The client's AreaId 1 and Novice (JobConfig 1000), as a new character.</summary>
     private const int Area = 1, NoviceCareer = 1000, Sex = 1;
     private const int LinkAttempts = 3;
+
+    /// <summary>enum_FunctionType.FriendChat (Lua_GameDefine): the friend chat, FunctionConfig 4501.</summary>
+    internal const int FriendChatFunction = 4501;
 
     private long _roleId;
     private Task _ready = Task.CompletedTask;
@@ -60,6 +65,7 @@ public sealed partial class AiPersona(IOptions<ServerOptions> options, AccountSt
             var existing = await roles.ForAccountAsync(Account);
             var role = existing.Count > 0 ? existing[0] : await CreateAsync(Options.PersonaName.Trim());
             if (role == null) return;
+            role = await RaiseAsync(role);
             Volatile.Write(ref _roleId, role.Id);
             LogReady(log, role.Name, role.Id);
         }
@@ -75,6 +81,27 @@ public sealed partial class AiPersona(IOptions<ServerOptions> options, AccountSt
             born == null ? 0 : RoleStore.SpawnSceneEntry, born?.X ?? 0, born?.Y ?? 0, born?.Z ?? 0, born?.Face ?? 0);
         if (role == null) LogNameTaken(log, name);
         return role;
+    }
+
+    /// <summary>
+    /// The lowest level a player can whisper: FriendChat's open level (<see cref="FunctionService.LevelLimit"/>), at least
+    /// a new character's 1. The friend chat's send (UI_Sys_Friend_FriendChatWidgetCtrl) reads the friend's level
+    /// (RoleDetailInfo m_kRoleBriefInfo.m_iLevel, which LC_DAL_RolePublic takes from the public Level that UserDataService
+    /// sends) and, below this, shows UIWords 23666 "对方未开启好友功能" (OtherUnOpenFriendFunction) and sends nothing.
+    /// </summary>
+    internal static int WhisperLevel(GameData data) => Math.Max(1, FunctionService.LevelLimit(data, FriendChatFunction));
+
+    /// <summary>Raises the persona to <see cref="WhisperLevel"/>: it never plays, so nothing else levels it. Committed before
+    /// the start publishes <see cref="RoleId"/>, so no friend is sent the lower level.</summary>
+    private async Task<Role> RaiseAsync(Role role)
+    {
+        int level = WhisperLevel(data);
+        if (role.Level >= level) return role;
+        var progress = await accounts.ReadAsync<RoleProgress>(new RoleProgressReadPlan(role.Id));
+        progress.Level = level;
+        await accounts.WriteLegacyAsync<int>(new RoleProgressWritePlan(role.Id, progress));
+        LogRaised(log, role.Id, level);
+        return role with { Level = level };
     }
 
     private void Befriend(GameSession session)
@@ -151,6 +178,9 @@ public sealed partial class AiPersona(IOptions<ServerOptions> options, AccountSt
 
     [LoggerMessage(Level = LogLevel.Error, Message = "AI persona name '{Name}' is taken; set Ro3Emu:AiOps:PersonaName to a free one")]
     private static partial void LogNameTaken(ILogger logger, string name);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "AI persona {Role} raised to level {Level}, so players can whisper it")]
+    private static partial void LogRaised(ILogger logger, long role, int level);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "AI persona could not be created")]
     private static partial void LogFailed(ILogger logger, Exception exception);

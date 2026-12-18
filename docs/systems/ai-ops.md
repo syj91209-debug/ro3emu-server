@@ -23,6 +23,7 @@ operator's *persona*. Replies reach them as whispers from it, and items as mail.
 | A Novice role of the reserved account `bot-ai`, created at the first start with the feature on, at the spawn map's born point. `/sdk/login` refuses the `bot-` prefix, so no client ever plays it. | `AiPersona.EnsureAsync` |
 | At every login (step 650, after every other step), the role is linked as the persona's friend, as if it had accepted an application. Its client is then told with `onFriendAccept`. The link is posted to the loop, and the login does not wait for it. | `AiPersona.Befriend` |
 | Nothing is linked when the two are friends already, when either one blacklisted the other, or when the role's friend list is full (500). A player may remove the persona, and the next login adds it again. | `AiPersona.Linkable` |
+| At every start the persona is raised to the friend chat's open level, never lowered. That level is the base-level target of `FunctionConfig` 4501 (`enum_FunctionType.FriendChat`), read as the client's `LC_FunctionHelper._getFunctionLvLimit` reads it. The client's friend chat (`UI_Sys_Friend_FriendChatWidgetCtrl`) reads a friend's level before it sends, and below that level it shows UIWords 23666 "对方未开启好友功能" ("they have not opened the friend function") instead of sending. A persona left at level 1 cannot be whispered. | `AiPersona.WhisperLevel`, `FunctionService.LevelLimit` |
 | The persona counts as a friend for the friend-count goals of tasks and achievements. *(Accepted side effect.)* | |
 
 The client lists friends and asks for each friend's missed whispers (`LC_FriendHelper.GetAllFriendChatHistory`), so
@@ -54,6 +55,11 @@ and grant is logged.
 
 ## Open questions (need the real client)
 
-- Does a friend who has never been online show in the friend list?
-- Can a player whisper an offline friend?
 - Does a server-sent whisper display correctly when it carries no `ExtraParam`?
+
+Answered:
+
+- The real client lists a friend who has never been online, with its stored level and class.
+- A player can whisper an offline friend. Before sending, the friend chat checks only the blacklists and the friend's
+  level against FriendChat's open level. The server keeps a whisper to an offline role as undelivered, and that is the
+  persona's inbox.
