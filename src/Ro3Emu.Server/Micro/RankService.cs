@@ -4,6 +4,7 @@ using Romsg;
 using Ro3Emu.Server.Accounts;
 using Ro3Emu.Server.Accounts.Persistence;
 using Ro3Emu.Server.Data;
+using Ro3Emu.Server.Data.Config;
 using Ro3Emu.Server.Game;
 
 namespace Ro3Emu.Server.Micro;
@@ -29,14 +30,25 @@ namespace Ro3Emu.Server.Micro;
 /// _iSortingRules [[1,1],[2,2]] is read as Values[1] descending, then the board's tie-break ascending (inferred).
 /// Reward settlement (_kPrizesTimeNew, _iRankRewards, LeaderBoardsGiftConfig) is RankRewardService's.
 /// </para>
+/// <para>
+/// 2003 (enum_LeaderBoardType.SeasonPreHeatGuild) has no LeaderBoardsConfig row, so the client's own
+/// SendLeaderBoardSyncById skips it (Lua_CFG_LeaderBoardsConfig.GetTabMaxNum is 0); the launcher's client hook
+/// (Ro3Emu.ClientHooks PreheatPanel) asks it when the pre-heat panel opens. Its rows are guilds
+/// (UI_Sys_RankPower_ListWidgetCtrl groups it with GuildPrestige), and UI_Sys_Season_Preheat_ActiveWigetCtrl.RefreshRankView
+/// shows the first three guild names (UI_Sys_Season_GuidRankListWidgetCtrl.SetData, GveData.GuildName).
+/// </para>
 /// </summary>
 public sealed class RankService(GameData data, AccountStore accounts, GuildService guilds, CharacterService character,
-    EmblemService emblems, TerritoryWarsClock territory, TimeProvider clock, ILogger<RankService> log) : IMicroService
+    EmblemService emblems, TerritoryWarsClock territory, ActivityClock activities, SeasonService seasons, TimeProvider clock,
+    ILogger<RankService> log) : IMicroService
 {
     // Board ids: LeaderBoardsConfig _iID / enum_LeaderBoardType (Lua_GameDefine.lua:10440-10552).
     public const int SpiritTower = 1011, GuildPrestige = 1030, GuildActivity = 1031, SurvivorOverall = 1052, SurvivorWeeklyKills = 1053,
         SurvivorWeeklyWins = 1054, HeroAll = 1101, DummyOverall = 1201, Fashion = 1301, Equipment = 1401,
-        DragonOverall = 1601, DragonWeeklyMvp = 1602, BattleGlory = 2102;
+        DragonOverall = 1601, DragonWeeklyMvp = 1602, SeasonPreHeatGuild = 2003, BattleGlory = 2102;
+
+    /// <summary>NewActivityConfig._iActivityType of the season pre-heat (NewActivityService keeps its SelfData.SeasonPre).</summary>
+    private const long PreheatActivityType = 2;
 
     /// <summary>
     /// UI_Sys_RankCopyMainPanelModel.lua:24-45: job -1 (all) -> 1101, root jobs -> 1103-1108. 1101 has no
@@ -272,26 +284,56 @@ public sealed class RankService(GameData data, AccountStore accounts, GuildServi
             }
         }
         var guildOf = new Dictionary<long, long>();
-        foreach (var guild in guildList)
-        {
-            foreach (long member in guild.Members.Keys) guildOf[member] = guild.Id;
-            if (guild.Status != (int)GuildStatus.Normal) continue;
-            var g = guild;
-            if (guild.Reputation > 0)
-                Add(GuildPrestige, new Candidate(guild.Id, guild.Reputation, 0, 0, 0, () => new LeaderBoardUserDada { GveData = Gve(g) }.ToByteArray()));
-            // 1031 Guild Activity (_iRefresh [2], weekly): this week's Guild Activity, which resets Monday 05:00 (UITips 17019).
-            if (guilds.WeekActivityOf(guild) is > 0 and var activity)
-                Add(GuildActivity, new Candidate(guild.Id, activity, 0, 0, 0, () => new LeaderBoardUserDada { GveData = Gve(g) }.ToByteArray()));
-        }
+        await GuildBoardsAsync(guildList, guildOf, Add);
         var result = new Dictionary<int, Board>();
         foreach (var (id, candidates) in boards)
         {
             var rows = candidates.OrderByDescending(c => c.Score).ThenBy(c => c.Tie1).ThenBy(c => c.Tie2).ThenBy(c => c.Id)
                 .Take(FullRankMax(id)).Select(c => new Entry(c.Id, c.Score, c.Value2, c.Tie1, c.Tie2, c.GameData())).ToList();
-            result[id] = new Board(rows, id is GuildPrestige or GuildActivity);
+            result[id] = new Board(rows, id is GuildPrestige or GuildActivity or SeasonPreHeatGuild);
         }
         log.LogDebug("Leaderboards rebuilt: {Boards}", string.Join(", ", result.Select(b => $"{b.Key}={b.Value.Rows.Count}")));
         return new Snapshot(result, guildOf);
+    }
+
+    /// <summary>The guild boards: 1030 prestige, 1031 this week's activity and 2003 pre-heat donations; fills each member's guild.</summary>
+    private async Task GuildBoardsAsync(List<GuildStore.State> guildList, Dictionary<long, long> guildOf, Action<int, Candidate> add)
+    {
+        var donated = await PreheatDonationsAsync();
+        foreach (var guild in guildList)
+        {
+            foreach (long member in guild.Members.Keys) guildOf[member] = guild.Id;
+            if (guild.Status != (int)GuildStatus.Normal) continue;
+            var g = guild;
+            byte[] GuildData() => new LeaderBoardUserDada { GveData = Gve(g) }.ToByteArray();
+            if (guild.Reputation > 0) add(GuildPrestige, new Candidate(guild.Id, guild.Reputation, 0, 0, 0, GuildData));
+            // 1031 Guild Activity (_iRefresh [2], weekly): this week's Guild Activity, which resets Monday 05:00 (UITips 17019).
+            if (guilds.WeekActivityOf(guild) is > 0 and var activity) add(GuildActivity, new Candidate(guild.Id, activity, 0, 0, 0, GuildData));
+            // 2003: the charge points (crystals x PreCrystalScore, the unit of the panel's area progress) the guild's
+            // current members donated this cycle (inferred: the original fed the board on each donation; the guild a
+            // donor belongs to when the board is built takes the points).
+            long points = guild.Members.Keys.Sum(member => donated.GetValueOrDefault(member)) * AdventureActivityService.PreCrystalScore;
+            if (points > 0) add(SeasonPreHeatGuild, new Candidate(guild.Id, points, 0, 0, 0, GuildData));
+        }
+    }
+
+    /// <summary>
+    /// The crystals each role donated in the current cycle of every open pre-heat activity. A role's cycle is the
+    /// window start NewActivityService.RefreshCalendar stores as CycleStartTime and PreKey keys donations by; the
+    /// board resolves it at the realm's playbook, as the panel calendar does (inferred for roles on another playbook).
+    /// </summary>
+    private async Task<Dictionary<long, long>> PreheatDonationsAsync()
+    {
+        long now = activities.UtcNow.ToUnixTimeSeconds();
+        var totals = new Dictionary<long, long>();
+        foreach (var row in NewActivityConfig.All(data).Where(r => r.ActivityType == PreheatActivityType))
+        {
+            var window = activities.ResolveActivity(row.Row, now, 0, seasons.PlayBook);
+            if (!window.Contains(now)) continue;
+            var amounts = await accounts.ReadAsync<Dictionary<long, long>>(new PreDonationByRoleReadPlan(row.Id, window.Start));
+            foreach (var (role, amount) in amounts) totals[role] = totals.GetValueOrDefault(role) + amount;
+        }
+        return totals;
     }
 
     /// <summary>
@@ -356,7 +398,11 @@ public sealed class RankService(GameData data, AccountStore accounts, GuildServi
         return map;
     }
 
-    /// <summary>LeaderBoardsConfig._iFullRankMax; 1101 and 2102 have no row and take the other role boards' 3000 (inferred).</summary>
-    private int FullRankMax(int board) => data.Row("LeaderBoardsConfig", board) is { } row
-        ? (int)GameData.Int(row, "_iFullRankMax") : board is HeroAll or BattleGlory ? 3000 : 0;
+    /// <summary>
+    /// LeaderBoardsConfig._iFullRankMax; 1101 and 2102 have no row and take the other role boards' 3000, 2003 has none
+    /// and takes the guild prestige board's (inferred).
+    /// </summary>
+    private int FullRankMax(int board) => LeaderBoardsConfig.Get(data, board) is { } row ? (int)row.FullRankMax
+        : board is HeroAll or BattleGlory ? 3000
+        : board == SeasonPreHeatGuild && LeaderBoardsConfig.Get(data, GuildPrestige) is { } guild ? (int)guild.FullRankMax : 0;
 }
