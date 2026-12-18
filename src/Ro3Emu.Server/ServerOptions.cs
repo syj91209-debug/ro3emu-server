@@ -875,9 +875,12 @@ public sealed class OpenContentOptions
     /// <summary>
     /// NewActivityConfig rows whose own open condition is a level the cap never reaches (e.g. 112 Novice Challenge).
     /// 200 Pass I asks for base level 99 (condition 21000019). Pass II (201, the same condition and EXP currency) opens
-    /// after Pass I, when the owner adds it here.
+    /// after Pass I, when the owner adds it here. 102 Otherworldly Invasion, the season page's pre-heat tab
+    /// (enum_SeasonResidentActivities.Preheat), asks for base level 99 too (condition 21000000, [1002,99]) and is not a
+    /// MultiverseStage._kStageActivity of playbook 101, so <see cref="SeasonStageActivities"/> does not open it: closed, its
+    /// 82960-82962 are refused and the tab keeps its prefab numbers.
     /// </summary>
-    public long[] Activities { get; set; } = [200];
+    public long[] Activities { get; set; } = [200, 102];
 
     /// <summary>
     /// The season page's stage activities (MultiverseStage._kStageActivity of the playbook: for 101 that is 105 Fragment
