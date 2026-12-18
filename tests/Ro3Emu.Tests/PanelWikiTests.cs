@@ -208,6 +208,17 @@ public sealed class PanelWikiTests : IAsyncLifetime
         Assert.Equal((3990001L, 25L), (good.GetProperty("item").GetProperty("itemId").GetInt64(), good.GetProperty("price").GetInt64()));
     }
 
+    /// <summary>The panel shows the server's text language (Simplified Chinese by default), but a row whose English name is
+    /// still "TBD" stays out of the lists under the name the Chinese table gives it.</summary>
+    [Fact]
+    public async Task ARowUnfinishedInEnglishStaysOutOfTheListsUnderItsChineseName()
+    {
+        using var browser = new PanelTests.PanelBrowser(_panel);
+        Assert.Equal(0, (await browser.GetJsonAsync("/api/items?q=" + Uri.EscapeDataString("未定"))).GetProperty("total").GetInt32());
+        var byId = Assert.Single((await browser.GetJsonAsync("/api/items?q=3990004")).GetProperty("items").EnumerateArray());
+        Assert.Equal("未定名", byId.GetProperty("name").GetString());
+    }
+
     // ---------------------------------------------------------------- the data set
 
     /// <summary>The synthetic fixture with the tables the database pages read on top (invented rows).</summary>
@@ -257,6 +268,7 @@ public sealed class PanelWikiTests : IAsyncLifetime
               "991000032": { "_iID": 991000032, "_kDes": "Synthetic Cave" }, "991000040": { "_iID": 991000040, "_kDes": "Synthetic Choco" },
               "991000041": { "_iID": 991000041, "_kDes": "Synthetic Peco" }, "991000050": { "_iID": 991000050, "_kDes": "Synthetic Hunt" } }
             """),
+        ("Localization_zh_CN", """{ "990000005": { "_iID": 990000005, "_kDes": "未定名" } }"""),
         ("ItemConfig", """
             { "3995001": { "_iID": 3995001, "_iType": 4, "_iSubType": 400, "_iQuality": 2, "_iCardPart": 1, "_iName": [ 991000001 ], "_kIcon": "item_3995001.png" },
               "3995002": { "_iID": 3995002, "_iType": 2, "_iQuality": 3, "_iName": [ 991000020 ] },

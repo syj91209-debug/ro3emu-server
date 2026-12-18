@@ -11,8 +11,8 @@ namespace Ro3Emu.Server.Http;
 /// The catalog behind the item and monster databases. The client's tables carry many rows of one thing: an item copied
 /// for another season or source with only its id and sort order changed, a monster copied per map, quest or scene. Rows
 /// a player cannot tell apart are one entry (a group): the lists show its first id, its page lists every id and merges
-/// what the rows drop, sell and spawn. Rows still named "TBD" or with an unfilled "@{n}" in the name are left out of the
-/// lists (inferred: names the developers never finished) but stay reachable by id.
+/// what the rows drop, sell and spawn. Rows whose name (in either language) is still "TBD" or has an unfilled "@{n}" are
+/// left out of the lists (inferred: names the developers never finished) but stay reachable by id.
 /// </summary>
 public sealed partial class PanelBackend
 {
@@ -25,7 +25,7 @@ public sealed partial class PanelBackend
         public List<long> Ids => [.. Members.Select(m => m.Summary.Id)];
     }
 
-    private sealed record ItemEntry(PanelItemSummary Summary, ItemConfig Row);
+    private sealed record ItemEntry(PanelItemSummary Summary, ItemConfig Row, bool Unfinished);
 
     /// <summary>Everything the databases show, from the game data, in memory.</summary>
     private sealed class PanelCatalog
@@ -37,7 +37,8 @@ public sealed partial class PanelBackend
         /// <summary>The list summaries (first id of each group) by name, unfinished names included.</summary>
         private readonly Dictionary<string, List<PanelItemSummary>> _itemNames = new(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, List<MonsterGroup>> _monsterNames = new(StringComparer.OrdinalIgnoreCase);
-        private readonly HashSet<string> _hidden = new(StringComparer.Ordinal);
+        /// <summary>The monster rows whose name was never finished (<see cref="Hidden"/>).</summary>
+        private readonly HashSet<long> _unfinishedMonsters = [];
         private readonly Dictionary<long, List<PanelItemDrop>> _droppedBy = [];
         private readonly Dictionary<long, List<PanelShopOffer>> _shops = [];
         private readonly Dictionary<long, JsonElement> _cards = [];
@@ -67,7 +68,7 @@ public sealed partial class PanelBackend
                 if (name.Length == 0) continue; // a row without a name is not shown in the game either
                 _items[row.Id] = new ItemEntry(new PanelItemSummary(row.Id, name, (int)row.Type, backend.TypeName(row.Type),
                     backend.SubTypeName(row.Type, row.SubType), (int)row.Quality, backend.QualityName(row.Quality), (int)row.LevelNeed,
-                    backend.ItemIcon(row)), row);
+                    backend.ItemIcon(row)), row, Hidden(name) || Hidden(backend.EnglishName(row.Name)));
             }
             AllItems = [.. _items.Values.Select(i => i.Summary).OrderBy(i => i.Name, StringComparer.OrdinalIgnoreCase).ThenBy(i => i.Id)];
             Items = GroupItems();
@@ -83,7 +84,10 @@ public sealed partial class PanelBackend
         /// <summary>
         /// (inferred) An unfinished name: the placeholder "TBD", or a "@{n}" its row gives no value for.
         /// </summary>
-        public static bool Hidden(string name) => name.Trim().Equals("TBD", StringComparison.OrdinalIgnoreCase) || name.Contains("@{", StringComparison.Ordinal);
+        private static bool Hidden(string name) => name.Trim().Equals("TBD", StringComparison.OrdinalIgnoreCase) || name.Contains("@{", StringComparison.Ordinal);
+
+        /// <summary>Whether a monster group is left out of the lists: its first row's name was never finished.</summary>
+        public bool Unfinished(MonsterGroup group) => _unfinishedMonsters.Contains(group.Rep.Summary.Id);
 
         public PanelItemSummary? ItemSummary(long id) => _items.TryGetValue(id, out var entry) ? entry.Summary : null;
 
@@ -107,7 +111,7 @@ public sealed partial class PanelBackend
                 var first = group.First().Summary;
                 if (!_itemNames.TryGetValue(first.Name, out var named)) _itemNames[first.Name] = named = [];
                 named.Add(first);
-                if (!Hidden(first.Name)) list.Add(first);
+                if (!group.First().Unfinished) list.Add(first);
             }
             return [.. list.OrderBy(i => i.Name, StringComparer.OrdinalIgnoreCase).ThenBy(i => i.Id)];
         }
@@ -150,8 +154,9 @@ public sealed partial class PanelBackend
             var entries = new List<MonsterEntry>();
             foreach (var npc in NPCConfig.All(data).Where(n => n.NPCType == 1).OrderBy(n => n.Id))
             {
-                string name = _backend.Name(npc.Name);
-                if (name.Length == 0 || npc.Level <= 0 || DeveloperRow().IsMatch(name)) continue;
+                string name = _backend.Name(npc.Name), english = _backend.EnglishName(npc.Name);
+                if (name.Length == 0 || npc.Level <= 0 || DeveloperRow().IsMatch(english)) continue;
+                if (Hidden(name) || Hidden(english)) _unfinishedMonsters.Add(npc.Id);
                 entries.Add(Monster(npc, name, mvps.Contains(npc.Id)));
             }
             foreach (var members in entries.GroupBy(MonsterKey).Select(g => g.ToList()))
@@ -160,7 +165,7 @@ public sealed partial class PanelBackend
                 foreach (var member in members) MonstersById[member.Summary.Id] = group;
                 if (!_monsterNames.TryGetValue(group.Rep.Summary.Name, out var named)) _monsterNames[group.Rep.Summary.Name] = named = [];
                 named.Add(group);
-                if (!Hidden(group.Rep.Summary.Name)) Monsters.Add(group);
+                if (!Unfinished(group)) Monsters.Add(group);
                 AddDroppedBy(group);
             }
             Monsters.Sort((a, b) => a.Rep.Summary.Level != b.Rep.Summary.Level ? a.Rep.Summary.Level.CompareTo(b.Rep.Summary.Level)
@@ -304,7 +309,7 @@ public sealed partial class PanelBackend
             var classes = row.JobNeed.Where(j => j > 0).Select(j => _backend.ClassName(j)).ToList();
             string trade = row.Trade switch { 1 => "Exchange", 2 => "Stalls", _ => "Not tradeable" };
             // The variants of its name (an unfinished name's rows are no variants of each other), their drops and shops together.
-            var variants = Hidden(entry.Summary.Name) ? [_items[ids[0]].Summary]
+            var variants = entry.Unfinished ? [_items[ids[0]].Summary]
                 : (_itemNames.GetValueOrDefault(entry.Summary.Name) ?? []).OrderBy(v => v.Level).ThenBy(v => v.Quality).ThenBy(v => v.Id).ToList();
             var dropped = variants.SelectMany(v => IdsOf(v.Id).SelectMany(i => _droppedBy.GetValueOrDefault(i) ?? []).Select(d => d with { ItemId = v.Id }))
                 .Distinct().OrderByDescending(d => d.Chance).ThenBy(d => d.Level).Take(DetailRows).ToList();

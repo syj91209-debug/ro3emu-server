@@ -183,12 +183,12 @@ public sealed partial class RiftBattleService
         return stone;
     }
 
-    /// <summary>Stars 2-5 use the scene boss's later variants when NPCConfig has one with the same name.</summary>
+    /// <summary>Stars 2-5 use the scene boss's later variants when NPCConfig has one with the same (English) name.</summary>
     private int RiftBoss(int baseBoss, int star)
     {
         int variant = baseBoss + star - 1;
         return star > 1 && _data.Row("NPCConfig", baseBoss) is { } first && _data.Row("NPCConfig", variant) is { } next
-            && _data.TextOf(first, "_kName") == _data.TextOf(next, "_kName") ? variant : baseBoss;
+            && _data.EnglishTextOf(first, "_kName") == _data.EnglishTextOf(next, "_kName") ? variant : baseBoss;
     }
 
     private EntityBase RiftEntity(RiftStone stone)

@@ -10,7 +10,8 @@ namespace Ro3Emu.Tests;
 public sealed class GameDataTests
 {
     private static readonly GameData Data = new(
-        Options.Create(new ServerOptions { DataDir = Path.Combine(ClientData.RepoRoot, "data") }), NullLogger<GameData>.Instance);
+        Options.Create(new ServerOptions { DataDir = Path.Combine(ClientData.RepoRoot, "data"), TextLanguage = ServerOptions.English }),
+        NullLogger<GameData>.Instance);
 
     [ClientDataFact]
     public void ConfigRowsRetainAttributePairsAndLocalizedNames()
