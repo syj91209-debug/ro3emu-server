@@ -231,17 +231,24 @@ public sealed class ClientPatcherTests : IDisposable
         Assert.Equal(releaseDll, ClientPatcher.FindDevBuild(baseDir, "Ro3Emu.ClientHooks", "Ro3Emu.ClientHooks.dll"));
     }
 
+    [Fact]
+    public void WithoutTranslationTheImageDllKeepsItsCode()
+    {
+        // --lang zh-CN: the client's own images, so the English ones are not patched in.
+        Assert.Contains("UnityEngine.UI.dll", ClientPatcher.PatchedFiles);
+        Assert.NotNull(ClientPatcher.Extra("UnityEngine.UI.dll", "hooks.dll", "loc.dll"));
+        Assert.Null(ClientPatcher.Extra("UnityEngine.UI.dll", "hooks.dll", "loc.dll", translate: false));
+    }
+
     [Theory]
     [InlineData("Unity.TextMeshPro.dll")]
     [InlineData("HUD.dll")]
     [InlineData("HappyEngine.Resource.dll")]
-    [InlineData("UnityEngine.UI.dll")]
-    public void WithoutTranslationTheTextAndImageDllsKeepTheirCode(string file)
+    public void WithoutTranslationTheTextDllsStillGetASink(string file)
     {
-        // --lang zh-CN: the client's own texts and images, so the text sinks and the English images are not patched in.
+        // --lang zh-CN: the sinks stay, with Ro3Loc.Plain (TextSinkTests), to take the translators' note out.
         Assert.Contains(file, ClientPatcher.PatchedFiles);
-        Assert.NotNull(ClientPatcher.Extra(file, "hooks.dll", "loc.dll"));
-        Assert.Null(ClientPatcher.Extra(file, "hooks.dll", "loc.dll", translate: false));
+        Assert.NotNull(ClientPatcher.Extra(file, "hooks.dll", "loc.dll", translate: false));
     }
 
     private sealed class StubResourceAssembly(string resourceName, byte[] payload) : System.Reflection.Assembly

@@ -43,7 +43,9 @@ Open TCP `5380`, `20000` and `33100`, and the voice port if you turn voice on wi
   until the game data is exported again (`./server.sh --reexport` on Linux; `RO3Emu.exe` exports again by itself at its
   next start). Players who patched their game to English or Traditional Chinese still see their language, since the
   patch translates what the server sends. GM item search (`!item`, `!finditem`, the panel's GM tools) takes a name in
-  either language.
+  either language. Some Chinese texts carry the developers' note to translators, 无需翻译 ("no translation needed",
+  as in `军需官（无需翻译）`): the server leaves it out, as the client patch does in the game's own texts. The original
+  client shows it; it is an instruction to the translators, not part of the text (inferred).
 - **Monsters that attack on sight as in RO1** (on by default, as a trial): set `Ro3Emu__Ro1AggressiveMonsters=false` (or
   `"Ro1AggressiveMonsters": false` under `Ro3Emu` in `appsettings.json`) to turn it off. The field monsters whose Ragnarok Online 1
   counterpart is aggressive then attack players they see, like the few that already do. This follows RO1

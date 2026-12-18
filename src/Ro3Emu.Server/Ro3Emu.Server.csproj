@@ -34,6 +34,8 @@
          which compile it against the client's own mscorlib. -->
     <Compile Include="..\Ro3Emu.ClientHooks\VoiceCipher.cs" Link="Voice\VoiceCipher.cs" />
     <Compile Include="..\Ro3Emu.ClientHooks\VoiceClip.cs" Link="Voice\VoiceClip.cs" />
+    <!-- The translators' note taken out of the Chinese texts: one rule for the server's texts and the client's text sink. -->
+    <Compile Include="..\Ro3Emu.Loc\TranslatorNote.cs" Link="Data\TranslatorNote.cs" />
   </ItemGroup>
 
   <ItemGroup>

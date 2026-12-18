@@ -183,7 +183,10 @@ internal static class Flows
         return true;
     }
 
-    /// <summary>Whether the client's texts are translated: a map is copied next to the game and the text sinks are patched in.</summary>
+    /// <summary>
+    /// Whether the client's texts are translated: a map is copied next to the game and the text sinks map through it. Untranslated,
+    /// the sinks only take out the translators' note (ClientPatcher.Extra).
+    /// </summary>
     internal static bool Translated() => TextLanguage() != LocMapBuilder.SimplifiedChinese;
 
     /// <summary>

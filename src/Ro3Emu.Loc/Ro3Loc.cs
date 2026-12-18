@@ -40,6 +40,12 @@ namespace Ro3Emu.Loc
         public static string MapHud(string text) => MapFrom(text, 2);
 
         /// <summary>
+        /// The sink of a client that keeps its own Simplified Chinese (setup --lang zh-CN): nothing is translated, only
+        /// the developers' note to translators is taken out (<see cref="TranslatorNote"/>). It loads no map and logs no misses.
+        /// </summary>
+        public static string Plain(string text) => TranslatorNote.Strip(text);
+
+        /// <summary>
         /// LanguageMain.Get(sid) result: a sid that is in no Localization table comes back "" / "None" / "Not Find Key",
         /// so the label would be empty. Those sids map to the Chinese baked into the prefab (loc_sids.tsv), then to English.
         /// </summary>

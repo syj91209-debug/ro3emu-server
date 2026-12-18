@@ -112,17 +112,18 @@ public static class ClientPatcher
     /// <summary>
     /// The edits a patched DLL gets beyond the literal rewrites. UnityEngine.CoreModule always gets the purchase link
     /// redirect: with no purchase address the publisher's store links open nothing (issue #147).
-    /// Without <paramref name="translate"/> the translation's edits are left out: the text sinks (<see cref="TextSink"/>) and
-    /// the English images (<see cref="ImageSwapPatch"/>); those DLLs then keep their original code.
+    /// Without <paramref name="translate"/> the translation's edits are left out: the sinks map nothing and only take out the
+    /// developers' note to translators (<see cref="TextSink.Plain"/>), and the sid fallback (<see cref="TextSink.PatchLanguageGet"/>)
+    /// and the English images (<see cref="ImageSwapPatch"/>) are not patched in.
     /// </summary>
     internal static Func<ModuleDefinition, string>? Extra(string file, string hooksDll, string locDll, bool translate = true) => file switch
     {
         "Assembly-CSharp.dll" => m => RedirectChat(m, hooksDll) + "; " + VoiceStubPatch.Patch(m, hooksDll) + "; " + VoiceEnablePatch.Patch(m)
             + (translate ? "; " + TextSink.PatchLanguageGet(m, locDll) : "") + "; " + HudSpritePatch.Patch(m, hooksDll),
         "Happyengine.Base.Runtime.dll" when VerboseLogs => ForceShowLog,
-        "Unity.TextMeshPro.dll" when translate => m => TextSink.PatchTmp(m, locDll, hooksDll),
-        "HUD.dll" when translate => m => TextSink.PatchHud(m, locDll),
-        "HappyEngine.Resource.dll" when translate => m => TextSink.PatchLauncher(m, locDll),
+        "Unity.TextMeshPro.dll" => m => TextSink.PatchTmp(m, locDll, hooksDll, translate),
+        "HUD.dll" => m => TextSink.PatchHud(m, locDll, translate),
+        "HappyEngine.Resource.dll" => m => TextSink.PatchLauncher(m, locDll, translate),
         "UnityEngine.UI.dll" when translate => m => ImageSwapPatch.Patch(m, hooksDll),
         "UnityEngine.CoreModule.dll" => m => OpenUrlPatch.Patch(m, hooksDll),
         _ => null,
