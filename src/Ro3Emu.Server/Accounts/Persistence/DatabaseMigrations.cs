@@ -23,6 +23,7 @@ internal static partial class DatabaseMigrations
         new(7, "owner_daily_aggregate", ApplyOwnerDailyAggregate),
         new(8, "operation_source_operation_index", ApplyOperationSourceOperationIndex),
         new(9, "kafra_points", ApplyKafraPoints),
+        new(10, "mvp_reward_banks", ApplyMvpRewardBanks), // upstream's 9; this fork's 9 is the Kafra Points wallet
     ];
 
     internal static int CurrentVersion => All[^1].Version;
@@ -186,6 +187,12 @@ internal static partial class DatabaseMigrations
 
     /// <summary>The Kafra Points wallet and ledger (KafraPointsSchemaPlan, docs/systems/kafra-points.md).</summary>
     private static void ApplyKafraPoints(SqliteConnection db, SqliteTransaction tx) => new KafraPointsSchemaPlan().Execute(db, tx);
+
+    /// <summary>The MVP reward banks of weekly client data (MvpService.Banks); NULL until a role's bank starts.</summary>
+    private static void ApplyMvpRewardBanks(SqliteConnection db, SqliteTransaction tx)
+    {
+        foreach (string column in MvpSchemaPlan.BankColumns) SchemaSql.AddColumn(db, tx, "mvp_player", column, "INTEGER");
+    }
 
     private static void ApplyOperationReceiptMailIndex(SqliteConnection db, SqliteTransaction tx)
     {
