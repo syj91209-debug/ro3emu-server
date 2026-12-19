@@ -105,12 +105,17 @@ internal static class ClientLocator
         }
     }
 
+    /// <summary>The game's release as text ("release 1234"), or null: <see cref="InstalledSequence"/>.</summary>
+    public static string? InstalledRelease(string clientDir) =>
+        InstalledSequence(clientDir) is { } r ? $"release {r.ToString(CultureInfo.InvariantCulture)}" : null;
+
     /// <summary>
     /// The game's release: the newer of the one recorded by the Genesis launcher (.ro3-update/installed-release.txt)
     /// and the one RO3Emu's own install/update recorded last (settings), or null. RO3Emu does not write the launcher's
-    /// file, so after <c>RO3Emu.exe update</c> only its own record is current.
+    /// file, so after <c>RO3Emu.exe update</c> only its own record is current. A folder neither installed has none
+    /// until an update or repair compares it with the publisher's release (InstallFlow).
     /// </summary>
-    public static string? InstalledRelease(string clientDir)
+    public static long? InstalledSequence(string clientDir)
     {
         long? launcher = null;
         var path = Path.Combine(clientDir, ".ro3-update", "installed-release.txt");
@@ -133,8 +138,7 @@ internal static class ClientLocator
                     own = Math.Max(own ?? 0, value);
         }
         catch (Exception) { }
-        long? release = own == null || launcher > own ? launcher : own;
-        return release is { } r ? $"release {r.ToString(CultureInfo.InvariantCulture)}" : null;
+        return own == null || launcher > own ? launcher : own;
     }
 
     /// <summary>What is wrong with the folder for playing (empty = fine). <paramref name="needExport"/>: also the game data.</summary>

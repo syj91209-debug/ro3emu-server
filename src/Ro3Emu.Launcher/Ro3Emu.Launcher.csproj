@@ -23,6 +23,8 @@
 
   <PropertyGroup>
     <LauncherConfigFile Condition="'$(LauncherConfigFile)' == ''">launcher.json</LauncherConfigFile>
+    <!-- The exe's icon (its file, the taskbar, the tray, the shortcuts): -p:LauncherIcon=<file.ico>; none by default. -->
+    <ApplicationIcon Condition="'$(LauncherIcon)' != ''">$(LauncherIcon)</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>

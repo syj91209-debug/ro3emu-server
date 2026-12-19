@@ -2,7 +2,10 @@ using Ro3Emu.Launcher;
 
 namespace Ro3Emu.Setup.Tests;
 
-/// <summary>launcher.json's "server" in RO3Emu mode: the one server a launcher for that server's players joins.</summary>
+/// <summary>
+/// launcher.json's "server" in RO3Emu mode: the one server a launcher for that server's players joins; and the name and
+/// links its title bar shows.
+/// </summary>
 public class LauncherConfigTests
 {
     [Fact]
@@ -28,6 +31,30 @@ public class LauncherConfigTests
         var config = Load("""{ "mode": "operator", "repository": "https://patch.example.com/ro3/", "server": "http://203.0.113.10:5380" }""");
         Assert.False(config.IsRo3EmuMode);
         Assert.Null(config.PlayServer);
+    }
+
+    [Fact]
+    public void Ro3EmuModeShowsItsOwnLinksUntilTheConfigNamesOthers()
+    {
+        var own = Load("""{ "mode": "ro3emu" }""");
+        Assert.Equal("RO3Emu", own.ServerName);
+        Assert.Equal(["GitHub", "Discord"], own.TitleLinks.Select(l => l.Label));
+
+        var server = Load("""
+            { "mode": "ro3emu", "server": "203.0.113.10", "serverName": "Example Realm",
+              "links": [ { "label": "Website", "url": "https://example.com/" }, { "label": "Mail", "url": "mailto:gm@example.com" } ] }
+            """);
+        Assert.Equal("Example Realm", server.ServerName);
+        Assert.Equal(["Website"], server.TitleLinks.Select(l => l.Label)); // only http(s) addresses open
+        Assert.Empty(Load("""{ "mode": "ro3emu", "links": [] }""").TitleLinks);
+    }
+
+    [Fact]
+    public void AnOperatorsLauncherShowsOnlyItsOwnLinks()
+    {
+        Assert.Empty(Load("""{ "repository": "https://patch.example.com/ro3/" }""").TitleLinks);
+        var config = Load("""{ "repository": "https://patch.example.com/ro3/", "links": [ { "label": "Discord", "url": "https://discord.gg/example" } ] }""");
+        Assert.Equal(["Discord"], config.TitleLinks.Select(l => l.Label));
     }
 
     private static LauncherConfig Load(string json)

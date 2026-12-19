@@ -32,7 +32,7 @@ public partial class MainWindow : Window
         _exePath = exePath;
         Title = config.ServerName;
         _controller = config.IsRo3EmuMode
-            ? new Ro3EmuController(exePath, Post, PickFolder, OnGameRunningChanged, config.PanelUrl, config.PlayServer)
+            ? new Ro3EmuController(config, exePath, Post, PickFolder, OnGameRunningChanged)
             : new LauncherController(config, exePath, Post, PickFolder, OnGameRunningChanged);
         SourceInitialized += (_, _) => RoundCorners();
         Loaded += async (_, _) => await InitializeWebAsync();
@@ -93,7 +93,7 @@ public partial class MainWindow : Window
                     "The launcher needs the Microsoft Edge WebView2 Runtime, which is not installed on this PC.\n\nOpen the download page?",
                     "启动器需要 Microsoft Edge WebView2 Runtime，但这台电脑上没有安装。\n\n要打开下载页面吗？",
                     "啟動器需要 Microsoft Edge WebView2 Runtime，但這台電腦上沒有安裝。\n\n要開啟下載頁面嗎？"),
-                "RO3Emu", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                _config.ServerName, MessageBoxButton.YesNo, MessageBoxImage.Warning);
             if (answer == MessageBoxResult.Yes) OpenExternal("https://go.microsoft.com/fwlink/p/?LinkId=2124703");
             Application.Current.Shutdown();
             return;
