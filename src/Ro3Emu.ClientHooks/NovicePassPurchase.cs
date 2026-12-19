@@ -9,6 +9,8 @@ namespace Ro3Emu.ClientHooks
     /// item. The server sells it under <see cref="Product"/> (ActivityPassService.NovicePassProduct, owner decision
     /// 2026-12-19, inferred). Through the class tables, as MonthCardPurchase:
     /// <list type="bullet">
+    /// <item>the widget's _refreshStatus hides m_kRTRANSFORM_Unlock for 9201 and shows it for the other passes while
+    /// m_bHasAdvanced is false; for 9201 it is shown by that same rule;</item>
     /// <item>the unlock button opens the pass buy panel for 9201 as it does for the other passes
     /// (OpenPanel(UILayers.TOPBAR, UINames.UI_Sys_Season_PassBuyPanel, nil, nil, nil, {battlePassId = id}));</item>
     /// <item>the panel's _refreshUI sets m_iProductId to enum_ProductId.BattlePass and prints that row's price whatever
@@ -34,9 +36,9 @@ namespace Ro3Emu.ClientHooks
         internal delegate bool HasPass();
 
         private static Obf_R.Obf_ff _global, _helper;
-        private static Obf_R.Obf_Ef _unlock, _refreshUi, _refreshButton, _buy, _hasAdvancedPass;
+        private static Obf_R.Obf_Ef _status, _unlock, _refreshUi, _refreshButton, _buy, _hasAdvancedPass;
         // Kept alive here: Lua holds the pushed delegates only weakly through xLua's object pool.
-        private static readonly LuaPatches.SelfMethod UnlockWrapper = Unlock, RefreshUiWrapper = RefreshUi,
+        private static readonly LuaPatches.SelfMethod StatusWrapper = Status, UnlockWrapper = Unlock, RefreshUiWrapper = RefreshUi,
             RefreshButtonWrapper = RefreshButton, BuyWrapper = Buy;
         private static readonly HasPass NoviceHasPass = NovicePremium;
 
@@ -45,17 +47,19 @@ namespace Ro3Emu.ClientHooks
         {
             _global = global;
             _helper = helper;
+            _status = widget?.Obf_RuA<Obf_R.Obf_Ef>("_refreshStatus");
             _unlock = widget?.Obf_RuA<Obf_R.Obf_Ef>("_onClickUnlock");
             _refreshUi = panel?.Obf_RuA<Obf_R.Obf_Ef>("_refreshUI");
             _refreshButton = panel?.Obf_RuA<Obf_R.Obf_Ef>("_refreshBuyButton");
             _buy = panel?.Obf_RuA<Obf_R.Obf_Ef>("_onClickBuy");
             _hasAdvancedPass = helper?.Obf_RuA<Obf_R.Obf_Ef>("HasAdvancedPass");
-            if (_unlock == null || _refreshUi == null || _refreshButton == null || _buy == null || _hasAdvancedPass == null)
+            if (_status == null || _unlock == null || _refreshUi == null || _refreshButton == null || _buy == null || _hasAdvancedPass == null)
             {
-                Debug.LogWarning("[Ro3Emu.NovicePass] purchase not installed (unlock " + (_unlock != null) + ", panel " + (_refreshUi != null)
+                Debug.LogWarning("[Ro3Emu.NovicePass] purchase not installed (widget " + (_status != null) + "/" + (_unlock != null) + ", panel " + (_refreshUi != null)
                     + "/" + (_refreshButton != null) + "/" + (_buy != null) + ", HasAdvancedPass " + (_hasAdvancedPass != null) + ")");
                 return;
             }
+            widget.Obf_luA<string, LuaPatches.SelfMethod>("_refreshStatus", StatusWrapper);
             widget.Obf_luA<string, LuaPatches.SelfMethod>("_onClickUnlock", UnlockWrapper);
             panel.Obf_luA<string, LuaPatches.SelfMethod>("_refreshUI", RefreshUiWrapper);
             panel.Obf_luA<string, LuaPatches.SelfMethod>("_refreshBuyButton", RefreshButtonWrapper);
@@ -78,6 +82,19 @@ namespace Ro3Emu.ClientHooks
         }
 
         private static bool Novice(Obf_R.Obf_ff self) => LuaPatches.ToLong(self?.Obf_RuA<object>("m_iBattlePassId")) == Pass;
+
+        private static void Status(Obf_R.Obf_ff widget)
+        {
+            _status?.Obf_HuA(widget);
+            if (!Novice(widget) || widget.Obf_RuA<object>("m_bHasAdvanced") is true) return;
+            try
+            {
+                object unlock = widget.Obf_LuA<object>("View.m_kRTRANSFORM_Unlock");
+                if (unlock is Obf_R.Obf_ff table) table.Obf_RuA<Obf_R.Obf_Ef>("SetActive")?.Obf_HuA(table, true);
+                else if (unlock is Component component && !component.gameObject.activeSelf) component.gameObject.SetActive(true);
+            }
+            catch (Exception e) { Debug.LogError("[Ro3Emu.NovicePass] unlock button failed: " + e); }
+        }
 
         private static void Unlock(Obf_R.Obf_ff widget)
         {
