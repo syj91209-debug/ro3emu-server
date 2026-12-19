@@ -110,6 +110,7 @@ public static class RoleLifecycleOrder
     public const int LoginWorldCore = 620;
     public const int LoginTavern = 630; // 5043: a role still in a room (a relog) rejoins its chat and voice
     public const int LoginMountVouchers = 640; // posted: runs once the login has finished
+    public const int LoginKafraDraw = 660; // after AiPersona.LoginOrder 650: the draw's marquee follows the login
 
     // ---- LoginKeys ----
     public const int LoginKeysDefense = 10;

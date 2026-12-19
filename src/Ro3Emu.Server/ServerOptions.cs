@@ -851,7 +851,8 @@ public sealed class ShopOptions
 /// Kafra Points (docs/systems/kafra-points.md): an account's own shop currency, a fork addition and owner decision
 /// (2026-12-19), not original behavior. On, the cash shop (2001) charges each order its listed price (_iPrice, US
 /// dollars) in points instead of granting it free, whatever <see cref="ShopOptions.FreeProducts"/> says, and every
-/// account is credited <see cref="DailyStipend"/> points each game day. Operators and the AI operator grant more.
+/// account is credited <see cref="DailyStipend"/> points each game day before <see cref="DrawFrom"/>, and from it draws
+/// once a game day at its first login (<see cref="DrawTiers"/>). Operators and the AI operator grant more.
 /// </summary>
 public sealed class KafraPointsOptions
 {
@@ -868,8 +869,38 @@ public sealed class KafraPointsOptions
     public string StipendFrom { get; set; } = "";
 
     /// <summary>The day number of <see cref="StipendFrom"/>; 0 when it is empty.</summary>
-    public long StipendFromDay => DateOnly.TryParseExact(StipendFrom, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None,
-        out var day) ? day.DayNumber : 0;
+    public long StipendFromDay => DayNumber(StipendFrom);
+
+    /// <summary>The first game day (yyyy-MM-dd) of the daily draw: from it no day earns <see cref="DailyStipend"/>, and each
+    /// account draws once a game day at the first login of one of its roles. Empty: no draw, the daily points go on.</summary>
+    public string DrawFrom { get; set; } = "";
+
+    /// <summary>The day number of <see cref="DrawFrom"/>; 0 when it is empty.</summary>
+    public long DrawFromDay => DayNumber(DrawFrom);
+
+    /// <summary>The draw's tiers, each drawn with its weight's share of all weights. Empty: <see cref="DefaultDrawTiers"/>.</summary>
+    public List<KafraDrawTier> DrawTiers { get; set; } = [];
+
+    /// <summary>
+    /// The owner's table (2026-12-19): 4000 points expected a draw, in thousandths. Median 2000; 0.5% draw 100 000.
+    /// </summary>
+    public static IReadOnlyList<KafraDrawTier> DefaultDrawTiers { get; } =
+    [
+        new() { Points = 1_000, Weight = 280 },
+        new() { Points = 2_000, Weight = 310 },
+        new() { Points = 3_000, Weight = 190 },
+        new() { Points = 5_000, Weight = 100 },
+        new() { Points = 8_000, Weight = 60 },
+        new() { Points = 15_000, Weight = 40 },
+        new() { Points = 30_000, Weight = 15 },
+        new() { Points = 100_000, Weight = 5 },
+    ];
+
+    /// <summary>The tiers in force: <see cref="DrawTiers"/>, or <see cref="DefaultDrawTiers"/> when none are set.</summary>
+    public IReadOnlyList<KafraDrawTier> Tiers => DrawTiers.Count > 0 ? DrawTiers : DefaultDrawTiers;
+
+    private static long DayNumber(string text) =>
+        DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) ? day.DayNumber : 0;
 
     /// <summary>Refuses the start on a value outside its range or a <see cref="StipendFrom"/> that is not yyyy-MM-dd.</summary>
     public void Validate()
@@ -880,7 +911,24 @@ public sealed class KafraPointsOptions
             throw new ArgumentOutOfRangeException(nameof(PointsPerDollar), PointsPerDollar, "Ro3Emu:KafraPoints:PointsPerDollar must be from 0 to 1000000.");
         if (StipendFrom.Length != 0 && StipendFromDay == 0)
             throw new ArgumentOutOfRangeException(nameof(StipendFrom), StipendFrom, "Ro3Emu:KafraPoints:StipendFrom must be empty or yyyy-MM-dd.");
+        if (DrawFrom.Length != 0 && DrawFromDay == 0)
+            throw new ArgumentOutOfRangeException(nameof(DrawFrom), DrawFrom, "Ro3Emu:KafraPoints:DrawFrom must be empty or yyyy-MM-dd.");
+        if (DrawTiers.Any(t => t.Points is < 1 or > KafraDrawTier.MaxPoints || t.Weight is < 1 or > KafraDrawTier.MaxWeight))
+            throw new ArgumentOutOfRangeException(nameof(DrawTiers), DrawTiers.Count,
+                "Ro3Emu:KafraPoints:DrawTiers: every tier needs Points from 1 to 1000000 and a Weight from 1 to 1000000.");
+        if (DrawTiers.Sum(t => (long)t.Weight) > int.MaxValue)
+            throw new ArgumentOutOfRangeException(nameof(DrawTiers), DrawTiers.Count, "Ro3Emu:KafraPoints:DrawTiers: the weights add up past 2147483647.");
     }
+}
+
+/// <summary>One tier of the daily draw (<see cref="KafraPointsOptions.DrawTiers"/>): its points, drawn with its weight.</summary>
+public sealed class KafraDrawTier
+{
+    internal const long MaxPoints = 1_000_000;
+    internal const int MaxWeight = 1_000_000;
+
+    public long Points { get; set; }
+    public int Weight { get; set; }
 }
 
 /// <summary>Both off by default so the tests keep the original's pass; a realm turns them on (docs/systems/activities-battlepass-monthcard.md).</summary>

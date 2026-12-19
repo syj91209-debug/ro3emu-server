@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.Data.Sqlite;
+using Romsg;
 using Ro3Emu.Panel;
 using Ro3Emu.Server;
 using Ro3Emu.Server.Accounts;
@@ -24,6 +25,7 @@ public sealed class KafraPointsTests : IAsyncLifetime
     {
         private long _ticks = initial.UtcTicks;
         public void AdvanceDays(int days) => Interlocked.Add(ref _ticks, TimeSpan.FromDays(days).Ticks);
+        public void Advance(TimeSpan by) => Interlocked.Add(ref _ticks, by.Ticks);
         public override DateTimeOffset GetUtcNow() => new(Interlocked.Read(ref _ticks), TimeSpan.Zero);
         public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
     }
@@ -37,13 +39,15 @@ public sealed class KafraPointsTests : IAsyncLifetime
 
     private KafraPointsService Points => _host!.Service<KafraPointsService>();
 
-    private async Task StartAsync(bool enabled = true, string stipendFrom = "")
+    private async Task StartAsync(bool enabled = true, string stipendFrom = "", string drawFrom = "", List<KafraDrawTier>? tiers = null)
     {
         _host = await SyntheticHost.StartAsync(o =>
         {
             o.KafraPoints.Enabled = enabled;
             o.KafraPoints.DailyStipend = Stipend;
             o.KafraPoints.StipendFrom = stipendFrom;
+            o.KafraPoints.DrawFrom = drawFrom;
+            o.KafraPoints.DrawTiers = tiers ?? [];
         }, _clock);
     }
 
@@ -187,5 +191,65 @@ public sealed class KafraPointsTests : IAsyncLifetime
         Assert.Equal(1, Points.Price(0.001));
         Assert.Equal(0, Points.Price(0));
         Assert.Equal(0, Points.Price(double.NaN));
+    }
+
+    [Fact]
+    public void TheOwnersDrawExpectsFourThousandPointsAndEachRollFallsInItsTier()
+    {
+        var tiers = KafraPointsOptions.DefaultDrawTiers;
+        Assert.Equal(1000, tiers.Sum(t => t.Weight));
+        Assert.Equal(4_000_000, tiers.Sum(t => t.Points * t.Weight)); // 4000 points a draw, in thousandths
+        Assert.Equal(1_000, KafraPointsService.Pick(tiers, 0));
+        Assert.Equal(1_000, KafraPointsService.Pick(tiers, 279));
+        Assert.Equal(2_000, KafraPointsService.Pick(tiers, 280));
+        Assert.Equal(30_000, KafraPointsService.Pick(tiers, 994));
+        Assert.Equal(100_000, KafraPointsService.Pick(tiers, 995));
+        Assert.Equal(100_000, KafraPointsService.Pick(tiers, 999));
+        Assert.Throws<ArgumentOutOfRangeException>(() => KafraPointsService.Pick(tiers, 1000));
+    }
+
+    [Fact]
+    public void ADrawTierOutsideItsBoundsRefusesTheStart()
+    {
+        var options = new KafraPointsOptions { DrawTiers = [new() { Points = 10, Weight = 0 }] };
+        Assert.Throws<ArgumentOutOfRangeException>(options.Validate);
+        options = new KafraPointsOptions { DrawFrom = "12/20/2026" };
+        Assert.Throws<ArgumentOutOfRangeException>(options.Validate);
+    }
+
+    [Fact]
+    public async Task TheDailyPointsEndTheDayBeforeTheDrawAndEachDayDrawsOnce()
+    {
+        await StartAsync(drawFrom: "2026-12-03", tiers: [new() { Points = 777, Weight = 1 }]); // invented tier
+        string account = await AccountAsync(Noon.AddDays(-2)); // 11-29
+        Assert.Null(await Points.DrawAsync(account, 0)); // 12-01: no draw yet
+        Assert.Equal(0, Points.DrawAverage);
+        _clock.AdvanceDays(2); // 12-03: the stipend days are 11-29 to 12-02
+        Assert.Equal(4 * Stipend, await Points.BalanceAsync(account));
+        Assert.Equal(777, Points.DrawAverage);
+
+        Assert.Equal(new KafraDrawResult(777, 4 * Stipend + 777), await Points.DrawAsync(account, 0));
+        Assert.Null(await Points.DrawAsync(account, 0)); // once a day
+        var ledger = await LedgerAsync(account);
+        Assert.Equal([(777L, KafraPointsService.Draw, (string?)null), (4 * Stipend, KafraPointsChangePlan.Stipend, "4")],
+            ledger.Select(e => (e.Delta, e.Kind, e.Note)));
+
+        _clock.AdvanceDays(1);
+        Assert.Equal(4 * Stipend + 777, await Points.BalanceAsync(account)); // no stipend for the draw days
+        Assert.Equal(new KafraDrawResult(777, 4 * Stipend + 2 * 777), await Points.DrawAsync(account, 0));
+    }
+
+    [Fact]
+    public async Task TheFirstLoginOfTheDayDrawsAndTheMarqueeTellsTheRole()
+    {
+        await StartAsync(drawFrom: "2026-12-01", tiers: [new() { Points = 555, Weight = 1 }]); // invented tier
+        await using var alice = await _host!.InWorldAsync("Alice"); // the login hooks run before the scene push it waits for
+        Assert.Equal([555L], (await LedgerAsync("alice")).Where(e => e.Kind == KafraPointsService.Draw).Select(e => e.Delta));
+
+        _clock.Advance(KafraDailyDraw.NoticeDelay + TimeSpan.FromSeconds(1));
+        string text = BroadCastNotify.Parser.ParseFrom((await alice.Inbox.WaitAsync(e => e.IsGame(GmCommands.BroadcastNotify),
+            TimeSpan.FromSeconds(10))).Body).Content;
+        Assert.Contains("555", text);
+        Assert.Null(await Points.DrawAsync("alice", 0)); // the account drew today
     }
 }

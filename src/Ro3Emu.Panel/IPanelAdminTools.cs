@@ -92,9 +92,11 @@ public sealed record PanelBroadcast(long Id, string Text, string Admin, int Ever
 
 /// <param name="Enabled">Whether the shop charges points (Ro3Emu:KafraPoints:Enabled); the daily points come only then.</param>
 /// <param name="Balance">What the account can spend now, the daily points not yet credited included.</param>
-public sealed record PanelKafraPoints(bool Enabled, long Balance, long DailyStipend, IReadOnlyList<PanelKafraEntry> Ledger);
+/// <param name="DrawAverage">The points the daily draw gives on average; 0 while there is no draw (the daily points then).</param>
+public sealed record PanelKafraPoints(bool Enabled, long Balance, long DailyStipend, IReadOnlyList<PanelKafraEntry> Ledger,
+    long DrawAverage = 0);
 
-/// <param name="Kind">stipend (the daily points; <see cref="Note"/> the days), grant (staff or the AI operator) or purchase
-/// (a shop order; <see cref="Note"/> the goods).</param>
+/// <param name="Kind">stipend (the daily points; <see cref="Note"/> the days), draw (the daily draw), grant (staff or the
+/// AI operator) or purchase (a shop order; <see cref="Note"/> the goods).</param>
 /// <param name="Actor">Who granted it; null for the daily points and purchases, and on the player's own page.</param>
 public sealed record PanelKafraEntry(long Delta, long Balance, string Kind, string? Note, string? Actor, DateTimeOffset Time);

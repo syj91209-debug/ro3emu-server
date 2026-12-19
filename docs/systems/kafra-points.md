@@ -2,7 +2,8 @@
 
 **Not original behavior.** The original game charged real money through the store's SDK. This server has no payment
 and charges nothing, so by owner decision (2026-12-19) the cash shop is paid in an account's own currency, the Kafra
-Points (卡普拉点数). Every account receives some each day, and operators give more. The client knows nothing of them:
+Points (卡普拉点数). Every account receives some each day (a fixed amount, or from `DrawFrom` a draw at its first login),
+and operators give more. The client knows nothing of them:
 it sends the same order and, with the client hook `OrderRefusals`, shows the server's `ErrMsg` when the points are
 short ([paid products](shop-currency.md#paid-products-without-payment-2001-2004)). The feature is off by default.
 
@@ -16,12 +17,38 @@ short ([paid products](shop-currency.md#paid-products-without-payment-2001-2004)
 | `DailyStipend` | 200 | Points each account receives per game day (05:00), 0 to 1 000 000. |
 | `PointsPerDollar` | 100 | Points per US dollar of an order's listed price, 0 to 1 000 000. |
 | `StipendFrom` | empty | The first game day (`yyyy-MM-dd`) daily points are owed for. Empty: each account's creation day. |
+| `DrawFrom` | empty | The first game day (`yyyy-MM-dd`) of the daily draw, which replaces the daily points from that day. Empty: no draw. |
+| `DrawTiers` | the table below | The draw's tiers, a list of `{ "Points": n, "Weight": w }`; each is drawn with its weight's share of all weights. Points and weights are 1 to 1 000 000. |
 
 When the feature is turned on for a realm that already has players, set `StipendFrom` to that day. Otherwise every
 existing account is owed the days since it was created.
 
 With `Enabled` on, the shop takes orders whatever `Ro3Emu:Shop:FreeProducts` says, and charges points for them.
 `Ro3Emu:Pass:FreePremium` should be off, so the premium pass is bought like the rest.
+
+## The daily draw
+
+From `DrawFrom` no day earns `DailyStipend`: the days before it are still owed as above. Instead each account draws once
+a game day, at the first login of one of its roles that day (or at 05:00 for a role online then), and the role sees the
+result in the GM marquee about ten seconds later, when the map has loaded: "卡普拉每日抽奖：今天抽到 N 卡普拉点数，当前共 M
+点。" The table is the owner's (2026-12-19), 4000 points expected a draw:
+
+| Points | Chance |
+|---:|---:|
+| 1 000 | 28% |
+| 2 000 | 31% |
+| 3 000 | 19% |
+| 5 000 | 10% |
+| 8 000 | 6% |
+| 15 000 | 4% |
+| 30 000 | 1.5% |
+| 100 000 | 0.5% |
+
+| Rule | Where |
+|---|---|
+| A draw is credited once per account and day (key `kafra/draw/<account>/<day>`): another role, a relog or a second login the same day draws nothing. A day without a login has no draw. | `KafraPointsService.DrawAsync` |
+| The tier is drawn when the change is written, with a secure random roll; the ledger row (`draw`) holds the points. | `KafraPointsService.Pick` |
+| The login step runs after every other one; a failed draw is logged and the next login that day tries again. | `KafraDailyDraw` |
 
 ## The wallet
 
@@ -37,7 +64,7 @@ refuses first, and the table's CHECK would refuse anyway.
 | Each change happens once under its source key (`kafra_ledger.source_key` is unique). The same key again changes nothing and answers the balance. | `KafraPointsChangePlan` |
 | A change the balance cannot pay is refused inside its transaction, so the day's credit and, in a purchase, the goods roll back with it. | `KafraPointsShortException` |
 
-Every change is a `kafra_ledger` row: the change, the balance after it, its kind (`stipend`, `grant`, `purchase`),
+Every change is a `kafra_ledger` row: the change, the balance after it, its kind (`stipend`, `draw`, `grant`, `purchase`),
 its source key, the role, a note and the actor (the staff member, `ai`, or none).
 
 ## The shop
@@ -76,4 +103,4 @@ characters, bounds that only keep a balance far from overflow.
 ## Where players see them
 
 Players see their balance and latest changes under *My account* on the web panel. The game client has no place for
-them; the refusal text names the balance.
+them; the refusal text and the draw's marquee name the balance.
