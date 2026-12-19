@@ -316,6 +316,23 @@ The panel can carry your server's name and look instead of RO3Emu's. Every field
 The values reach the pages as text. A colour that is not `#rrggbb` is ignored, and so is a logo path that leaves the
 data folder. The logo is served at `/brand/logo` and cached by the browser until the file changes.
 
+## Language
+
+The panel speaks English and Simplified Chinese. The button beside the theme button switches between them and the
+browser remembers the choice; until a visitor picks one, a browser that prefers Chinese gets Chinese. Names, numbers
+and what people write (news posts, mail, character names) are shown as they are.
+
+The pages are written in English. `www/i18n.js` runs before them and rewrites the text and the `placeholder`, `title`,
+`aria-label`, `alt` and `data-label` attributes of whatever enters the page, using the dictionary in
+`www/i18n/zh-CN.js`: the English text, trimmed, maps to its translation. A key may hold placeholders: `{0}` to `{9}`
+for any text (translated in turn when the dictionary has it), `{#0}` for a number and `{t0}` for a duration such as
+`3h 05m`; the value names them as `{0}` to `{9}`. The second argument of `I18N.add` holds entries for one place only
+(`'.card-head h2'`), where the same English word means something else. A text in `<code>`, `<pre>`, a `<textarea>`,
+an element marked `translate="no"` or a news post's body is never translated. Text the dictionary does not hold stays
+in English: with `localStorage['ro3p-i18n-misses'] = '1'`, `I18N.misses()` in the browser console lists what a visit
+showed that had no translation. A page or a server message that adds English text adds its entry to the dictionary;
+`PanelTranslationTests` checks that every entry is usable.
+
 ## Characters and mailboxes
 
 A character's **sheet** shows what the server keeps for it, read only: class, base, job and Astral level with the
