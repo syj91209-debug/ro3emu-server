@@ -46,8 +46,10 @@ public sealed class KafraPointsService(AccountStore accounts, TimeProvider clock
     /// <summary>Today's game day number (DateOnly.DayNumber of GameCalendar.CurrentDay).</summary>
     public long Today => GameCalendar.CurrentDay(clock).DayNumber;
 
-    /// <summary>The last game day the daily points are owed up to: today, or the day before DrawFrom once it has come.</summary>
-    private long StipendUntil => _options.DrawFromDay > 0 ? Math.Min(Today, _options.DrawFromDay - 1) : Today;
+    /// <summary>The last game day the daily points are owed up to: today, or StipendUntil (else the day before DrawFrom)
+    /// once it has passed.</summary>
+    private long StipendUntil => Math.Min(Today, _options.StipendUntilDay > 0 ? _options.StipendUntilDay
+        : _options.DrawFromDay > 0 ? _options.DrawFromDay - 1 : long.MaxValue);
 
     /// <summary>Whether today is a draw day: Kafra Points on and DrawFrom reached.</summary>
     public bool DrawOpen => _options.Enabled && _options.DrawFromDay > 0 && Today >= _options.DrawFromDay;

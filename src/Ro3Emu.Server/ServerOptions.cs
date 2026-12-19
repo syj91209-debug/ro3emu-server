@@ -871,12 +871,20 @@ public sealed class KafraPointsOptions
     /// <summary>The day number of <see cref="StipendFrom"/>; 0 when it is empty.</summary>
     public long StipendFromDay => DayNumber(StipendFrom);
 
-    /// <summary>The first game day (yyyy-MM-dd) of the daily draw: from it no day earns <see cref="DailyStipend"/>, and each
-    /// account draws once a game day at the first login of one of its roles. Empty: no draw, the daily points go on.</summary>
+    /// <summary>The first game day (yyyy-MM-dd) of the daily draw: from it no day earns <see cref="DailyStipend"/> (unless
+    /// <see cref="StipendUntil"/> says otherwise), and each account draws once a game day at the first login of one of its
+    /// roles. Empty: no draw, the daily points go on.</summary>
     public string DrawFrom { get; set; } = "";
 
     /// <summary>The day number of <see cref="DrawFrom"/>; 0 when it is empty.</summary>
     public long DrawFromDay => DayNumber(DrawFrom);
+
+    /// <summary>The last game day (yyyy-MM-dd) daily points are owed for. Empty: the day before <see cref="DrawFrom"/>, or
+    /// no end without a draw. Lets the draw start on a day whose daily points are already owed.</summary>
+    public string StipendUntil { get; set; } = "";
+
+    /// <summary>The day number of <see cref="StipendUntil"/>; 0 when it is empty.</summary>
+    public long StipendUntilDay => DayNumber(StipendUntil);
 
     /// <summary>The draw's tiers, each drawn with its weight's share of all weights. Empty: <see cref="DefaultDrawTiers"/>.</summary>
     public List<KafraDrawTier> DrawTiers { get; set; } = [];
@@ -913,6 +921,8 @@ public sealed class KafraPointsOptions
             throw new ArgumentOutOfRangeException(nameof(StipendFrom), StipendFrom, "Ro3Emu:KafraPoints:StipendFrom must be empty or yyyy-MM-dd.");
         if (DrawFrom.Length != 0 && DrawFromDay == 0)
             throw new ArgumentOutOfRangeException(nameof(DrawFrom), DrawFrom, "Ro3Emu:KafraPoints:DrawFrom must be empty or yyyy-MM-dd.");
+        if (StipendUntil.Length != 0 && StipendUntilDay == 0)
+            throw new ArgumentOutOfRangeException(nameof(StipendUntil), StipendUntil, "Ro3Emu:KafraPoints:StipendUntil must be empty or yyyy-MM-dd.");
         if (DrawTiers.Any(t => t.Points is < 1 or > KafraDrawTier.MaxPoints || t.Weight is < 1 or > KafraDrawTier.MaxWeight))
             throw new ArgumentOutOfRangeException(nameof(DrawTiers), DrawTiers.Count,
                 "Ro3Emu:KafraPoints:DrawTiers: every tier needs Points from 1 to 1000000 and a Weight from 1 to 1000000.");
