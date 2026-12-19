@@ -64,4 +64,21 @@ public sealed class PassRevokeTests : IAsyncLifetime
         Assert.Equal(ErrorCodes.BattlePassClaimed,
             await Common(bot, new() { ActivityId = 200, BattlePassClaimReward = new() { RewardType = 1, Levels = { 1 } } }));
     }
+
+    [ClientDataFact]
+    public async Task APassTheRoleCannotOpenNowStillLosesTheTrack()
+    {
+        await using var bot = await _server.InWorldAsync("Closed");
+        await _server.GmAsync(bot, "!lvl 99");
+        await _server.GmAsync(bot, "!item 703 1");
+        await Reconcile(bot);
+        Assert.True(Pass(bot).Premium);
+        await _server.GmAsync(bot, "!lvl 30");
+        Assert.NotEqual(0, _server.Service<NewActivityService>().ActivityError(_server.Session(bot), 200, 23));
+
+        await _server.AdvanceAsync(TimeSpan.FromSeconds(3));
+        await Reconcile(bot);
+        Assert.False(Pass(bot).Premium);
+        Assert.Empty(Pass(bot).ActivatedPrivilegeIds);
+    }
 }

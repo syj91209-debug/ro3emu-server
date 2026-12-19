@@ -37,7 +37,7 @@ Pass I (200) can be forced open through `Ro3Emu:OpenContent:Activities` (its own
 `Ro3Emu:Pass:FreePremium` (off by default) opens the premium track and its privileges without the 703 item. A realm
 that turns it off later sets `Ro3Emu:Pass:RevokePremiumBefore` to the time it did, with its offset
 (`2026-12-19T16:44:14+08:00`): at each role's next login a premium track opened before that time closes again, with
-its privileges, and opens only for a premium item the role owns (the free track never spent one, so a bought item is
+its privileges, also on a pass the role cannot open now (200 asks level 99), and opens only for a premium item the role owns (the free track never spent one, so a bought item is
 still there). Premium rewards already claimed stay claimed. The time must be past when it is set: once it is, every
 activation is after it, so each track is taken back at most once (inferred, fork option).
 

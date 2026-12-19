@@ -214,7 +214,11 @@ public sealed partial class ActivityPassService
         if (session.Activities.NewActivities == null || session.Activities.ActivityRuntime == null) return;
         foreach (long activityId in PassIds)
         {
-            if (PlanPassLevel(session, activityId, 0) is not { } plan) continue;
+            if (PlanPassLevel(session, activityId, 0) is not { } plan)
+            {
+                if (await RevokeClosedPassAsync(session, activityId) != 0) return;
+                continue;
+            }
             var next = session.Activities.NewActivities.Clone();
             var nextRuntime = CloneRuntime(session);
             Apply(plan, next, nextRuntime);
@@ -246,6 +250,30 @@ public sealed partial class ActivityPassService
     private string ActivationEpoch => RevokeInForce ? $"/after/{_revokePremiumBefore}" : "";
 
     private bool RevokeInForce => _revokePremiumBefore > 0 && _revokePremiumBefore <= Now;
+
+    private bool RevokeDue(PlayerActivityBattlePass pass) => pass.Premium && RevokeInForce && pass.PremiumTime < _revokePremiumBefore;
+
+    /// <summary>
+    /// Ro3Emu:Pass:RevokePremiumBefore for a pass the role cannot open now (its condition, 21000019 for 200, asks
+    /// level 99): the track still closes, and nothing else of the pass changes.
+    /// </summary>
+    private async Task<int> RevokeClosedPassAsync(GameSession session, long activityId)
+    {
+        if (!session.Activities.NewActivities!.ActivityInfo.TryGetValue(activityId, out var info)
+            || info.ActivityParam?.BattlePass is not { } pass || !RevokeDue(pass)) return 0;
+        var next = session.Activities.NewActivities.Clone();
+        Revoke(next.ActivityInfo[activityId].ActivityParam.BattlePass);
+        return await _activities.CommitAsync(session, next);
+    }
+
+    private static void Revoke(PlayerActivityBattlePass pass)
+    {
+        // Ro3Emu:Pass:RevokePremiumBefore (inferred, fork option): the track and its privileges close; the premium
+        // rewards already claimed stay claimed, so a later purchase does not pay them twice.
+        pass.Premium = false;
+        pass.PremiumTime = 0;
+        pass.ActivatedPrivilegeIds.Clear();
+    }
 
     private sealed record PassLevelPlan(long ActivityId, bool Reset, int Level, int Exp, bool Activate, long Balance,
         long ActivityInstance, int PremiumItem, (int Entry, int Count)[] Costs, long[] Privileges, bool Revoke);
@@ -282,7 +310,7 @@ public sealed partial class ActivityPassService
         }
         int premiumItem = checked((int)GameData.Int(config, "_iPremiumItemId"));
         // Ro3Emu:Pass:RevokePremiumBefore, once its time is past: an activation from now on is never before it.
-        bool revoke = !reset && current.Premium && RevokeInForce && current.PremiumTime < _revokePremiumBefore;
+        bool revoke = !reset && RevokeDue(current);
         // Ro3Emu:Pass:FreePremium: the premium track opens without spending the item.
         bool owned = Owned(session, premiumItem) > 0;
         bool activate = (reset || !current.Premium || revoke) && (_freePremiumPass || owned);
@@ -299,14 +327,7 @@ public sealed partial class ActivityPassService
         var updated = next.ActivityInfo[plan.ActivityId].ActivityParam.BattlePass;
         updated.Level = plan.Level;
         updated.Exp = plan.Exp;
-        if (plan.Revoke)
-        {
-            // Ro3Emu:Pass:RevokePremiumBefore (inferred, fork option): the track and its privileges close; the premium
-            // rewards already claimed stay claimed, so a later purchase does not pay them twice.
-            updated.Premium = false;
-            updated.PremiumTime = 0;
-            updated.ActivatedPrivilegeIds.Clear();
-        }
+        if (plan.Revoke) Revoke(updated);
         if (plan.Activate)
         {
             updated.Premium = true;
