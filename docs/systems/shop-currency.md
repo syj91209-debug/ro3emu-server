@@ -18,8 +18,19 @@ shows "Redeemed" for result 0 and "Exchange failed" for anything else; balances 
 The client buys through `Lua_SDK_PayMgr.ReqPurchaseRequest`: 2001 `CreateOrderReq {chargeType, chargeId}`, with charge
 type 1 a `RechargeConfig` top-up (`UI_Sys_TopUpListWidgetCtrl`) and 2 a `ProductConfig` product: the pass
 (`LC_BattlePassHelper.RequestBuyBattlePass`, `enum_ProductId.BattlePass` 7, the gift token 8) and the month cards
-(`LC_MonthCardHelper.Purchase`, products 4-6). On the PC build `_onCreateOrderResult` hides the "Awaiting payment..."
-loader, shows `ErrMsg` for a nonzero result and otherwise opens `orderData.data.transaction_url` if there is one.
+(`LC_MonthCardHelper.Purchase`, products 4-6). `ReqPurchaseRequest` opens the "Awaiting payment..." loader with
+`Lua_UIManagerNew.ShowLoading(60, 23277)`, which closes by itself after 60 seconds. On the PC build
+`Lua_SDK_PayMgr._onCreateOrderResult` hides it, shows `ErrMsg` for a nonzero result and otherwise opens
+`orderData.data.transaction_url` if there is one.
+
+`LC_AssetManager`'s dispatch never gives that method a refusal: a reply whose `result` (or `error`) is not 0 goes to
+the DAL's `DecodeError`, and `LC_DAL_Payment` keeps `LC_BaseDAL.DecodeError`. That one only pops the code's
+`ErrorCodeConfig` tip (`LC_PbHelper.Decode` -> `PopErrorCodeTip`, nothing for a code the table lacks, such as
+[Kafra Points](kafra-points.md)' 1980) and calls an `errorHandler` that `LC_DAL_Payment._onInitMsgHandler` never
+registers. So a refused order keeps the loader for its full minute, with the server's `ErrMsg` never shown; the
+original server met the same client. The hook `OrderRefusals` gives `LC_DAL_Payment` its own `DecodeError` that sends a
+`CREATE_ORDER` reply to `_onCreateOrderResult`, so the loader closes and `ErrMsg` shows at once; every other reply
+goes to `LC_BaseDAL.DecodeError` as before.
 
 By owner decision (2026-10-31) a purchase costs nothing on this server: `Ro3Emu:Shop:FreeProducts` (on by default;
 off answers every order "feature unavailable", as before). With `Ro3Emu:KafraPoints:Enabled` (owner decision

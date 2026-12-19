@@ -3,7 +3,8 @@
 **Not original behavior.** The original game charged real money through the store's SDK. This server has no payment
 and charges nothing, so by owner decision (2026-12-19) the cash shop is paid in an account's own currency, the Kafra
 Points (卡普拉点数). Every account receives some each day, and operators give more. The client knows nothing of them:
-it sends the same order and shows the server's `ErrMsg` when the points are short. The feature is off by default.
+it sends the same order and, with the client hook `OrderRefusals`, shows the server's `ErrMsg` when the points are
+short ([paid products](shop-currency.md#paid-products-without-payment-2001-2004)). The feature is off by default.
 
 ## Configuration
 
@@ -56,7 +57,7 @@ The prices are read from the client's tables at each order, so the table follows
 | Rule | Where |
 |---|---|
 | The order is priced as before (its row, its caps) and then charged. A row without a price costs nothing. | `ActivityPassService.PurchaseAsync` |
-| A balance below the cost refuses the order with result 1980 (`ErrorCodes.KafraPointsShort`, a fork code without an ErrorCodeConfig row) and the text "卡普拉点数不足：需要 N，当前 M。" (English with `TextLanguage` `en`). Nothing is granted. | `ActivityPassService.DebitAsync`, `KafraPointsService.ShortText` |
+| A balance below the cost refuses the order with result 1980 (`ErrorCodes.KafraPointsShort`, a fork code without an ErrorCodeConfig row) and the text "卡普拉点数不足：需要 N，当前 M。" (English with `TextLanguage` `en`). Nothing is granted. The client shows the text only with the hook `OrderRefusals`: without it the loader stays for a minute with no tip. | `ActivityPassService.DebitAsync`, `KafraPointsService.ShortText` |
 | The points are taken in the order's own transaction, with its goods and the purchase count (key `kafra/purchase/<order>`). If another role of the account spent them first, the order is refused the same way. | `ActivityPassService.PurchaseAsync` |
 | A top-up has no daily cap (`FreeTopUpsPerDay` applies only to free orders): the points are the limit. The other caps (gift pack once, month card day limit, one premium pass) stay. | `ActivityPassService.Recharge` |
 
