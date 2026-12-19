@@ -27,7 +27,7 @@ namespace Ro3Emu.ClientHooks
         /// <summary>Must equal the server's ActivityPassService.NovicePassProduct.</summary>
         internal const long Product = 99_201;
 
-        /// <summary>Must equal the server's ActivityPassService.NovicePassPrice (US dollars, the points' unit).</summary>
+        /// <summary>Must equal the server's ActivityPassService.NovicePassPrice (US dollars, shown in points: PointPrices).</summary>
         private const double Price = 9.8;
 
         private const long Pass = 9201;
@@ -123,7 +123,8 @@ namespace Ro3Emu.ClientHooks
             {
                 panel.Obf_luA<string, object>("m_iProductId", Product);
                 var view = panel.Obf_RuA<Obf_R.Obf_ff>("View");
-                var word = _global.Obf_RuA<Obf_R.Obf_Ef>("GetWord")?.Obf_HuA(_global.Obf_LuA<object>("UIWordsDefine.BattlePass_PriceFormat"), Price);
+                var word = _global.Obf_RuA<Obf_R.Obf_Ef>("GetWord")?.Obf_HuA(_global.Obf_LuA<object>("UIWordsDefine.BattlePass_PriceFormat"),
+                    PointPrices.Points(Price));
                 if (word != null && word.Length > 0 && word[0] is string price) SetText(view, "m_kTTXT_Price", price);
                 SetText(view, "m_kTTXT_RwardDesc", "");
                 SetText(view, "m_kTTXT_WardrobeName", "");
@@ -151,7 +152,7 @@ namespace Ro3Emu.ClientHooks
         }
 
         /// <summary>view.field:SetText(text) on a Lua view wrapper or a C# text component.</summary>
-        private static void SetText(Obf_R.Obf_ff view, string field, string text)
+        internal static void SetText(Obf_R.Obf_ff view, string field, string text)
         {
             object target = view?.Obf_RuA<object>(field);
             if (target is Obf_R.Obf_ff table) table.Obf_RuA<Obf_R.Obf_Ef>("SetText")?.Obf_HuA(table, text);

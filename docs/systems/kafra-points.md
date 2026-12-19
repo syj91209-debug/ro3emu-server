@@ -106,3 +106,7 @@ characters, bounds that only keep a balance far from overflow.
 
 Players see their balance and latest changes under *My account* on the web panel. The game client has no place for
 them; the refusal text and the draw's marquee name the balance.
+
+With the client hook `PointPrices` the game shows the shop's prices in points, as the server charges them (a listed
+9.80 reads 980): the pass buy panel ("980点"), the month cards (their ¥ sign is blanked) and the top-up list ("99点").
+The hook multiplies by 100, the default `PointsPerDollar`; a server with another rate shows wrong prices in the game.
