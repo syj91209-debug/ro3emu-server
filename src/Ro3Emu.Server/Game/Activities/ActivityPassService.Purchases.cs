@@ -15,7 +15,9 @@ namespace Ro3Emu.Server.Game;
 /// chargeId}, from the top-up panel (UI_Sys_TopUpListWidgetCtrl), the pass buy panel (LC_BattlePassHelper,
 /// enum_ProductId.BattlePass) and the month cards (LC_MonthCardHelper.Purchase). On the PC build _onCreateOrderResult hides
 /// the "Awaiting payment..." loader, shows ErrMsg for a nonzero result and otherwise opens orderData.data.transaction_url
-/// when there is one; "{}" opens nothing. The goods go straight into the bag in the order's transaction (inferred: the
+/// when there is one; "{}" opens nothing. LC_AssetManager hands a nonzero result to LC_BaseDAL.DecodeError instead, which
+/// shows only the code's ErrorCodeConfig tip, so ErrMsg reaches the player through the client hook OrderRefusals
+/// (docs/systems/shop-currency.md). The goods go straight into the bag in the order's transaction (inferred: the
 /// original paid after the store's callback); the pass and the month cards then take their owned entitlement items as
 /// for a gift (ReconcilePassAsync / ReconcileMonthCardAsync). The top-up panel lists the first-purchase bonus for the
 /// ids 2003 returns and drops an id when 2004 names it.

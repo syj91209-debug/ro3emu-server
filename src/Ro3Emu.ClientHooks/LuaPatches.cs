@@ -43,6 +43,8 @@ namespace Ro3Emu.ClientHooks
     /// 82961 and 82962 replies and nothing sends 82961 (PreheatPanel).</item>
     /// <item>The month card buttons confirm and send 2001 (LC_MonthCardHelper.Purchase) instead of opening the publisher's
     /// web console through LC_ClientLinks.OpenRecharge (MonthCardPurchase).</item>
+    /// <item>A refused order (2001 with a nonzero result) closes "Awaiting payment..." and shows the server's text: LC_BaseDAL
+    /// .DecodeError never reaches Lua_SDK_PayMgr._onCreateOrderResult (OrderRefusals).</item>
     /// </list>
     /// </summary>
     public static class LuaPatches
@@ -123,6 +125,7 @@ namespace Ro3Emu.ClientHooks
                 LuaLogs.Install(global);
                 EmoteWidget.Install(Module(manager, global, "ui_sys_main_actionwidgetbasectrl"));
                 PayManager.Install(Module(manager, global, "lua_sdk_paymgr"));
+                OrderRefusals.Install(manager, global);
                 MonthCardPurchase.Install(global, Module(manager, global, "ui_sys_threedays_monthcarditemwidgetctrl"),
                     Module(manager, global, "ui_sys_threedays_monthcardwidgetctrl"),
                     global.Obf_RuA<Obf_R.Obf_ff>("LC_MonthCardHelper") ?? Module(manager, global, "lc_monthcardhelper"), param);
