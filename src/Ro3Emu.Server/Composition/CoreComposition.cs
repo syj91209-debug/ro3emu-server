@@ -141,8 +141,15 @@ internal static partial class CoreComposition
 
         services.AddSingleton<GiftCodeLimiter>();
         services.AddSingleton<GiftCodeService>();
-        options.KafraPoints.Validate(); // a bad value refuses the start, before anything is served
+        AddKafraPoints(services, options.KafraPoints);
+    }
+
+    private static void AddKafraPoints(IServiceCollection services, KafraPointsOptions options)
+    {
+        options.Validate(); // a bad value refuses the start, before anything is served
         services.AddSingleton<KafraPointsService>();
+        services.AddSingleton<KafraDailyDraw>();
+        services.AddSingleton<IRoleLifecycle>(sp => sp.GetRequiredService<KafraDailyDraw>());
     }
 
     public static void WireCore(WebApplication app, ServerOptions options, HttpConnectionReaper httpConnections)

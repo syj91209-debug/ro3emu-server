@@ -16,7 +16,7 @@ public sealed partial class PanelAdminTools
         var wallet = await points.WalletAsync(account);
         if (wallet.AccountCreatedUtc == null) return null;
         var ledger = await accounts.ReadKafraLedgerAsync(account, Math.Clamp(limit, 1, 200));
-        return new(points.Enabled, points.Available(wallet), points.DailyStipend, [.. ledger.Select(Entry)]);
+        return new(points.Enabled, points.Available(wallet), points.DailyStipend, [.. ledger.Select(Entry)], points.DrawAverage);
     }
 
     public async Task<PanelKafraPoints> GrantKafraPointsAsync(string admin, string account, long amount, string note)

@@ -1,7 +1,7 @@
 // Kafra Points (docs/systems/kafra-points.md): the wallet on the player's own account page, and on an account's admin
 // page with the grant form (GMs and Admins). lazyCard comes from admin-characters.js.
 
-const pointsKinds = { stipend: 'Daily points', grant: 'Grant', purchase: 'Shop order' };
+const pointsKinds = { stipend: 'Daily points', draw: 'Daily draw', grant: 'Grant', purchase: 'Shop order' };
 
 function pointsWhat(e) {
   const kind = pointsKinds[e.kind] || e.kind;
@@ -21,12 +21,14 @@ function pointsLedger(ledger, withActor) {
 }
 
 function pointsFacts(wallet) {
+  const draw = wallet.enabled && wallet.drawAverage > 0;
   return body(facts([
     ['Balance', h('b', { class: 'num' }, num(wallet.balance))],
-    ['Daily points', wallet.enabled ? num(wallet.dailyStipend) : h('span', { class: 'muted' }, 'Off')]]),
-  h('p', { class: 'hint' }, wallet.enabled
-    ? 'Spent in the game shop: an item costs its listed price in points. Daily points arrive every day at 05:00.'
-    : 'The game shop does not take Kafra Points on this server now.'));
+    draw ? ['Daily draw', `${num(wallet.drawAverage)} on average`]
+      : ['Daily points', wallet.enabled ? num(wallet.dailyStipend) : h('span', { class: 'muted' }, 'Off')]]),
+  h('p', { class: 'hint' }, !wallet.enabled ? 'The game shop does not take Kafra Points on this server now.'
+    : draw ? 'Spent in the game shop: an item costs its listed price in points. Each day (from 05:00) the first login draws points once.'
+      : 'Spent in the game shop: an item costs its listed price in points. Daily points arrive every day at 05:00.'));
 }
 
 accountCards.push(() => lazyCard('Kafra Points', null, async () => {
