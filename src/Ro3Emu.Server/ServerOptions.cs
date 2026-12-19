@@ -890,18 +890,18 @@ public sealed class KafraPointsOptions
     public List<KafraDrawTier> DrawTiers { get; set; } = [];
 
     /// <summary>
-    /// The owner's table (2026-12-19): 4000 points expected a draw, in thousandths. Median 2000; 0.5% draw 100 000.
+    /// The owner's table (2026-12-20): 5000 points expected a draw, in thousandths. Median 2000; 1% draw 100 000.
     /// </summary>
     public static IReadOnlyList<KafraDrawTier> DefaultDrawTiers { get; } =
     [
-        new() { Points = 1_000, Weight = 280 },
-        new() { Points = 2_000, Weight = 310 },
-        new() { Points = 3_000, Weight = 190 },
-        new() { Points = 5_000, Weight = 100 },
-        new() { Points = 8_000, Weight = 60 },
+        new() { Points = 1_000, Weight = 265 },
+        new() { Points = 2_000, Weight = 300 },
+        new() { Points = 3_000, Weight = 175 },
+        new() { Points = 5_000, Weight = 110 },
+        new() { Points = 8_000, Weight = 70 },
         new() { Points = 15_000, Weight = 40 },
-        new() { Points = 30_000, Weight = 15 },
-        new() { Points = 100_000, Weight = 5 },
+        new() { Points = 30_000, Weight = 30 },
+        new() { Points = 100_000, Weight = 10 },
     ];
 
     /// <summary>The tiers in force: <see cref="DrawTiers"/>, or <see cref="DefaultDrawTiers"/> when none are set.</summary>
