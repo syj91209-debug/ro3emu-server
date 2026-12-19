@@ -41,6 +41,11 @@ public sealed class LauncherConfig
     /// server it plays on (Ro3Emu.Setup.PanelLink).
     /// </summary>
     [JsonPropertyName("panelUrl")] public string? PanelUrl { get; set; }
+    /// <summary>
+    /// A launcher for one server's players (<see cref="PlayServer"/>): the folder its own updates are published in, for
+    /// example https://play.example.com/launcher/ (ServerUpdates; fork addition). Null: such a launcher is not updated.
+    /// </summary>
+    [JsonPropertyName("updates")] public string? Updates { get; set; }
 
     /// <summary>RO3Emu's own app rather than an operator's launcher (see the class summary).</summary>
     [JsonIgnore]
@@ -55,6 +60,16 @@ public sealed class LauncherConfig
     /// </summary>
     [JsonIgnore]
     public string? PlayServer => IsRo3EmuMode && !string.IsNullOrWhiteSpace(Server) ? Flows.ServerUrl(Server) : null;
+
+    /// <summary>
+    /// "updates" as the feed's folder (ending in '/'), for a launcher with a <see cref="PlayServer"/> only: RO3Emu's own app
+    /// updates from its releases. https, or http on this machine for a test; anything else is no feed.
+    /// </summary>
+    [JsonIgnore]
+    public Uri? UpdateFeed => PlayServer != null && Updates is { } text && !string.IsNullOrWhiteSpace(text)
+        && Uri.TryCreate(text.Trim().TrimEnd('/') + "/", UriKind.Absolute, out var feed)
+        && (feed.Scheme == Uri.UriSchemeHttps || feed.Scheme == Uri.UriSchemeHttp && feed.IsLoopback)
+        && string.IsNullOrEmpty(feed.Query) && string.IsNullOrEmpty(feed.Fragment) ? feed : null;
 
     /// <summary>The title bar's links the page shows: those of launcher.json with an http(s) address, else the mode's own.</summary>
     [JsonIgnore]

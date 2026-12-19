@@ -93,4 +93,10 @@ public sealed class PanelBranding
 
     /// <summary>The colour of links, focus rings and highlights, as #rrggbb.</summary>
     public string? AccentColor { get; set; }
+
+    /// <summary>
+    /// Where players download the game launcher: an https address or a path on the panel's own site (/launcher/x.zip).
+    /// The home page shows a download button for it; anything else is ignored.
+    /// </summary>
+    public string? DownloadUrl { get; set; }
 }

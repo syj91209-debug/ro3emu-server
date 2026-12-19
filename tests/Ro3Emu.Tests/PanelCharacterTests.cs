@@ -107,7 +107,7 @@ public sealed class PanelCharacterTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task BrandingNamesTheServerAndServesOnlyALogoInsideTheDataFolder()
+    public async Task BrandingNamesTheServerAndServesOnlyALogoInsideTheDataFolderAndASafeDownloadLink()
     {
         var (host, panel) = await StartAsync(o =>
         {
@@ -116,6 +116,7 @@ public sealed class PanelCharacterTests : IAsyncLifetime
             o.Panel.Branding.FooterText = "A test server.";
             o.Panel.Branding.AccentColor = "#123abc";
             o.Panel.Branding.LogoPath = "brand/logo.png";
+            o.Panel.Branding.DownloadUrl = " /launcher/game.zip ";
         });
         await using var _ = host;
         string dataDir = host.Service<IOptions<ServerOptions>>().Value.DataDir;
@@ -127,7 +128,8 @@ public sealed class PanelCharacterTests : IAsyncLifetime
         var server = (await browser.SessionAsync()).GetProperty("server");
         Assert.Equal(("Test Realm", "Rates 5x", "A test server.", "#123abc"), (server.GetProperty("name").GetString(),
             server.GetProperty("tagline").GetString(), server.GetProperty("footer").GetString(), server.GetProperty("accent").GetString()));
-        Assert.Equal("Test Realm", (await browser.GetJsonAsync("/api/status")).GetProperty("name").GetString());
+        var status = await browser.GetJsonAsync("/api/status");
+        Assert.Equal(("Test Realm", "/launcher/game.zip"), (status.GetProperty("name").GetString(), status.GetProperty("download").GetString()));
         string logo = server.GetProperty("logo").GetString()!;
         Assert.StartsWith("/brand/logo?v=", logo);
         var image = await browser.Http.GetAsync(logo);
@@ -139,6 +141,7 @@ public sealed class PanelCharacterTests : IAsyncLifetime
         {
             o.Panel.Branding.AccentColor = "red;background:url(x)";
             o.Panel.Branding.LogoPath = "../outside.png";
+            o.Panel.Branding.DownloadUrl = "//elsewhere.example/game.zip";
         });
         await using var __ = other;
         using var plain = new PanelBrowser(otherPanel);
@@ -146,6 +149,7 @@ public sealed class PanelCharacterTests : IAsyncLifetime
         Assert.Equal("RO3Emu", defaults.GetProperty("name").GetString());
         Assert.Equal(System.Text.Json.JsonValueKind.Null, defaults.GetProperty("accent").ValueKind);
         Assert.Equal(System.Text.Json.JsonValueKind.Null, defaults.GetProperty("logo").ValueKind);
+        Assert.Equal(System.Text.Json.JsonValueKind.Null, (await plain.GetJsonAsync("/api/status")).GetProperty("download").ValueKind);
         Assert.Equal(HttpStatusCode.NotFound, (await plain.Http.GetAsync("/brand/logo")).StatusCode);
     }
 }

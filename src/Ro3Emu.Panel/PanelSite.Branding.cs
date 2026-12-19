@@ -37,6 +37,14 @@ public sealed partial class PanelSite
         };
     }
 
+    /// <summary>
+    /// The launcher download (Branding:DownloadUrl) when it is an https address or a path on this site; a protocol-relative
+    /// "//host" or any other scheme is left out.
+    /// </summary>
+    private string? DownloadLink => Trimmed(Brand.DownloadUrl, 300) is { } url && !url.Any(c => char.IsWhiteSpace(c) || char.IsControl(c) || c == '\\')
+        && (url.StartsWith('/') && !url.StartsWith("//", StringComparison.Ordinal)
+            || Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps) ? url : null;
+
     private static string? Trimmed(string? text, int max) =>
         string.IsNullOrWhiteSpace(text) ? null : text.Trim() is var t && t.Length > max ? t[..max] : text.Trim();
 

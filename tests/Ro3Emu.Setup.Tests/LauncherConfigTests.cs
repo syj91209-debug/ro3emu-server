@@ -26,6 +26,19 @@ public class LauncherConfigTests
     }
 
     [Fact]
+    public void OnlyAOneServerLauncherTakesAnUpdateFeedAndOnlyOverHttps()
+    {
+        Assert.Equal(new Uri("https://play.example.com/launcher/"),
+            Load("""{ "mode": "ro3emu", "server": "203.0.113.10", "updates": "https://play.example.com/launcher" }""").UpdateFeed);
+        Assert.Equal(new Uri("http://127.0.0.1:8790/feed/"),
+            Load("""{ "mode": "ro3emu", "server": "203.0.113.10", "updates": "http://127.0.0.1:8790/feed/" }""").UpdateFeed);
+        Assert.Null(Load("""{ "mode": "ro3emu", "updates": "https://play.example.com/launcher/" }""").UpdateFeed); // RO3Emu's own app
+        Assert.Null(Load("""{ "mode": "ro3emu", "server": "203.0.113.10", "updates": "http://play.example.com/launcher/" }""").UpdateFeed);
+        Assert.Null(Load("""{ "mode": "ro3emu", "server": "203.0.113.10", "updates": "https://play.example.com/l/?x=1" }""").UpdateFeed);
+        Assert.Null(Load("""{ "mode": "ro3emu", "server": "203.0.113.10" }""").UpdateFeed);
+    }
+
+    [Fact]
     public void AnOperatorsServerIsOnlyPinged()
     {
         var config = Load("""{ "mode": "operator", "repository": "https://patch.example.com/ro3/", "server": "http://203.0.113.10:5380" }""");

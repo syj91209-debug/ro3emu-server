@@ -319,6 +319,7 @@ The panel can carry your server's name and look instead of RO3Emu's. Every field
 | `Ro3Emu:Panel:Branding:LogoPath` | a PNG, JPG or WebP file in the data folder, as a path relative to it (`brand/logo.png`); shown instead of the star, about 28 pixels high |
 | `Ro3Emu:Panel:Branding:FooterText` | the footer's text |
 | `Ro3Emu:Panel:Branding:AccentColor` | the colour of links, focus rings and highlights, as `#rrggbb` |
+| `Ro3Emu:Panel:Branding:DownloadUrl` | where players download your game launcher, as an `https://` address or a path on the panel's own site (`/launcher/game.zip`); the home page shows a download button for it |
 
 ```json
 { "Ro3Emu": { "Panel": { "Branding": {
@@ -327,7 +328,7 @@ The panel can carry your server's name and look instead of RO3Emu's. Every field
 ```
 
 The values reach the pages as text. A colour that is not `#rrggbb` is ignored, and so is a logo path that leaves the
-data folder. The logo is served at `/brand/logo` and cached by the browser until the file changes.
+data folder or a download address that is neither `https://` nor a path on the site. The logo is served at `/brand/logo` and cached by the browser until the file changes.
 
 ## Language
 

@@ -52,6 +52,9 @@ public sealed class Ro3EmuController : ILauncherController, IUiSink
     /// player's own, no Play with friends, and no news or update from RO3Emu's releases.
     /// </summary>
     readonly string? _playServer;
+    /// <summary>launcher.json "updates": the feed of such a launcher's own updates (<see cref="UpdateFromServerAsync"/>), read once a start.</summary>
+    readonly ServerUpdates? _serverUpdates;
+    bool _serverUpdateChecked;
     /// <summary>The joined server's web panel once found; <see cref="_joinProbing"/> while looking; <see cref="_joinProbe"/> drops an older join's answer.</summary>
     string? _joinedPanel;
     bool _joinProbing;
@@ -72,6 +75,7 @@ public sealed class Ro3EmuController : ILauncherController, IUiSink
         _pickFolder = pickFolder;
         _gameRunningChanged = gameRunningChanged;
         _github = new GitHubReleases(_http, Path.Combine(SetupHome.Root, "launcher-releases.json"));
+        _serverUpdates = config.UpdateFeed is { } feed ? new ServerUpdates(_http, feed) : null;
         Ui.Interactive = false;
         Ui.Sink = this;
         GitHubReleases.DeleteLeftovers(SetupHome.AppDir);
@@ -243,6 +247,7 @@ public sealed class Ro3EmuController : ILauncherController, IUiSink
             ShowForeignGame();
             return;
         }
+        if (_serverUpdates != null && !_serverUpdateChecked && await UpdateFromServerAsync(_serverUpdates)) return;
         // RO3Emu's own client DLLs (client\ next to the exe) missing is a broken RO3Emu folder, not an old game.
         if (Flows.HooksDll == null || Flows.LocDll == null)
         {
@@ -728,21 +733,12 @@ public sealed class Ro3EmuController : ILauncherController, IUiSink
         PostState("updating", null, $"Downloading RO3Emu {release.Version!.ToString(3)}");
         try
         {
-            var meter = new TransferSpeedMeter();
-            var progress = new Progress<(long Done, long Total)>(p =>
-            {
-                if (_sinceProgress.ElapsedMilliseconds < 150 && p.Done < p.Total) return;
-                _sinceProgress.Restart();
-                var (rate, eta) = meter.Sample(p.Done, p.Total);
-                _post(new { type = "progress", stage = "Downloading RO3Emu", done = p.Done, total = p.Total, rate, eta, unit = "bytes" });
-            });
-            string zip = await _github.DownloadAsync(asset, SetupHome.DownloadDir, progress, _work.Token);
+            string zip = await _github.DownloadAsync(asset, SetupHome.DownloadDir, DownloadProgress("Downloading RO3Emu"), _work.Token);
             await StopServerAsync();
             _post(new { type = "progress", stage = "Installing the update", done = 0, total = 0, unit = "none" });
             await Task.Run(() => GitHubReleases.Apply(zip, SetupHome.AppDir));
             try { File.Delete(zip); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-            Process.Start(new ProcessStartInfo(_exePath) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(_exePath)! });
-            System.Windows.Application.Current.Dispatcher.Invoke(() => System.Windows.Application.Current.Shutdown());
+            Restart();
         }
         catch (OperationCanceledException)
         {
@@ -755,6 +751,87 @@ public sealed class Ro3EmuController : ILauncherController, IUiSink
             EndWork();
             PostState("error", $"The update could not be installed: {e.Message} Nothing was changed.");
         }
+    }
+
+    /// <summary>A download's progress for the page, at most every 150 ms, with its rate and time left.</summary>
+    IProgress<(long Done, long Total)> DownloadProgress(string stage)
+    {
+        var meter = new TransferSpeedMeter();
+        return new Progress<(long Done, long Total)>(p =>
+        {
+            if (_sinceProgress.ElapsedMilliseconds < 150 && p.Done < p.Total) return;
+            _sinceProgress.Restart();
+            var (rate, eta) = meter.Sample(p.Done, p.Total);
+            _post(new { type = "progress", stage, done = p.Done, total = p.Total, rate, eta, unit = "bytes" });
+        });
+    }
+
+    /// <summary>Starts the updated exe (it waits for this one: App.RestartArgument) and closes this one.</summary>
+    void Restart()
+    {
+        Process.Start(new ProcessStartInfo(_exePath, App.RestartArgument) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(_exePath)! });
+        System.Windows.Application.Current.Dispatcher.Invoke(() => System.Windows.Application.Current.Shutdown());
+    }
+
+    /// <summary>
+    /// A launcher for one server's players with launcher.json "updates" (fork addition, the owner's decision of
+    /// 2026-12-20): once a start, before the game is checked, the feed's files that differ from the installed ones are
+    /// downloaded and swapped in. True when the launcher restarts into its new exe. A feed that does not answer within
+    /// 8 seconds, a failed download or Pause keeps the installed launcher, and Play works as before.
+    /// </summary>
+    async Task<bool> UpdateFromServerAsync(ServerUpdates updates)
+    {
+        _serverUpdateChecked = true;
+        ServerUpdates.Feed feed;
+        List<ServerUpdates.FeedEntry> changed;
+        try
+        {
+            using var quick = CancellationTokenSource.CreateLinkedTokenSource(_life.Token);
+            quick.CancelAfter(TimeSpan.FromSeconds(8));
+            feed = await updates.LoadAsync(quick.Token);
+            changed = await Task.Run(() => ServerUpdates.Changed(feed, SetupHome.AppDir));
+        }
+        catch (Exception e) when (e is HttpRequestException or OperationCanceledException or IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            return false; // no feed now: the next start asks again
+        }
+        return changed.Count > 0 && await InstallServerUpdateAsync(updates, feed.Version, changed);
+    }
+
+    /// <summary>
+    /// Downloads and swaps in <paramref name="changed"/>. A new exe restarts the launcher; new client files only are in
+    /// force at once (Play copies them into the game).
+    /// </summary>
+    async Task<bool> InstallServerUpdateAsync(ServerUpdates updates, string version, List<ServerUpdates.FeedEntry> changed)
+    {
+        string exe = Path.GetFullPath(_exePath);
+        bool restart = changed.Any(f => string.Equals(Path.GetFullPath(Path.Combine(SetupHome.AppDir, f.Path)), exe, StringComparison.OrdinalIgnoreCase));
+        _busy = true;
+        _work = CancellationTokenSource.CreateLinkedTokenSource(_life.Token);
+        _unit = "bytes";
+        PostState("updating", null, version.Length > 0 ? $"Downloading the launcher update {version}" : "Downloading the launcher update");
+        try
+        {
+            string staging = await updates.DownloadAsync(changed, SetupHome.AppDir, DownloadProgress("Downloading the launcher update"), _work.Token);
+            _post(new { type = "progress", stage = "Installing the update", done = 0, total = 0, unit = "none" });
+            await Task.Run(() => ServerUpdates.Apply(staging, SetupHome.AppDir));
+        }
+        catch (OperationCanceledException)
+        {
+            EndWork();
+            Toast("Paused. The launcher update starts again the next time you open the launcher.");
+            return false;
+        }
+        catch (Exception e) when (e is HttpRequestException or IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            EndWork();
+            Toast($"The launcher update could not be installed: {e.Message} Nothing was changed.");
+            return false;
+        }
+        EndWork();
+        if (restart) Restart();
+        else Toast(version.Length > 0 ? $"The launcher was updated to {version}." : "The launcher was updated.");
+        return restart;
     }
 
     void CreateShortcuts(bool desktop, bool startMenu)
