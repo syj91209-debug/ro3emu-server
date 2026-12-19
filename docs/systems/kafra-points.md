@@ -50,6 +50,7 @@ feature on, an order costs its row's `_iPrice` (US dollars) times `PointsPerDoll
 | top-up packages (`RechargeConfig`, PC rows) | 0.99 to 99.99 | 99 to 9999 |
 | month cards (`ProductConfig` 4-6) | 1.45 to 5.90 | 145 to 590 |
 | pass, pass gift token (7, 8) | 68.00 | 6800 |
+| novice pass premium (server product 99201, no client row) | 9.80 | 980 |
 | gift pack (3) | 99.99 | 9999 |
 
 The prices are read from the client's tables at each order, so the table follows the client data.

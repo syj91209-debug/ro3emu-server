@@ -45,6 +45,8 @@ namespace Ro3Emu.ClientHooks
     /// web console through LC_ClientLinks.OpenRecharge (MonthCardPurchase).</item>
     /// <item>A refused order (2001 with a nonzero result) closes "Awaiting payment..." and shows the server's text: LC_BaseDAL
     /// .DecodeError never reaches Lua_SDK_PayMgr._onCreateOrderResult (OrderRefusals).</item>
+    /// <item>The novice pass premium, which the client's unlock button refuses for 9201, opens the pass buy panel and is
+    /// sold under the server's own product (NovicePassPurchase).</item>
     /// </list>
     /// </summary>
     public static class LuaPatches
@@ -129,6 +131,9 @@ namespace Ro3Emu.ClientHooks
                 MonthCardPurchase.Install(global, Module(manager, global, "ui_sys_threedays_monthcarditemwidgetctrl"),
                     Module(manager, global, "ui_sys_threedays_monthcardwidgetctrl"),
                     global.Obf_RuA<Obf_R.Obf_ff>("LC_MonthCardHelper") ?? Module(manager, global, "lc_monthcardhelper"), param);
+                NovicePassPurchase.Install(global, Module(manager, global, "ui_sys_season_passwidgetctrl"),
+                    Module(manager, global, "ui_sys_season_passbuypanelctrl"),
+                    global.Obf_RuA<Obf_R.Obf_ff>("LC_BattlePassHelper") ?? Module(manager, global, "lc_battlepasshelper"));
                 SkillMoveSync.Install(global.Obf_RuA<Obf_R.Obf_ff>("LC_PerformEffect_Agent")
                     ?? Module(manager, global, "lc_performeffect_agent"));
                 TriggerAreaFix.Install(global, global.Obf_RuA<Obf_R.Obf_ff>("LC_TriggerAreaManager")
