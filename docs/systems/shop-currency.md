@@ -65,8 +65,11 @@ currency (`UI_Com_CoinItemWidgetCtrl`) and the month card buttons call `LC_Clien
 publisher's web console: a link from the GMT `/client/config` (`client_links.recharge_url`, schema
 `ro3.client-links.v1`) that `LC_ClientLinkPolicy.IsAllowedUrl` accepts only on the `playgns.is` / `playgns3.is` hosts,
 or else its default `https://console.playgns.is/`. `PublicParamConfig.RechargeExternalUrl` is no longer read, and
-nothing opens the top-up panel (`UI_Sys_TopUpPanel`) any more. The client hooks send any publisher link to the
-server's purchase address or nowhere (`UrlRewrite`, which matches the `playgenesis` and `playgns` hosts).
+only the obtain-way jump of `ResourceObtainInfoConfig` row 4001 (action 25 `LC_InteractActions.OpenFunctionUI`, function
+7003 Recharge, layer `TOPBAR`) still opens the top-up panel (`UI_Sys_TopUpPanel`). The client hooks send any publisher
+link to the server's purchase address or nowhere (`UrlRewrite`, which matches the `playgenesis` and `playgns` hosts).
+Without a purchase address the hook `TopUpPanel` makes `OpenRecharge` open the top-up panel through that same jump
+(inferred: the buttons opened it before the publisher console replaced it), where a package is bought with 2001.
 
 The month card buttons are given back their in-game order by the hook `MonthCardPurchase` (inferred: the client no
 longer calls either function). The item's buy button and the panel's Buy All open the item's own confirmation

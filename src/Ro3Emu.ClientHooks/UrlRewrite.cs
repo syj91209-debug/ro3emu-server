@@ -32,6 +32,12 @@ namespace Ro3Emu.ClientHooks
             return "ro3emu:purchase-url-unset";
         }
 
+        /// <summary>Whether the operator configured a purchase address (an http or https one).</summary>
+        internal static bool HasTarget()
+        {
+            return Target().StartsWith("http", StringComparison.OrdinalIgnoreCase);
+        }
+
         /// <summary>
         /// A publisher recharge/console URL (any address on a playgenesis or playgns host) becomes the configured purchase
         /// address, or null (open nothing) when none is configured; any other URL passes through unchanged. It matches
@@ -40,8 +46,7 @@ namespace Ro3Emu.ClientHooks
         public static string Fix(string url)
         {
             if (!IsPublisherUrl(url)) return url;
-            string target = Target();
-            return target.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? target : null;
+            return HasTarget() ? Target() : null;
         }
 
         private static bool IsPublisherUrl(string url)

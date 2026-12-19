@@ -43,6 +43,8 @@ namespace Ro3Emu.ClientHooks
     /// 82961 and 82962 replies and nothing sends 82961 (PreheatPanel).</item>
     /// <item>The month card buttons confirm and send 2001 (LC_MonthCardHelper.Purchase) instead of opening the publisher's
     /// web console through LC_ClientLinks.OpenRecharge (MonthCardPurchase).</item>
+    /// <item>The recharge buttons (shop, the "+" on Miao, the appearance cart) open the in-game top-up panel instead of the
+    /// publisher's web console (TopUpPanel).</item>
     /// <item>A refused order (2001 with a nonzero result) closes "Awaiting payment..." and shows the server's text: LC_BaseDAL
     /// .DecodeError never reaches Lua_SDK_PayMgr._onCreateOrderResult (OrderRefusals).</item>
     /// <item>The novice pass premium, which the client's unlock button refuses for 9201, opens the pass buy panel and is
@@ -133,6 +135,7 @@ namespace Ro3Emu.ClientHooks
                 MonthCardPurchase.Install(global, Module(manager, global, "ui_sys_threedays_monthcarditemwidgetctrl"),
                     Module(manager, global, "ui_sys_threedays_monthcardwidgetctrl"),
                     global.Obf_RuA<Obf_R.Obf_ff>("LC_MonthCardHelper") ?? Module(manager, global, "lc_monthcardhelper"), param);
+                TopUpPanel.Install(global, Module(manager, global, "lc_clientlinks"), Module(manager, global, "lc_interactactions"));
                 NovicePassPurchase.Install(global, Module(manager, global, "ui_sys_season_passwidgetctrl"),
                     Module(manager, global, "ui_sys_season_passbuypanelctrl"),
                     global.Obf_RuA<Obf_R.Obf_ff>("LC_BattlePassHelper") ?? Module(manager, global, "lc_battlepasshelper"));
