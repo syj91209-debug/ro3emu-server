@@ -233,8 +233,10 @@ defaults (`Environment=Ro3Emu__ChatFlood__OpenLines=3` and so on to change one).
 ## Purchase links
 
 The game's recharge, shop top-up and monthly-card buttons open Genesis' payment page. RO3Emu never sends a
-player there: a payment made there reaches Genesis, not your server. Without any option the buttons open
-nothing. To send players to your own page (donations, a store), give its address every time you patch the game:
+player there: a payment made there reaches Genesis, not your server. The monthly-card buttons order the card from
+your server when it sells them (free or for Kafra Points, see [paid products](../systems/shop-currency.md)), and
+without any option the recharge buttons open the game's own top-up panel, which does the same. To send the recharge
+buttons to your own page (donations, a store) instead, give its address every time you patch the game:
 
 ```
 RO3Emu.exe join 203.0.113.10 --purchase-url https://example.com/donate
