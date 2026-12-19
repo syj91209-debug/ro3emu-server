@@ -44,10 +44,14 @@ namespace Ro3Emu.ClientHooks
             }
         }
 
-        /// <summary>The client's own load, then the swap on the new LanguageKV (before LanguageMain.Decode and UiLanguageChange).</summary>
+        /// <summary>
+        /// The client's own load, then the swap and PointPrices' texts on the new LanguageKV (before LanguageMain.Decode
+        /// and UiLanguageChange): Language.Load is wrapped here only, as a second wrapper could not call this one.
+        /// </summary>
         private static void Load(object code)
         {
             _originalLoad?.Obf_HuA(code);
+            PointPrices.Relabel();
             try { Swap(); }
             catch (Exception e) { Debug.LogWarning("[Ro3Emu.AfkExpLabels] " + e.GetType().Name + ": " + e.Message); }
         }

@@ -47,6 +47,8 @@ namespace Ro3Emu.ClientHooks
     /// .DecodeError never reaches Lua_SDK_PayMgr._onCreateOrderResult (OrderRefusals).</item>
     /// <item>The novice pass premium, which the client's unlock button refuses for 9201, opens the pass buy panel and is
     /// sold under the server's own product (NovicePassPurchase).</item>
+    /// <item>Cash-shop prices (pass, month cards, top-up list) read in Kafra Points, the currency the server charges
+    /// (PointPrices).</item>
     /// </list>
     /// </summary>
     public static class LuaPatches
@@ -134,6 +136,7 @@ namespace Ro3Emu.ClientHooks
                 NovicePassPurchase.Install(global, Module(manager, global, "ui_sys_season_passwidgetctrl"),
                     Module(manager, global, "ui_sys_season_passbuypanelctrl"),
                     global.Obf_RuA<Obf_R.Obf_ff>("LC_BattlePassHelper") ?? Module(manager, global, "lc_battlepasshelper"));
+                PointPrices.Install(global, Module(manager, global, "lua_cfg_productconfig"), Module(manager, global, "ui_sys_topuplistwidgetctrl"));
                 SkillMoveSync.Install(global.Obf_RuA<Obf_R.Obf_ff>("LC_PerformEffect_Agent")
                     ?? Module(manager, global, "lc_performeffect_agent"));
                 TriggerAreaFix.Install(global, global.Obf_RuA<Obf_R.Obf_ff>("LC_TriggerAreaManager")
