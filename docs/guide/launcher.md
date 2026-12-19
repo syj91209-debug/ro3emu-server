@@ -62,6 +62,8 @@ The rest of this page is about operator mode: how to host your own patch reposit
 `src/Ro3Emu.Launcher/launcher.json` is built into the exe; it selects RO3Emu mode. Build your launcher with your own
 file (`dotnet publish src/Ro3Emu.Launcher -c Release -p:LauncherConfigFile=<path to your launcher.json>`). A
 `launcher.json` placed beside the exe overrides the built-in one, which is handy for testing against a local repository.
+`-p:LauncherIcon=<path to your .ico>` gives the exe your icon: its file, the taskbar, the tray and the shortcuts show
+it (the launcher has none of its own). Put 16 to 256 px images in the `.ico`.
 
 ```json
 {
@@ -89,9 +91,11 @@ file (`dotnet publish src/Ro3Emu.Launcher -c Release -p:LauncherConfigFile=<path
 
 Set `repository` to the public URL of your repository folder and `server` to your game server's public HTTP address.
 
-- `serverName` and `links` are all the branding there is: a fork for another server changes `launcher.json`, not the
-  page. A link may set `"icon"` (`globe`, `chat`, `book`, `trophy`, `flag`, `code`, `link`); otherwise the page picks
-  one from the label (Discord gets the chat bubble, a wiki or guide the book). Without `links` the title bar shows none.
+- `serverName` and `links` (with `LauncherIcon`) are all the branding there is: a fork for another server changes
+  `launcher.json`, not the page. A link may set `"icon"` (`globe`, `chat`, `book`, `trophy`, `flag`, `code`, `link`);
+  otherwise the page picks one from the label (Discord gets the chat bubble, a wiki or guide the book). Only `http` and
+  `https` addresses are shown. Without `links` an operator's title bar shows none and RO3Emu mode shows RO3Emu's
+  GitHub and Discord.
 - `panelUrl` is the public address of your [web panel](panel.md), for example `https://playnusky.com:8443` behind
   your https proxy (an `http` or `https` address; anything else is ignored). The title bar then shows **Web panel**
   first among the links, and it opens that address in the player's browser. An operator's launcher never looks for a
@@ -125,6 +129,12 @@ In RO3Emu mode, `server` turns the app into a launcher for the players of that s
   in, so an update would turn your players' launcher back into one that starts its own server. Give them a new zip
   instead.
 - The Web panel entry is the one of a joined server: `panelUrl` when set, else the panel the server announces.
+- `serverName`, `links` and the icon brand it as in operator mode: the title bar, the big title (there are no news),
+  the tray and the shortcuts show your server's name, and your links replace RO3Emu's GitHub and Discord.
+- The status line names the game's release. One that neither a launcher nor RO3Emu installed, such as a copied
+  folder or one RO3Emu installed from another folder (each RO3Emu folder keeps its own record), has none on record:
+  **Check game files** under the status compares it with Genesis' release (as Settings → Repair does: what differs is
+  downloaded) and records it. A new zip extracted over the old folder keeps the record.
 
 ## What the player sees
 

@@ -927,8 +927,11 @@
       { tag: "Release", date: "2026-10-28", url: "https://github.com/aethai/ro3emu-server/releases", title: "v1.0.19: Commander tools" },
       { tag: "Release", date: "2026-10-24", url: "https://github.com/aethai/ro3emu-server/releases", title: "v1.0.18: Survivor Battle" }] };
     function ready() {
-      state("ready", "Game 2026.10.25.1. " + (playServer ? "Play connects to " + playServer + "."
-        : m.running ? "Your server is running." : "Play starts your own server on this PC."));
+      // &release=0: a folder with no release on record (a one-server launcher then offers Check game files)
+      var known = q.get("release") !== "0";
+      state("ready", (known ? "Game release 1234. " : "The game's release is not recorded yet. ") + (playServer ? "Play connects to " + playServer + "."
+        : m.running ? "Your server is running." : "Play starts your own server on this PC."), null,
+        !known && playServer ? { text: "Check game files", cmd: "repair" } : null);
     }
     function join(url) {
       state("working", null, "Contacting " + url);

@@ -18,9 +18,7 @@ namespace Ro3Emu.Launcher;
 /// </summary>
 public sealed class Ro3EmuController : ILauncherController, IUiSink
 {
-    public const string GitHubUrl = "https://github.com/aethai/ro3emu-server";
-    public const string DiscordUrl = "https://discord.gg/vVkcvMFKy3";
-
+    readonly LauncherConfig _config;
     readonly string _exePath;
     readonly Action<object> _post;
     readonly Func<string, string?> _pickFolder;
@@ -64,12 +62,12 @@ public sealed class Ro3EmuController : ILauncherController, IUiSink
     readonly TransferSpeedMeter _meter = new();
     readonly Stopwatch _sinceProgress = Stopwatch.StartNew();
 
-    public Ro3EmuController(string exePath, Action<object> post, Func<string, string?> pickFolder, Action<bool> gameRunningChanged,
-        string? panelUrl = null, string? playServer = null)
+    public Ro3EmuController(LauncherConfig config, string exePath, Action<object> post, Func<string, string?> pickFolder, Action<bool> gameRunningChanged)
     {
+        _config = config;
         _exePath = exePath;
-        _panelUrl = panelUrl;
-        _playServer = playServer;
+        _panelUrl = config.PanelUrl;
+        _playServer = config.PlayServer;
         _post = post;
         _pickFolder = pickFolder;
         _gameRunningChanged = gameRunningChanged;
@@ -173,8 +171,8 @@ public sealed class Ro3EmuController : ILauncherController, IUiSink
             mode = "ro3emu",
             dir = client ?? "",
             launcher = AppVersion,
-            serverName = "RO3Emu",
-            links = new object[] { new { label = "GitHub", url = GitHubUrl, icon = "code" }, new { label = "Discord", url = DiscordUrl, icon = "chat" } },
+            serverName = _config.ServerName,
+            links = _config.TitleLinks.Select(l => new { label = l.Label, url = l.Url, icon = l.Icon }),
             canUninstall = false,
             gameRelease = client is null ? null : ClientLocator.InstalledRelease(client),
             lanAddress = Flows.LanAddress(),
@@ -269,9 +267,24 @@ public sealed class Ro3EmuController : ILauncherController, IUiSink
                 new { text = "Pick another folder", cmd = "changeDir" });
             return;
         }
-        string release = ClientLocator.InstalledRelease(client) ?? "release unknown";
-        PostState("ready", _playServer != null ? $"Game {release}. Play connects to {_playServer}."
-            : _server != null ? $"Game {release}. Your server is running." : $"Game {release}. Play starts your own server on this PC.");
+        PostReady(client);
+    }
+
+    /// <summary>
+    /// Ready: the game's release and what Play does. A folder no launcher installed (a copy, or one installed by an
+    /// RO3Emu in another folder, whose settings hold the record) has no release on record; Repair compares it with
+    /// Genesis' release and records it. A one-server launcher offers that under the status (its other modes keep
+    /// Play with friends there; Settings → Repair does the same).
+    /// </summary>
+    void PostReady(string client)
+    {
+        long? release = ClientLocator.InstalledSequence(client);
+        string game = release is { } r ? $"Game release {r.ToString(System.Globalization.CultureInfo.InvariantCulture)}."
+            : "The game's release is not recorded yet.";
+        string play = _playServer != null ? $"Play connects to {_playServer}."
+            : _server != null ? "Your server is running." : "Play starts your own server on this PC.";
+        object? check = release is null && _playServer != null ? new { text = "Check game files", cmd = "repair" } : null;
+        PostState("ready", $"{game} {play}", link: check);
     }
 
     /// <summary>A Setup message for the one-line status: its first line, with the first detail line when it lists some.</summary>
@@ -746,7 +759,7 @@ public sealed class Ro3EmuController : ILauncherController, IUiSink
 
     void CreateShortcuts(bool desktop, bool startMenu)
     {
-        var failed = desktop || startMenu ? Shortcuts.Create(_exePath, "RO3Emu", desktop, startMenu) : [];
+        var failed = desktop || startMenu ? Shortcuts.Create(_exePath, _config.ServerName, desktop, startMenu) : [];
         _user.ShortcutsAsked = true;
         _user.Save();
         _post(new { type = "shortcuts", status = failed.Count == 0 ? "done" : "error", created = desktop || startMenu, failed });

@@ -115,8 +115,7 @@ public sealed partial class LauncherController : ILauncherController
         dir = _layout.GameDirectory,
         launcher = _version,
         serverName = _config.ServerName,
-        links = _config.Links.Where(l => l.Url.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
-            || l.Url.StartsWith("http://", StringComparison.OrdinalIgnoreCase)).Select(l => new { label = l.Label, url = l.Url, icon = l.Icon }),
+        links = _config.TitleLinks.Select(l => new { label = l.Label, url = l.Url, icon = l.Icon }),
         canUninstall = CanUninstall(),
         panel = PanelUrl() is { } url ? new { state = Ro3Emu.Setup.PanelLink.Open, url } : null,
     });

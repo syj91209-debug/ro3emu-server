@@ -30,8 +30,11 @@ public sealed class LauncherConfig
     /// Null = &lt;repository&gt;/hero.jpg when it exists, else the page's built-in sky.
     /// </summary>
     [JsonPropertyName("hero")] public string? Hero { get; set; }
-    /// <summary>The title bar's links (Website, Discord, Wiki…); none by default.</summary>
-    [JsonPropertyName("links")] public List<LauncherLink> Links { get; set; } = [];
+    /// <summary>
+    /// The title bar's links (Website, Discord, Wiki…). Left out: none in an operator's launcher, RO3Emu's GitHub and
+    /// Discord in RO3Emu mode (<see cref="TitleLinks"/>).
+    /// </summary>
+    [JsonPropertyName("links")] public List<LauncherLink>? Links { get; set; }
     /// <summary>
     /// The server's web panel (docs/guide/panel.md), for example https://panel.example.com: the title bar's Web panel
     /// entry opens it, in either mode. Null: an operator's launcher shows no entry, RO3Emu's own app the panel of the
@@ -52,6 +55,20 @@ public sealed class LauncherConfig
     /// </summary>
     [JsonIgnore]
     public string? PlayServer => IsRo3EmuMode && !string.IsNullOrWhiteSpace(Server) ? Flows.ServerUrl(Server) : null;
+
+    /// <summary>The title bar's links the page shows: those of launcher.json with an http(s) address, else the mode's own.</summary>
+    [JsonIgnore]
+    public IEnumerable<LauncherLink> TitleLinks => (Links ?? (IsRo3EmuMode ? Ro3EmuLinks() : [])).Where(l => IsWebAddress(l.Url));
+
+    /// <summary>RO3Emu's own app links its source and its community.</summary>
+    static List<LauncherLink> Ro3EmuLinks() =>
+    [
+        new() { Label = "GitHub", Url = "https://github.com/aethai/ro3emu-server", Icon = "code" },
+        new() { Label = "Discord", Url = "https://discord.gg/vVkcvMFKy3", Icon = "chat" },
+    ];
+
+    static bool IsWebAddress(string url) =>
+        url.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || url.StartsWith("http://", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The operator's repository; the old default for a config that names none in operator mode.</summary>
     [JsonIgnore]
