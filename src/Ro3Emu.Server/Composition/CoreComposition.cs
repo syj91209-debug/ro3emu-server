@@ -142,6 +142,7 @@ internal static partial class CoreComposition
         services.AddSingleton<GiftCodeLimiter>();
         services.AddSingleton<GiftCodeService>();
         AddKafraPoints(services, options.KafraPoints);
+        options.Pass.Validate();
     }
 
     private static void AddKafraPoints(IServiceCollection services, KafraPointsOptions options)

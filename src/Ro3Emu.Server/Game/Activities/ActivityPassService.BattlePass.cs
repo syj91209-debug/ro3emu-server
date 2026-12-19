@@ -219,7 +219,7 @@ public sealed partial class ActivityPassService
             var nextRuntime = CloneRuntime(session);
             Apply(plan, next, nextRuntime);
             if (await _activities.CommitAsync(session, next, costs: plan.Costs, runtime: nextRuntime,
-                source: $"pass/activate/{activityId}/{plan.ActivityInstance}/{plan.PremiumItem}") != 0) return;
+                source: $"pass/activate/{activityId}/{plan.ActivityInstance}/{plan.PremiumItem}{ActivationEpoch}") != 0) return;
         }
     }
 
@@ -239,8 +239,16 @@ public sealed partial class ActivityPassService
         }
     }
 
+    /// <summary>
+    /// Once Ro3Emu:Pass:RevokePremiumBefore is past, activations carry its time in their source: a track taken back
+    /// and bought again is a second purchase, not a replay of one made before the time.
+    /// </summary>
+    private string ActivationEpoch => RevokeInForce ? $"/after/{_revokePremiumBefore}" : "";
+
+    private bool RevokeInForce => _revokePremiumBefore > 0 && _revokePremiumBefore <= Now;
+
     private sealed record PassLevelPlan(long ActivityId, bool Reset, int Level, int Exp, bool Activate, long Balance,
-        long ActivityInstance, int PremiumItem, (int Entry, int Count)[] Costs, long[] Privileges);
+        long ActivityInstance, int PremiumItem, (int Entry, int Count)[] Costs, long[] Privileges, bool Revoke);
 
     /// <summary>What the pass should look like for the balance the role holds plus <paramref name="pendingBalance"/> (EXP a
     /// commit is about to grant); null when nothing changes.</summary>
@@ -273,14 +281,16 @@ public sealed partial class ActivityPassService
             changed |= level != current.Level || exp != current.Exp;
         }
         int premiumItem = checked((int)GameData.Int(config, "_iPremiumItemId"));
+        // Ro3Emu:Pass:RevokePremiumBefore, once its time is past: an activation from now on is never before it.
+        bool revoke = !reset && current.Premium && RevokeInForce && current.PremiumTime < _revokePremiumBefore;
         // Ro3Emu:Pass:FreePremium: the premium track opens without spending the item.
         bool owned = Owned(session, premiumItem) > 0;
-        bool activate = (reset || !current.Premium) && (_freePremiumPass || owned);
-        changed |= activate;
+        bool activate = (reset || !current.Premium || revoke) && (_freePremiumPass || owned);
+        changed |= activate || revoke;
         if (!changed) return null;
         (int Entry, int Count)[] costs = activate && !_freePremiumPass ? [(premiumItem, 1)] : [];
         return new PassLevelPlan(activityId, reset, level, exp, activate, balance, info.ActivityInstance, premiumItem, costs,
-            [.. new BattlePassConfig(config).PrivilegeIds]);
+            [.. new BattlePassConfig(config).PrivilegeIds], revoke);
     }
 
     private void Apply(PassLevelPlan plan, DBNewActivityInfo next, ActivityRuntimeState runtime)
@@ -289,6 +299,14 @@ public sealed partial class ActivityPassService
         var updated = next.ActivityInfo[plan.ActivityId].ActivityParam.BattlePass;
         updated.Level = plan.Level;
         updated.Exp = plan.Exp;
+        if (plan.Revoke)
+        {
+            // Ro3Emu:Pass:RevokePremiumBefore (inferred, fork option): the track and its privileges close; the premium
+            // rewards already claimed stay claimed, so a later purchase does not pay them twice.
+            updated.Premium = false;
+            updated.PremiumTime = 0;
+            updated.ActivatedPrivilegeIds.Clear();
+        }
         if (plan.Activate)
         {
             updated.Premium = true;
