@@ -417,4 +417,8 @@ public static class ErrorCodes
     public const int GiftCardUnknown = 1964, GiftCardDisabled = 1965, GiftCardNotStarted = 1966, GiftCardExpired = 1967;
     public const int GiftCardExhausted = 1968, GiftCardAlreadyRedeemed = 1969, GiftCardInvalidItems = 1970;
     public const int GiftCardRateLimited = 1971, GiftCardFailed = 1972;
+
+    // Kafra Points (docs/systems/kafra-points.md), a fork addition: a cash shop order (2001) the account's points cannot
+    // pay. No such row in ErrorCodeConfig (1955-1989 hold none), so the reply carries its own ErrMsg (inferred).
+    public const int KafraPointsShort = 1980;
 }

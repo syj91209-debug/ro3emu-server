@@ -93,6 +93,33 @@ public sealed class AiOpsTests
     }
 
     [Fact]
+    public async Task APointsGrantLandsOncePerKeyAndOnlyGives()
+    {
+        await using var host = await SyntheticHost.StartAsync(o => { o.AiOps.Enabled = true; o.KafraPoints.Enabled = true; });
+        await PersonaAsync(host);
+        string account = "aipoints" + Guid.NewGuid().ToString("N")[..8];
+        Assert.Equal(AccountStore.Registration.Created, await host.Service<AccountStore>().RegisterAsync(account, "secret-pw"));
+        long role = host.Service<RoleStore>().Create(account, 1, "Pointed", 1, 1000, 1)!.Id;
+        using var ops = Operator.Client(host.Http);
+        Task<HttpResponseMessage> GrantAsync(string key, long amount) =>
+            ops.PostAsJsonAsync("/ro3emu/ai/points", new { role, key, amount, note = "bug report" });
+        long daily = host.Service<KafraPointsService>().DailyStipend;
+
+        var first = await (await GrantAsync("report-1", 500)).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(first.GetProperty("applied").GetBoolean());
+        Assert.Equal(daily + 500, first.GetProperty("balance").GetInt64());
+        var again = await (await GrantAsync("report-1", 500)).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.False(again.GetProperty("applied").GetBoolean());
+        Assert.Equal(daily + 500, again.GetProperty("balance").GetInt64());
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await GrantAsync("report-2", -5)).StatusCode); // the operator only gives
+        Assert.Equal(HttpStatusCode.BadRequest, (await GrantAsync("", 5)).StatusCode);
+        var read = await ops.GetFromJsonAsync<JsonElement>($"/ro3emu/ai/points?role={role}");
+        Assert.Equal((account, daily + 500, true),
+            (read.GetProperty("account").GetString(), read.GetProperty("balance").GetInt64(), read.GetProperty("enabled").GetBoolean()));
+    }
+
+    [Fact]
     public async Task ThePersonaStandsAtTheLevelThatLetsPlayersWhisperIt()
     {
         string root = CopyOfSyntheticData();

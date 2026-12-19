@@ -1,0 +1,77 @@
+# Kafra Points (fork addition)
+
+**Not original behavior.** The original game charged real money through the store's SDK. This server has no payment
+and charges nothing, so by owner decision (2026-12-19) the cash shop is paid in an account's own currency, the Kafra
+Points (卡普拉点数). Every account receives some each day, and operators give more. The client knows nothing of them:
+it sends the same order and shows the server's `ErrMsg` when the points are short. The feature is off by default.
+
+## Configuration
+
+`Ro3Emu:KafraPoints` (`KafraPointsOptions`), checked at start:
+
+| Key | Default | Meaning |
+|---|---|---|
+| `Enabled` | `false` | Turns the shop to points and starts the daily points. |
+| `DailyStipend` | 200 | Points each account receives per game day (05:00), 0 to 1 000 000. |
+| `PointsPerDollar` | 100 | Points per US dollar of an order's listed price, 0 to 1 000 000. |
+| `StipendFrom` | empty | The first game day (`yyyy-MM-dd`) daily points are owed for. Empty: each account's creation day. |
+
+When the feature is turned on for a realm that already has players, set `StipendFrom` to that day. Otherwise every
+existing account is owed the days since it was created.
+
+With `Enabled` on, the shop takes orders whatever `Ro3Emu:Shop:FreeProducts` says, and charges points for them.
+`Ro3Emu:Pass:FreePremium` should be off, so the premium pass is bought like the rest.
+
+## The wallet
+
+One wallet per game account, shared by its roles (`kafra_wallet`). The balance never goes below zero: the change plan
+refuses first, and the table's CHECK would refuse anyway.
+
+| Rule | Where |
+|---|---|
+| An account is owed `DailyStipend` for every game day from the later of its creation day (`account.created_utc`, in the server's zone) and `StipendFrom`. | `KafraPointsService.StartDay` |
+| The days owed are credited when the wallet is next written (a purchase or a grant), all at once, as one `stipend` ledger row whose note is the number of days. A read shows the balance with the days owed, without writing. | `KafraPointsChangePlan.Accrue`, `KafraPointsService.Available` |
+| A wallet keeps the last day it was credited up to (`stipend_day`), so no day is credited twice. | `KafraWalletState.Owed` |
+| While the feature is off no day is owed. A wallet written then (an operator grant) moves its day forward, so turning the feature on later does not pay those days. | `KafraPointsService.DailyStipend` |
+| Each change happens once under its source key (`kafra_ledger.source_key` is unique). The same key again changes nothing and answers the balance. | `KafraPointsChangePlan` |
+| A change the balance cannot pay is refused inside its transaction, so the day's credit and, in a purchase, the goods roll back with it. | `KafraPointsShortException` |
+
+Every change is a `kafra_ledger` row: the change, the balance after it, its kind (`stipend`, `grant`, `purchase`),
+its source key, the role, a note and the actor (the staff member, `ai`, or none).
+
+## The shop
+
+The orders are those of [paid products](shop-currency.md#paid-products-without-payment-2001-2004) (2001). With the
+feature on, an order costs its row's `_iPrice` (US dollars) times `PointsPerDollar`, rounded up:
+
+| Order | Listed price | Points at 100 a dollar |
+|---|---|---|
+| top-up packages (`RechargeConfig`, PC rows) | 0.99 to 99.99 | 99 to 9999 |
+| month cards (`ProductConfig` 4-6) | 1.45 to 5.90 | 145 to 590 |
+| pass, pass gift token (7, 8) | 68.00 | 6800 |
+| gift pack (3) | 99.99 | 9999 |
+
+The prices are read from the client's tables at each order, so the table follows the client data.
+
+| Rule | Where |
+|---|---|
+| The order is priced as before (its row, its caps) and then charged. A row without a price costs nothing. | `ActivityPassService.PurchaseAsync` |
+| A balance below the cost refuses the order with result 1980 (`ErrorCodes.KafraPointsShort`, a fork code without an ErrorCodeConfig row) and the text "卡普拉点数不足：需要 N，当前 M。" (English with `TextLanguage` `en`). Nothing is granted. | `ActivityPassService.DebitAsync`, `KafraPointsService.ShortText` |
+| The points are taken in the order's own transaction, with its goods and the purchase count (key `kafra/purchase/<order>`). If another role of the account spent them first, the order is refused the same way. | `ActivityPassService.PurchaseAsync` |
+| A top-up has no daily cap (`FreeTopUpsPerDay` applies only to free orders): the points are the limit. The other caps (gift pack once, month card day limit, one premium pass) stay. | `ActivityPassService.Recharge` |
+
+## Giving points
+
+There is no cap on giving (owner decision). A single change is at most 100 000 000 points and a note at most 200
+characters, bounds that only keep a balance far from overflow.
+
+- **Panel.** A GM gives or takes back points on an account's page; a Moderator sees the wallet and ledger
+  ([panel](../guide/panel.md#kafra-points)). Each change writes its `admin_audit` row (`kafra-points`) in the same
+  transaction.
+- **AI operator.** `POST /ro3emu/ai/points` gives points to a role's account once per key; it cannot take them back
+  ([AI operator channel](ai-ops.md#endpoints)).
+
+## Where players see them
+
+Players see their balance and latest changes under *My account* on the web panel. The game client has no place for
+them; the refusal text names the balance.

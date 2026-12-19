@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Ro3Emu.Server;
 
 public sealed class ServerOptions
@@ -238,6 +240,9 @@ public sealed class ServerOptions
 
     /// <summary>Paid products and top-ups: free for now (owner decision 2026-10-31).</summary>
     public ShopOptions Shop { get; set; } = new();
+
+    /// <summary>Kafra Points, the account's shop currency: off by default (owner decision 2026-12-19).</summary>
+    public KafraPointsOptions KafraPoints { get; set; } = new();
 
     /// <summary>
     /// Accounts allowed to use GM commands in game ("!" lines in chat, the client's GM panel, 1031/1034). Empty:
@@ -840,6 +845,42 @@ public sealed class ShopOptions
 
     /// <summary>Free top-ups of one package a role may take per game day (inferred cap, at least 1).</summary>
     public int FreeTopUpsPerDay { get; set; } = 1;
+}
+
+/// <summary>
+/// Kafra Points (docs/systems/kafra-points.md): an account's own shop currency, a fork addition and owner decision
+/// (2026-12-19), not original behavior. On, the cash shop (2001) charges each order its listed price (_iPrice, US
+/// dollars) in points instead of granting it free, whatever <see cref="ShopOptions.FreeProducts"/> says, and every
+/// account is credited <see cref="DailyStipend"/> points each game day. Operators and the AI operator grant more.
+/// </summary>
+public sealed class KafraPointsOptions
+{
+    public bool Enabled { get; set; }
+
+    /// <summary>Points every account is credited per game day (05:00), from the later of its creation day and
+    /// <see cref="StipendFrom"/>; credited when the wallet is next used, for every day since.</summary>
+    public long DailyStipend { get; set; } = 200;
+
+    /// <summary>Points per US dollar of an order's listed price, rounded up (0.99 at 100 costs 99).</summary>
+    public int PointsPerDollar { get; set; } = 100;
+
+    /// <summary>The first game day (yyyy-MM-dd) daily points are owed for; empty: each account's creation day.</summary>
+    public string StipendFrom { get; set; } = "";
+
+    /// <summary>The day number of <see cref="StipendFrom"/>; 0 when it is empty.</summary>
+    public long StipendFromDay => DateOnly.TryParseExact(StipendFrom, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None,
+        out var day) ? day.DayNumber : 0;
+
+    /// <summary>Refuses the start on a value outside its range or a <see cref="StipendFrom"/> that is not yyyy-MM-dd.</summary>
+    public void Validate()
+    {
+        if (DailyStipend is < 0 or > 1_000_000)
+            throw new ArgumentOutOfRangeException(nameof(DailyStipend), DailyStipend, "Ro3Emu:KafraPoints:DailyStipend must be from 0 to 1000000.");
+        if (PointsPerDollar is < 0 or > 1_000_000)
+            throw new ArgumentOutOfRangeException(nameof(PointsPerDollar), PointsPerDollar, "Ro3Emu:KafraPoints:PointsPerDollar must be from 0 to 1000000.");
+        if (StipendFrom.Length != 0 && StipendFromDay == 0)
+            throw new ArgumentOutOfRangeException(nameof(StipendFrom), StipendFrom, "Ro3Emu:KafraPoints:StipendFrom must be empty or yyyy-MM-dd.");
+    }
 }
 
 /// <summary>Both off by default so the tests keep the original's pass; a realm turns them on (docs/systems/activities-battlepass-monthcard.md).</summary>

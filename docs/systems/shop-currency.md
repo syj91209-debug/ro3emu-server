@@ -22,7 +22,9 @@ type 1 a `RechargeConfig` top-up (`UI_Sys_TopUpListWidgetCtrl`) and 2 a `Product
 loader, shows `ErrMsg` for a nonzero result and otherwise opens `orderData.data.transaction_url` if there is one.
 
 By owner decision (2026-10-31) a purchase costs nothing on this server: `Ro3Emu:Shop:FreeProducts` (on by default;
-off answers every order "feature unavailable", as before). `NewActivityService.Purchases` then:
+off answers every order "feature unavailable", as before). With `Ro3Emu:KafraPoints:Enabled` (owner decision
+2026-12-19) every order is paid instead in the account's [Kafra Points](kafra-points.md), its listed price times 100,
+whatever `FreeProducts` says. `NewActivityService.Purchases` then:
 
 - answers 2001 with result 0, an order id and `orderData` `{}` (so nothing is opened), and grants the goods in the
   order's own transaction, straight into the bag (inferred: the original paid after the store's callback);
@@ -39,7 +41,7 @@ purchase limit, so the caps are inferred, to keep a free shop from being an endl
 
 | Charge | Cap |
 |---|---|
-| top-up package | `Ro3Emu:Shop:FreeTopUpsPerDay` (1) per game day (05:00); its first-purchase bonus once per role |
+| top-up package | `Ro3Emu:Shop:FreeTopUpsPerDay` (1) per game day (05:00), none when paid in Kafra Points; its first-purchase bonus once per role |
 | gift pack (product type 1) | once per role |
 | month card (type 2) | while the card's days stay below its `_iDayLimit` (`LC_MonthCardHelper.JustIsUpperLimit`), counting owned unconverted cards |
 | pass (type 3) | while an open pass that takes the item is not premium and the item is not already owned |

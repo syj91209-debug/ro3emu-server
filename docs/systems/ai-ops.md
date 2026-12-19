@@ -42,6 +42,8 @@ answer 503 until the persona exists.
 | `POST /ro3emu/ai/ack` `{"ids":["…"]}` | Marks those lines handled; they leave the inbox. |
 | `POST /ro3emu/ai/reply?role=<id>`, body the text | Whispers the role as the persona. `{pushed:true}` when the role was online. Otherwise the line waits for its history request, like any missed whisper. |
 | `POST /ro3emu/ai/mail` `{role, key, title, content, items:[{entry, count}]}` | Mails the role, once per `key`, and answers `{id}` with the letter id. |
+| `POST /ro3emu/ai/points` `{role, key, amount, note}` | Gives `amount` (1 to 100 000 000) [Kafra Points](kafra-points.md) to the role's account, once per `key`, and answers `{applied, balance}`. A retry with the same key answers `applied:false` and changes nothing. |
+| `GET /ro3emu/ai/points?role=<id>` | `{account, balance, enabled}`: the account's spendable points, the days owed included. |
 
 How `/ro3emu/ai/mail` answers:
 
@@ -52,6 +54,10 @@ How `/ro3emu/ai/mail` answers:
 
 Grants go through `MailService.SendRawOnceAsync` with the delivery key `ai/<key>` (see [mail](mail.md)). Every reply
 and grant is logged.
+
+A points grant is a `kafra_ledger` row with the source key `kafra/ai/<key>` and the actor `ai`. The operator only
+gives: the endpoint refuses a negative amount with 400, as it does a missing key, a key over 64 characters, a note over
+200 characters or an unknown role. Taking points back is a panel GM's.
 
 ## Open questions (need the real client)
 

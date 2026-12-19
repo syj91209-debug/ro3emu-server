@@ -7,9 +7,9 @@ the player at once, and the panel never writes the database behind the server's 
 | Who | Pages |
 |---|---|
 | everyone | Home (status, version, players online, uptime, accounts and characters; latest news, who's online, top 5 by level) · Who's online · Rankings · News · Items · Monsters · Maps · Guilds and the territory map · Market · every character's public profile |
-| a player, logged in with the game account | My account (created, last played, characters with class, level, map and guild) · the sheet of each own character · password change |
-| a Moderator | Dashboard (the server's own metrics) · Accounts (search, detail, login history, deleted characters, ban and unban) · every character's sheet and mailbox · Reports · Audit log |
-| a GM | the Moderator's pages and Mail & rewards · Gift codes · GM console · News editor · Broadcasts · Economy log · Character actions (kick, teleport, rename, items and currencies, restore) · Item tracking |
+| a player, logged in with the game account | My account (created, last played, characters with class, level, map and guild) · the sheet of each own character · password change · own Kafra Points |
+| a Moderator | Dashboard (the server's own metrics) · Accounts (search, detail, login history, deleted characters, ban and unban, Kafra Points) · every character's sheet and mailbox · Reports · Audit log |
+| a GM | the Moderator's pages and Mail & rewards · Gift codes · GM console · News editor · Broadcasts · Economy log · Character actions (kick, teleport, rename, items and currencies, restore) · Kafra Points grants · Item tracking |
 | an Admin | the GM's pages and Staff roles · Server control (restart, shutdown, maintenance, backups, updates) · 2FA resets |
 
 Players log in with the same account name and password as in the game. An account the game created logs in here,
@@ -130,6 +130,19 @@ Each tool is a page of the admin area's sidebar; each change is written to the a
 - **Broadcasts.** A one-line notice on the screen of everyone in the game: the GM marquee (`BROADCAST_NOTIFY` 83270,
   the message GM replies use). It can repeat every few minutes, up to 100 more times; repeats are kept in the
   server's memory (a restart ends them) and can be cancelled.
+
+## Kafra Points
+
+[Kafra Points](../systems/kafra-points.md) are an account's shop currency (a fork addition).
+
+- *My account* shows a player the balance, the daily points and the latest 10 changes of their own account
+  (`GET /api/account/points`), without the names of the staff who made them.
+- An account's page shows a Moderator the same with the latest 50 changes and who made each
+  (`GET /api/admin/accounts/<name>/points`).
+- A GM gives points there, or takes them back with a negative amount, with an optional note
+  (`POST /api/admin/accounts/<name>/points` `{amount, note}`). A change is at most 100 000 000 points, and a
+  take-back larger than the balance is refused. Each change writes its audit row in the transaction that changes the
+  wallet.
 
 ## Account security
 

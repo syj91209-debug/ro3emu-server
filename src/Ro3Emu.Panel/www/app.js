@@ -570,6 +570,9 @@ function characterTable(characters, withId) {
   ].filter(Boolean), characters, { onrow: c => navigate('/characters/' + c.id) });
 }
 
+/** Cards a page file adds to the player's own account page, under the account facts: functions of the account. */
+const accountCards = [];
+
 async function accountPage() {
   const account = await api('GET', '/api/account');
   const password = form([
@@ -593,6 +596,7 @@ async function accountPage() {
     h('div', { class: 'span-4 stack' },
       card('Account', null, body(facts([['Name', mono(account.name)], ['Created', stamp(account.created)], ['Last played', stamp(account.lastLogin)],
         ['Characters', h('span', { class: 'num' }, num(account.characters.length))]]))),
+      accountCards.map(f => f(account)),
       card('Change password', null, body(h('p', { class: 'hint' }, 'Other browsers signed in to this panel are signed out when you change it.'), password))))];
 }
 

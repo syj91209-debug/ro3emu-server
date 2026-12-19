@@ -141,6 +141,8 @@ internal static partial class CoreComposition
 
         services.AddSingleton<GiftCodeLimiter>();
         services.AddSingleton<GiftCodeService>();
+        options.KafraPoints.Validate(); // a bad value refuses the start, before anything is served
+        services.AddSingleton<KafraPointsService>();
     }
 
     public static void WireCore(WebApplication app, ServerOptions options, HttpConnectionReaper httpConnections)
