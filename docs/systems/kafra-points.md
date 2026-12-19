@@ -18,6 +18,7 @@ short ([paid products](shop-currency.md#paid-products-without-payment-2001-2004)
 | `PointsPerDollar` | 100 | Points per US dollar of an order's listed price, 0 to 1 000 000. |
 | `StipendFrom` | empty | The first game day (`yyyy-MM-dd`) daily points are owed for. Empty: each account's creation day. |
 | `DrawFrom` | empty | The first game day (`yyyy-MM-dd`) of the daily draw, which replaces the daily points from that day. Empty: no draw. |
+| `StipendUntil` | empty | The last game day (`yyyy-MM-dd`) daily points are owed for. Empty: the day before `DrawFrom` (no end without a draw). Set it to `DrawFrom` to start the draw on a day whose daily points are already owed. |
 | `DrawTiers` | the table below | The draw's tiers, a list of `{ "Points": n, "Weight": w }`; each is drawn with its weight's share of all weights. Points and weights are 1 to 1 000 000. |
 
 When the feature is turned on for a realm that already has players, set `StipendFrom` to that day. Otherwise every
@@ -28,7 +29,8 @@ With `Enabled` on, the shop takes orders whatever `Ro3Emu:Shop:FreeProducts` say
 
 ## The daily draw
 
-From `DrawFrom` no day earns `DailyStipend`: the days before it are still owed as above. Instead each account draws once
+From `DrawFrom` no day earns `DailyStipend` (or from the day after `StipendUntil` when that is set): the days before it
+are still owed as above. Instead each account draws once
 a game day, at the first login of one of its roles that day (or at 05:00 for a role online then), and the role sees the
 result in the GM marquee about ten seconds later, when the map has loaded: "卡普拉每日抽奖：今天抽到 N 卡普拉点数，当前共 M
 点。" The table is the owner's (2026-12-19), 4000 points expected a draw:

@@ -39,7 +39,8 @@ public sealed class KafraPointsTests : IAsyncLifetime
 
     private KafraPointsService Points => _host!.Service<KafraPointsService>();
 
-    private async Task StartAsync(bool enabled = true, string stipendFrom = "", string drawFrom = "", List<KafraDrawTier>? tiers = null)
+    private async Task StartAsync(bool enabled = true, string stipendFrom = "", string drawFrom = "", List<KafraDrawTier>? tiers = null,
+        string stipendUntil = "")
     {
         _host = await SyntheticHost.StartAsync(o =>
         {
@@ -47,6 +48,7 @@ public sealed class KafraPointsTests : IAsyncLifetime
             o.KafraPoints.DailyStipend = Stipend;
             o.KafraPoints.StipendFrom = stipendFrom;
             o.KafraPoints.DrawFrom = drawFrom;
+            o.KafraPoints.StipendUntil = stipendUntil;
             o.KafraPoints.DrawTiers = tiers ?? [];
         }, _clock);
     }
@@ -237,6 +239,16 @@ public sealed class KafraPointsTests : IAsyncLifetime
         _clock.AdvanceDays(1);
         Assert.Equal(4 * Stipend + 777, await Points.BalanceAsync(account)); // no stipend for the draw days
         Assert.Equal(new KafraDrawResult(777, 4 * Stipend + 2 * 777), await Points.DrawAsync(account, 0));
+    }
+
+    [Fact]
+    public async Task StipendUntilKeepsTheDrawsFirstDayOwed()
+    {
+        await StartAsync(drawFrom: "2026-12-01", stipendUntil: "2026-12-01", tiers: [new() { Points = 777, Weight = 1 }]); // invented tier
+        string account = await AccountAsync(Noon.AddDays(-2)); // 11-29: owed 11-29 to 12-01, today included
+        Assert.Equal(new KafraDrawResult(777, 3 * Stipend + 777), await Points.DrawAsync(account, 0));
+        _clock.AdvanceDays(1);
+        Assert.Equal(3 * Stipend + 777, await Points.BalanceAsync(account)); // 12-02 is owed nothing
     }
 
     [Fact]
