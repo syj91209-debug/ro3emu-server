@@ -35,18 +35,21 @@ From `DrawFrom` no day earns `DailyStipend` (or from the day after `StipendUntil
 are still owed as above. Instead each account draws once
 a game day, at the first login of one of its roles that day (or at 05:00 for a role online then), and the role sees the
 result in the GM marquee about ten seconds later, when the map has loaded: "卡普拉每日抽奖：今天抽到 N 卡普拉点数，当前共 M
-点。" The table is the owner's (2026-12-19), 4000 points expected a draw:
+点。" The table is the owner's (2026-12-20), 5000 points expected a draw:
 
 | Points | Chance |
 |---:|---:|
-| 1 000 | 28% |
-| 2 000 | 31% |
-| 3 000 | 19% |
-| 5 000 | 10% |
-| 8 000 | 6% |
+| 1 000 | 26.5% |
+| 2 000 | 30% |
+| 3 000 | 17.5% |
+| 5 000 | 11% |
+| 8 000 | 7% |
 | 15 000 | 4% |
-| 30 000 | 1.5% |
-| 100 000 | 0.5% |
+| 30 000 | 3% |
+| 100 000 | 1% |
+
+It replaced the first table (2026-12-19, 4000 expected: 28%, 31%, 19%, 10%, 6%, 4%, 1.5% and 0.5% for the same
+tiers) from the game day 2026-12-20; a draw already credited keeps its points.
 
 | Rule | Where |
 |---|---|

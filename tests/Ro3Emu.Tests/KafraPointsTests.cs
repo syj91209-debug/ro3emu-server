@@ -196,16 +196,16 @@ public sealed class KafraPointsTests : IAsyncLifetime
     }
 
     [Fact]
-    public void TheOwnersDrawExpectsFourThousandPointsAndEachRollFallsInItsTier()
+    public void TheOwnersDrawExpectsFiveThousandPointsAndEachRollFallsInItsTier()
     {
         var tiers = KafraPointsOptions.DefaultDrawTiers;
         Assert.Equal(1000, tiers.Sum(t => t.Weight));
-        Assert.Equal(4_000_000, tiers.Sum(t => t.Points * t.Weight)); // 4000 points a draw, in thousandths
+        Assert.Equal(5_000_000, tiers.Sum(t => t.Points * t.Weight)); // 5000 points a draw, in thousandths
         Assert.Equal(1_000, KafraPointsService.Pick(tiers, 0));
-        Assert.Equal(1_000, KafraPointsService.Pick(tiers, 279));
-        Assert.Equal(2_000, KafraPointsService.Pick(tiers, 280));
-        Assert.Equal(30_000, KafraPointsService.Pick(tiers, 994));
-        Assert.Equal(100_000, KafraPointsService.Pick(tiers, 995));
+        Assert.Equal(1_000, KafraPointsService.Pick(tiers, 264));
+        Assert.Equal(2_000, KafraPointsService.Pick(tiers, 265));
+        Assert.Equal(30_000, KafraPointsService.Pick(tiers, 989));
+        Assert.Equal(100_000, KafraPointsService.Pick(tiers, 990));
         Assert.Equal(100_000, KafraPointsService.Pick(tiers, 999));
         Assert.Throws<ArgumentOutOfRangeException>(() => KafraPointsService.Pick(tiers, 1000));
     }
