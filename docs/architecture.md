@@ -214,7 +214,7 @@ it, and `DatabaseRestore.ThrowIfUnfinished` refuses to open it during a half-don
 At startup `AccountStore` runs `PRAGMA quick_check(5)` (`integrity_check(5)` with `StartupFullIntegrityCheck`),
 unless the last close was clean: `CleanShutdown` leaves a marker with the file's length, time and a hash of its first
 and last 64 KB, and a matching file with an empty WAL skips the check (`StartupIntegrityCheckAfterCleanShutdown` forces it; `StartupIntegrityCheck`
-turns it off). `DatabaseMigrations` then applies the `user_version` migrations (8 so far), one transaction each, and
+turns it off). `DatabaseMigrations` then applies the `user_version` migrations (9 so far), one transaction each, and
 refuses a database from a newer version.
 
 ### The writer

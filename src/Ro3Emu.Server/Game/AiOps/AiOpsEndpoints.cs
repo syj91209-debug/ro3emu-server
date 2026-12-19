@@ -9,7 +9,8 @@ namespace Ro3Emu.Server.Game.AiOps;
 /// <summary>
 /// The AI operator's channel (docs/systems/ai-ops.md; a fork addition, not original behavior), under
 /// <see cref="OpsEndpoints.RequireOperator{TBuilder}"/>: what players whispered the <see cref="AiPersona"/>, its replies
-/// as whispers, and item grants as mail, once per key. 404 while Ro3Emu:AiOps is off, 503 until the persona exists.
+/// as whispers, item grants as mail and Kafra Points grants (KafraPointsService), once per key. 404 while
+/// Ro3Emu:AiOps is off, 503 until the persona exists.
 /// </summary>
 public static partial class AiOpsEndpoints
 {
@@ -25,6 +26,7 @@ public static partial class AiOpsEndpoints
     public sealed record AckRequest(string[]? Ids);
     public sealed record MailItem(int Entry, int Count);
     public sealed record MailRequest(long Role, string? Key, string? Title, string? Content, MailItem[]? Items);
+    public sealed record PointsRequest(long Role, string? Key, long Amount, string? Note);
 
     public static void Map(WebApplication app)
     {
@@ -42,6 +44,12 @@ public static partial class AiOpsEndpoints
         // POST /ro3emu/ai/mail {"role":123,"key":"ticket-42","title":"...","content":"...","items":[{"entry":1,"count":1}]}
         app.MapPost("/ro3emu/ai/mail", (HttpContext context, AiPersona persona, MailService mail, ILogger<AiPersona> log) =>
             Guarded(persona, () => MailAsync(context, persona, mail, log))).RequireOperator();
+        // Grants Kafra Points to the role's account, once per key: POST /ro3emu/ai/points {"role":123,"key":"event-7","amount":500,"note":"..."}
+        app.MapPost("/ro3emu/ai/points", (HttpContext context, AiPersona persona, RoleStore roles, KafraPointsService points,
+            ILogger<AiPersona> log) => Guarded(persona, () => GrantPointsAsync(context, roles, points, log))).RequireOperator();
+        // The Kafra Points of the role's account: GET /ro3emu/ai/points?role=123
+        app.MapGet("/ro3emu/ai/points", (HttpContext context, AiPersona persona, RoleStore roles, KafraPointsService points) =>
+            Guarded(persona, () => PointsAsync(context, roles, points))).RequireOperator();
     }
 
     private static Task<IResult> Guarded(AiPersona persona, Func<Task<IResult>> handle) =>
@@ -125,6 +133,38 @@ public static partial class AiOpsEndpoints
             : null;
     }
 
+    private static async Task<IResult> GrantPointsAsync(HttpContext context, RoleStore roles, KafraPointsService points, ILogger log)
+    {
+        var body = await ReadJsonAsync<PointsRequest>(context);
+        if (body == null) return Results.BadRequest("expected a JSON points request");
+        if (PointsRefusal(body) is { } refusal) return Results.BadRequest(refusal);
+        if (body.Role <= 0 || await roles.GetAsync(body.Role) is not { } role) return Results.BadRequest("unknown role");
+        var result = await points.GrantAsync(role.Account, body.Amount, $"kafra/{KeyPrefix}{body.Key}", AiActor,
+            string.IsNullOrWhiteSpace(body.Note) ? null : body.Note.Trim(), role.Id);
+        if (result.Status == KafraChangeStatus.UnknownAccount) return Results.BadRequest("unknown role");
+        LogPointsGranted(log, role.Id, body.Key!, body.Amount, result.Status);
+        return Results.Json(new { applied = result.Status == KafraChangeStatus.Applied, balance = result.Balance });
+    }
+
+    private static async Task<IResult> PointsAsync(HttpContext context, RoleStore roles, KafraPointsService points)
+    {
+        if (!long.TryParse(context.Request.Query["role"], NumberStyles.None, CultureInfo.InvariantCulture, out long id)
+            || await roles.GetAsync(id) is not { } role || await points.BalanceAsync(role.Account) is not { } balance)
+            return Results.BadRequest("unknown role");
+        return Results.Json(new { account = role.Account, balance, enabled = points.Enabled });
+    }
+
+    /// <summary>The ledger actor of the AI operator's grants.</summary>
+    internal const string AiActor = "ai";
+
+    /// <summary>Why a points grant is refused before it reaches the wallet, or null. The operator only gives: a correction
+    /// that takes points back goes through the panel.</summary>
+    internal static string? PointsRefusal(PointsRequest body) =>
+        string.IsNullOrWhiteSpace(body.Key) || body.Key.Length > MaxKeyLength ? $"key must be 1 to {MaxKeyLength} characters"
+        : body.Amount is <= 0 or > KafraPointsService.MaxChange ? $"amount must be 1 to {KafraPointsService.MaxChange}"
+        : body.Note?.Trim().Length > KafraPointsService.MaxNoteLength ? $"note must be at most {KafraPointsService.MaxNoteLength} characters"
+        : null;
+
     private static async Task<T?> ReadJsonAsync<T>(HttpContext context) where T : class
     {
         try { return await JsonSerializer.DeserializeAsync<T>(context.Request.Body, JsonSerializerOptions.Web); }
@@ -137,4 +177,7 @@ public static partial class AiOpsEndpoints
     [LoggerMessage(Level = LogLevel.Information, SkipEnabledCheck = true,
         Message = "AI persona mailed role {Role} grant {Key}: {Items} (letter {Letter})")]
     private static partial void LogMailed(ILogger logger, long role, string key, string items, string letter);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "AI persona granted role {Role} Kafra Points {Key}: {Amount} ({Status})")]
+    private static partial void LogPointsGranted(ILogger logger, long role, string key, long amount, KafraChangeStatus status);
 }

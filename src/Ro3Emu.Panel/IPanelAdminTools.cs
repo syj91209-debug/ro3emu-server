@@ -1,8 +1,8 @@
 namespace Ro3Emu.Panel;
 
 /// <summary>
-/// The admin area's tools (docs/guide/panel.md): in-game mail, gift codes, the GM console, the news editor and
-/// broadcasts. Like <see cref="IPanelBackend"/>, every one goes through the running server, and every change it makes
+/// The admin area's tools (docs/guide/panel.md): in-game mail, gift codes, the GM console, the news editor,
+/// broadcasts and Kafra Points. Like <see cref="IPanelBackend"/>, every one goes through the running server, and every change it makes
 /// is written to the audit log.
 /// </summary>
 public interface IPanelAdminTools
@@ -46,6 +46,15 @@ public interface IPanelAdminTools
     IReadOnlyList<PanelBroadcast> Broadcasts();
 
     Task<bool> CancelBroadcastAsync(string admin, long id);
+
+    /// <summary>The account's Kafra Points (docs/systems/kafra-points.md): what it can spend now and its latest
+    /// <paramref name="limit"/> changes, newest first; null when there is no such account. The player's own account page
+    /// reads it too.</summary>
+    Task<PanelKafraPoints?> KafraPointsAsync(string account, int limit);
+
+    /// <summary>Grants the account <paramref name="amount"/> points (negative: takes them back), audited; refuses with
+    /// <see cref="PanelRefusalException"/> an unknown account or a take-back the balance cannot pay.</summary>
+    Task<PanelKafraPoints> GrantKafraPointsAsync(string admin, string account, long amount, string note);
 }
 
 /// <summary>A request the server refused for a reason the admin can fix (an unknown item, a character not online);
@@ -80,3 +89,12 @@ public sealed record PanelGmResult(bool Ran, string Character, IReadOnlyList<str
 public sealed record PanelNewsDraft(long Id, string Title, string Body, string Tag, DateTimeOffset Published, bool Pinned);
 
 public sealed record PanelBroadcast(long Id, string Text, string Admin, int EveryMinutes, int Remaining, DateTimeOffset Next);
+
+/// <param name="Enabled">Whether the shop charges points (Ro3Emu:KafraPoints:Enabled); the daily points come only then.</param>
+/// <param name="Balance">What the account can spend now, the daily points not yet credited included.</param>
+public sealed record PanelKafraPoints(bool Enabled, long Balance, long DailyStipend, IReadOnlyList<PanelKafraEntry> Ledger);
+
+/// <param name="Kind">stipend (the daily points; <see cref="Note"/> the days), grant (staff or the AI operator) or purchase
+/// (a shop order; <see cref="Note"/> the goods).</param>
+/// <param name="Actor">Who granted it; null for the daily points and purchases, and on the player's own page.</param>
+public sealed record PanelKafraEntry(long Delta, long Balance, string Kind, string? Note, string? Actor, DateTimeOffset Time);

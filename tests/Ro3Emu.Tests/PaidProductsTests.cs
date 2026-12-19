@@ -1,9 +1,11 @@
+using System.Globalization;
 using Google.Protobuf;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Romsg;
 using Ro3Emu.Bot;
 using Ro3Emu.Server;
+using Ro3Emu.Server.Accounts;
 using Ro3Emu.Server.Data;
 using Ro3Emu.Server.Data.Config;
 using Ro3Emu.Server.Game;
@@ -29,7 +31,7 @@ public sealed class PaidProductsTests : IAsyncLifetime
 
     public Task InitializeAsync() => Task.CompletedTask;
 
-    private async Task StartAsync(bool free = true)
+    private async Task StartAsync(bool free = true, bool points = false)
     {
         var (httpPort, microPort, gamePort) = TestPorts.FreePorts();
         _app = ServerHost.Create([], o =>
@@ -38,6 +40,8 @@ public sealed class PaidProductsTests : IAsyncLifetime
             o.HttpPort = httpPort; o.MicroGatePort = microPort; o.GameGatePort = gamePort;
             o.PlayBook = 101; o.SeasonStart = "2026-10-05";
             o.Shop.FreeProducts = free;
+            o.TextLanguage = ServerOptions.English; // the refusal texts asserted below
+            o.KafraPoints.Enabled = points;
         }, _clock);
         await _app.StartAsync();
         _http = $"http://127.0.0.1:{httpPort}";
@@ -160,6 +164,37 @@ public sealed class PaidProductsTests : IAsyncLifetime
         Assert.Equal(0, (await Buy(bot, 2, 8)).Result); // BattlePass_GIFT
         Assert.Equal(1, Count(bot, 1020001));
         Assert.Equal(ErrorCodes.TopUpLimit, (await Buy(bot, 2, 8)).Result);
+    }
+
+    [ClientDataFact]
+    public async Task InPointsModeAnOrderCostsItsListedPriceInKafraPointsWithoutADailyCap()
+    {
+        await StartAsync(free: false, points: true);
+        await using var bot = await InWorld("Saver");
+        var points = Service<KafraPointsService>();
+        var role = Session(bot).Role;
+        Assert.NotNull(role);
+        string account = role.Account;
+        var package = RechargeConfig.All(Service<GameData>()).Where(r => r.Platform == 3 && r.AwardBonus.Length >= 2 && r.Price > 0)
+            .MinBy(r => r.Price);
+        long cost = points.Price(package.Price), crystal = Count(bot, (int)package.Award[0]);
+        // The account was stamped with the real date, after this clock's: no daily points are owed yet.
+        Assert.Equal(0, await points.BalanceAsync(account));
+
+        var refused = await Buy(bot, 1, package.Id);
+        Assert.Equal(ErrorCodes.KafraPointsShort, refused.Result);
+        Assert.Contains(cost.ToString(CultureInfo.InvariantCulture), refused.ErrMsg);
+        Assert.Equal(crystal, Count(bot, (int)package.Award[0]));
+
+        Assert.Equal(KafraChangeStatus.Applied, (await points.GrantAsync(account, 2 * cost, "kafra/test/topup", "test", null)).Status);
+        Assert.Equal(0, (await Buy(bot, 1, package.Id)).Result);
+        Assert.Equal(0, (await Buy(bot, 1, package.Id)).Result); // no FreeTopUpsPerDay cap: the points are the limit
+        Assert.Equal(crystal + 2 * package.Award[1], Count(bot, (int)package.Award[0]));
+        Assert.Equal(0, await points.BalanceAsync(account));
+        var ledger = await Service<AccountStore>().ReadKafraLedgerAsync(account, 10);
+        Assert.Equal([-cost, -cost], ledger.Where(e => e.Kind == KafraPointsService.Purchase).Select(e => e.Delta));
+        Assert.All(ledger.Where(e => e.Kind == KafraPointsService.Purchase), e => Assert.Equal(role.Id, e.RoleId));
+        Assert.Equal(ErrorCodes.KafraPointsShort, (await Buy(bot, 1, package.Id)).Result);
     }
 
     [ClientDataFact]

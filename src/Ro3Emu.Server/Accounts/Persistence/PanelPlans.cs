@@ -48,6 +48,8 @@ internal static class AdminAudit
         CharacterTeleport = "char-teleport", CharacterRename = "char-rename", CharacterItem = "char-item",
         CharacterRestore = "char-restore", Maintenance = "maintenance", Schedule = "schedule", Backup = "backup",
         PanelLogout = "panel-logout", Update = "update";
+    /// <summary>A Kafra Points grant or take-back (KafraPointsChangePlan, in the transaction that changes the wallet).</summary>
+    internal const string KafraPoints = "kafra-points";
 
     /// <summary>A character action's target: "Name (id)" (Ro3Emu.Panel.PanelAuditTarget reads it back for the link).</summary>
     internal static string Character(string? name, long id) =>

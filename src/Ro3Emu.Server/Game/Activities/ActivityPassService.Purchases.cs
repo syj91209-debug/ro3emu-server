@@ -1,12 +1,16 @@
 using System.Globalization;
 using Romsg;
+using Ro3Emu.Server.Accounts;
+using Ro3Emu.Server.Accounts.Persistence;
 using Ro3Emu.Server.Data.Config;
 using Ro3Emu.Server.Game.Ownership;
 
 namespace Ro3Emu.Server.Game;
 
 /// <summary>
-/// The cash shop (MG_Pay 2001-2004) without payment: Ro3Emu:Shop:FreeProducts (owner decision 2026-10-31). The client
+/// The cash shop (MG_Pay 2001-2004) without real payment: free with Ro3Emu:Shop:FreeProducts (owner decision 2026-10-31),
+/// or paid in the account's Kafra Points with Ro3Emu:KafraPoints:Enabled (owner decision 2026-12-19, KafraPointsService:
+/// the row's _iPrice times PointsPerDollar, debited in the order's own transaction). The client
 /// buys through Lua_SDK_PayMgr.ReqPurchaseRequest: 2001 CreateOrderReq {chargeType 1 RechargeConfig / 2 ProductConfig,
 /// chargeId}, from the top-up panel (UI_Sys_TopUpListWidgetCtrl), the pass buy panel (LC_BattlePassHelper,
 /// enum_ProductId.BattlePass) and the month cards (LC_MonthCardHelper.Purchase). On the PC build _onCreateOrderResult hides
@@ -15,8 +19,8 @@ namespace Ro3Emu.Server.Game;
 /// original paid after the store's callback); the pass and the month cards then take their owned entitlement items as
 /// for a gift (ReconcilePassAsync / ReconcileMonthCardAsync). The top-up panel lists the first-purchase bonus for the
 /// ids 2003 returns and drops an id when 2004 names it.
-/// Caps, all (inferred) as the client data has no purchase limit: a top-up package FreeTopUpsPerDay times per game day,
-/// its first-purchase bonus once per role; a gift pack once; a month card only below the card's own day limit
+/// Caps, all (inferred) as the client data has no purchase limit: a free top-up package FreeTopUpsPerDay times per game
+/// day (paid in points, as often as the points last), its first-purchase bonus once per role; a gift pack once; a month card only below the card's own day limit
 /// (LC_MonthCardHelper.JustIsUpperLimit); the pass only while the open pass is not premium and its item is not owned;
 /// the pass gift token while none is owned, once per game day.
 /// </summary>
@@ -37,7 +41,8 @@ public sealed partial class ActivityPassService
     {
         var response = new CreateOrderResp { ChargeId = req.ChargeId, ChargeType = req.ChargeType };
         long firstCharge = 0;
-        if (!_freeProducts || session.Role == null) response.Result = ErrorCodes.FeatureUnavailable;
+        string? refusal = null;
+        if (!ShopOpen || session.Role == null) response.Result = ErrorCodes.FeatureUnavailable;
         else
         {
             var lease = _deadlines.Capture(session);
@@ -46,13 +51,13 @@ public sealed partial class ActivityPassService
             {
                 if (stale = !_deadlines.IsCurrent(session, lease)) return;
                 string order = $"ro3emu-{session.Role.Id.ToString(CultureInfo.InvariantCulture)}-{Guid.NewGuid():N}";
-                (response.Result, firstCharge) = await PurchaseAsync(session, req, order);
+                (response.Result, firstCharge, refusal) = await PurchaseAsync(session, req, order);
                 if (response.Result == 0) { response.OrderId = order; response.OrderData = "{}"; }
                 stale = !_deadlines.IsCurrent(session, lease);
             });
             if (stale) return;
         }
-        if (response.Result != 0) response.ErrMsg = ErrorText(response.Result);
+        if (response.Result != 0) response.ErrMsg = refusal ?? ErrorText(response.Result);
         await session.SendGameAsync(CreateOrder, response);
         if (firstCharge > 0) await session.SendGameAsync(FirstRechargeUpdate, new UpdateRechargeFirstAwardResp { RechargeId = firstCharge });
     }
@@ -61,7 +66,7 @@ public sealed partial class ActivityPassService
     public Task PayResultAsync(GameSession session, PayResultReq req) => session.SendGameAsync(PayResult, new PayResultResp
     {
         OrderId = req.OrderId,
-        Result = !_freeProducts ? ErrorCodes.FeatureUnavailable
+        Result = !ShopOpen ? ErrorCodes.FeatureUnavailable
             : session.Role != null && req.OrderId.StartsWith($"ro3emu-{session.Role.Id.ToString(CultureInfo.InvariantCulture)}-",
                 StringComparison.Ordinal) ? 0 : ErrorCodes.ShopGiftOrderMissing,
     });
@@ -70,7 +75,7 @@ public sealed partial class ActivityPassService
     public Task FirstRechargeAwardsAsync(GameSession session)
     {
         var response = new GetRechargeFirstAwardResp();
-        if (!_freeProducts || session.Activities.ActivityRuntime is not { } runtime) response.Result = ErrorCodes.FeatureUnavailable;
+        if (!ShopOpen || session.Activities.ActivityRuntime is not { } runtime) response.Result = ErrorCodes.FeatureUnavailable;
         else response.IdList.Add(RechargeConfig.All(_data)
             .Where(r => r.Platform == PcPlatform && r.FirstChargeAward.Length >= 2
                 && runtime.Purchases.GetValueOrDefault(PurchaseKey(ChargeRecharge, r.Id)) is not { Total: > 0 })
@@ -80,15 +85,19 @@ public sealed partial class ActivityPassService
 
     private static string PurchaseKey(long chargeType, long id) => $"{chargeType}:{id}";
 
+    /// <summary>Orders are taken when they are free or paid in Kafra Points; points win when both are on.</summary>
+    private bool ShopOpen => _freeProducts || _points.Enabled;
+
     private string ErrorText(long code) => ErrorCodeConfig.Get(_data, code) is { Message: [var text, ..] } && _data.Text(text) is { Length: > 0 } s
         ? s : code.ToString(CultureInfo.InvariantCulture);
 
     private long GameDayNumber => DateOnly.FromDateTime(DailyActivityService.GameDay(_clock.GetLocalNow().DateTime)).DayNumber;
 
-    private async Task<(int Result, long FirstCharge)> PurchaseAsync(GameSession session, CreateOrderReq req, string order)
+    private async Task<(int Result, long FirstCharge, string? Refusal)> PurchaseAsync(GameSession session, CreateOrderReq req, string order)
     {
-        if (!session.Activities.ActivitiesReady || session.Activities.NewActivities == null || session.Activities.ActivityRuntime == null || session.Progress == null)
-            return (ErrorCodes.FeatureUnavailable, 0);
+        if (!session.Activities.ActivitiesReady || session.Activities.NewActivities == null || session.Activities.ActivityRuntime == null
+            || session.Progress == null || session.Role is not { } role)
+            return (ErrorCodes.FeatureUnavailable, 0, null);
         string key = PurchaseKey(req.ChargeType, req.ChargeId);
         var bought = session.Activities.ActivityRuntime.Purchases.GetValueOrDefault(key) ?? new PurchaseRecord();
         long day = GameDayNumber;
@@ -99,16 +108,47 @@ public sealed partial class ActivityPassService
             ChargeProduct => Product(session, req.ChargeId, bought, today),
             _ => (ErrorCodes.TopUpType, [], 0),
         };
-        if (priced.Result != 0) return (priced.Result, 0);
+        if (priced.Result != 0) return (priced.Result, 0, null);
+        var debit = await DebitAsync(role, req, order, priced.Grants);
+        if (debit.Refusal != null) return (ErrorCodes.KafraPointsShort, 0, debit.Refusal);
         var runtime = CloneRuntime(session);
         runtime.Purchases[key] = new PurchaseRecord { Total = bought.Total + 1, Day = day, DayCount = today + 1 };
-        int result = await _activities.CommitAsync(session, session.Activities.NewActivities.Clone(), extra: priced.Grants, runtime: runtime,
-            source: "purchase/" + order);
-        if (result != 0) return (result, 0);
+        int result;
+        try
+        {
+            result = await _activities.CommitAsync(session, session.Activities.NewActivities.Clone(), extra: priced.Grants, runtime: runtime,
+                persist: debit.Plan is { } plan ? tx => tx.Add(plan) : null, source: "purchase/" + order);
+        }
+        // Another role of the account spent the points between the read and the commit: nothing was granted.
+        catch (Exception e) when (KafraPointsService.Shortage(e) is { } shortage)
+        {
+            return (ErrorCodes.KafraPointsShort, 0, _points.ShortText(debit.Cost, shortage.Held));
+        }
+        if (result != 0) return (result, 0, null);
         await ReconcilePassAsync(session);
         await ReconcileMonthCardAsync(session);
-        return (0, priced.FirstCharge);
+        return (0, priced.FirstCharge, null);
     }
+
+    /// <summary>
+    /// The order's Kafra Points debit (KafraPointsService): none when they are off or the row has no price, a refusal text
+    /// when the wallet cannot pay it, else the plan that joins the order's transaction, its ledger note the goods.
+    /// </summary>
+    private async Task<(KafraPointsChangePlan? Plan, long Cost, string? Refusal)> DebitAsync(Role role, CreateOrderReq req, string order,
+        List<AwardGrant> grants)
+    {
+        long cost = _points.Enabled ? _points.Price(ListedPrice(req)) : 0;
+        if (cost == 0) return (null, 0, null);
+        var wallet = await _points.WalletAsync(role.Account);
+        if (_points.Available(wallet) is var held && held < cost) return (null, cost, _points.ShortText(cost, held));
+        string note = string.Join(", ", grants.Select(g => $"{_data.ItemName(g.Entry)} x{g.Count.ToString(CultureInfo.InvariantCulture)}"));
+        return (_points.Change(role.Account, wallet, -cost, KafraPointsService.Purchase, $"kafra/purchase/{order}", role.Id,
+            note, null), cost, null);
+    }
+
+    /// <summary>The order row's _iPrice in US dollars.</summary>
+    private double ListedPrice(CreateOrderReq req) => req.ChargeType == ChargeRecharge
+        ? RechargeConfig.Get(_data, req.ChargeId)?.Price ?? 0 : ProductConfig.Get(_data, req.ChargeId)?.Price ?? 0;
 
     /// <summary>A top-up: _kAward, plus _kFirstChargeAward the first time or _kAwardBonus after (UI_Sys_TopUpListWidgetCtrl
     /// shows "First Purchase Bonus" for an id 2003 listed, else "Extra Bonus").</summary>
@@ -116,7 +156,7 @@ public sealed partial class ActivityPassService
     {
         if (RechargeConfig.Get(_data, id) is not { } row || row.Platform != PcPlatform || Grant(row.Award) is not { } award)
             return (ErrorCodes.TopUpOption, [], 0);
-        if (today >= Math.Max(1, _freeTopUpsPerDay)) return (ErrorCodes.TopUpLimit, [], 0);
+        if (!_points.Enabled && today >= Math.Max(1, _freeTopUpsPerDay)) return (ErrorCodes.TopUpLimit, [], 0);
         bool first = bought.Total == 0 && Grant(row.FirstChargeAward) != null;
         List<AwardGrant> grants = [award];
         if (Grant(first ? row.FirstChargeAward : row.AwardBonus) is { } bonus) grants.Add(bonus);
@@ -182,7 +222,7 @@ public sealed partial class ActivityPassService
 
 public sealed partial class ActivityRuntimeState
 {
-    /// <summary>Free purchases by "chargeType:chargeId" (NewActivityService.Purchases).</summary>
+    /// <summary>Cash shop purchases by "chargeType:chargeId" (ActivityPassService.PurchaseAsync).</summary>
     public Dictionary<string, PurchaseRecord> Purchases { get; set; } = [];
 }
 

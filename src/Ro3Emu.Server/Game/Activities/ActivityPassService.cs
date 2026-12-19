@@ -16,15 +16,17 @@ public sealed partial class ActivityPassService
     private readonly NewActivityService _activities;
     private readonly MailService _mail;
     private readonly TeamService _teams;
+    private readonly KafraPointsService _points;
     private readonly bool _freePremiumPass, _passPlay, _freeProducts, _weeklyActivity;
     private readonly int _freeTopUpsPerDay;
 
     public ActivityPassService(NewActivityService activities, MailService mail, CombatService combat, DungeonService dungeons,
-        MvpService mvps, ChatService chat, TeamService teams, IOptions<ServerOptions> options)
+        MvpService mvps, ChatService chat, TeamService teams, KafraPointsService points, IOptions<ServerOptions> options)
     {
         _activities = activities;
         _mail = mail;
         _teams = teams;
+        _points = points;
         _freePremiumPass = options.Value.Pass.FreePremium;
         _passPlay = options.Value.Pass.Play;
         _freeProducts = options.Value.Shop.FreeProducts;

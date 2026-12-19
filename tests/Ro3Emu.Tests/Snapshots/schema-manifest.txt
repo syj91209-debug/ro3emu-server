@@ -1,4 +1,4 @@
-user_version=8
+user_version=9
 table account
   col created_utc TEXT nn=1 pk=0 def=
   col name TEXT nn=0 pk=1 def=
@@ -302,6 +302,21 @@ table item
   col sort INTEGER nn=1 pk=0 def=
   col stack INTEGER nn=1 pk=0 def=
   col str_attrs TEXT nn=0 pk=0 def=
+table kafra_ledger
+  col account TEXT nn=1 pk=0 def=
+  col actor TEXT nn=0 pk=0 def=
+  col balance INTEGER nn=1 pk=0 def=
+  col created_utc INTEGER nn=1 pk=0 def=
+  col delta INTEGER nn=1 pk=0 def=
+  col entry_id INTEGER nn=0 pk=1 def=
+  col kind TEXT nn=1 pk=0 def=
+  col note TEXT nn=0 pk=0 def=
+  col role_id INTEGER nn=1 pk=0 def=0
+  col source_key TEXT nn=1 pk=0 def=
+table kafra_wallet
+  col account TEXT nn=1 pk=1 def=
+  col balance INTEGER nn=1 pk=0 def=0
+  col stipend_day INTEGER nn=1 pk=0 def=0
 table mail_delivery_replay
   col delivery_key TEXT nn=1 pk=0 def=
   col letter_id TEXT nn=1 pk=0 def=
@@ -563,6 +578,7 @@ index feedback_note_report on feedback_note: CREATE INDEX feedback_note_report O
 index gift_code_redemption_code on gift_code_redemption: CREATE INDEX gift_code_redemption_code ON gift_code_redemption(code,account)
 index guild_member_guild on guild_member: CREATE INDEX guild_member_guild ON guild_member(guild_id)
 index item_role on item: CREATE INDEX item_role ON item(role_id)
+index kafra_ledger_account on kafra_ledger: CREATE INDEX kafra_ledger_account ON kafra_ledger(account, entry_id)
 index mvp_award_pending_player on mvp_award_obligation: CREATE INDEX mvp_award_pending_player ON mvp_award_obligation(player_id,delivered)
 index operation_receipt_mail_seq on operation_receipt: CREATE INDEX operation_receipt_mail_seq ON operation_receipt(commit_seq) WHERE command_kind >= 'mail/' AND command_kind < 'mail0'
 index operation_source_key on operation_source: CREATE INDEX operation_source_key ON operation_source(source_key)
