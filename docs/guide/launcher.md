@@ -126,8 +126,8 @@ In RO3Emu mode, `server` turns the app into a launcher for the players of that s
 - Play with friends is gone, and the server line under the news shows that server online or offline, with its
   players (`/ro3emu/status`, every 30 seconds).
 - There are no news and no updates from RO3Emu's releases: the launcher in them does not have your `server` built
-  in, so an update would turn your players' launcher back into one that starts its own server. Give them a new zip
-  instead.
+  in, so an update would turn your players' launcher back into one that starts its own server. Give them a new zip,
+  or publish your own updates (below).
 - The Web panel entry is the one of a joined server: `panelUrl` when set, else the panel the server announces.
 - `serverName`, `links` and the icon brand it as in operator mode: the title bar, the big title (there are no news),
   the tray and the shortcuts show your server's name, and your links replace RO3Emu's GitHub and Discord.
@@ -135,6 +135,40 @@ In RO3Emu mode, `server` turns the app into a launcher for the players of that s
   folder or one RO3Emu installed from another folder (each RO3Emu folder keeps its own record), has none on record:
   **Check game files** under the status compares it with Genesis' release (as Settings → Repair does: what differs is
   downloaded) and records it. A new zip extracted over the old folder keeps the record.
+
+#### Your own updates
+
+`updates` names a folder on your web server that the launcher updates itself from:
+
+```json
+{ "mode": "ro3emu", "server": "203.0.113.10", "updates": "https://play.example.com/launcher/" }
+```
+
+The folder holds `update.json`, the list of every file of your zip under the launcher's folder with its size and
+SHA-256, and each of those files as `files/<sha256>`:
+
+```json
+{
+  "version": "1.0.48",
+  "files": [
+    { "path": "Ro3EmuLauncher.exe", "size": 69947392, "sha256": "…" },
+    { "path": "client/Ro3Emu.ClientHooks.dll", "size": 503808, "sha256": "…" },
+    { "path": "client/Ro3Emu.Loc.dll", "size": 61440, "sha256": "…" }
+  ]
+}
+```
+
+- At each start, before it looks at the game, the launcher reads `update.json` (it waits at most 8 seconds) and
+  downloads the files whose content differs from its own, checks each against its size and SHA-256, and swaps them
+  in as it does a release. A new `Ro3EmuLauncher.exe` restarts it; new client files are used at the next Play.
+- The content decides, not `version`, which only names the update: publish a list whose files the players already
+  have and nothing happens. Files the list does not name (logs, settings) are never touched.
+- A list with a path outside the launcher's folder, or without a size and checksum for every file, is refused whole.
+  The folder must be `https://` (plain `http://` only on the player's own PC, for testing).
+- Pause, an unreachable folder or a failed download keeps the installed launcher, and Play works as before; the next
+  start tries again.
+- Upload the `files/` first and `update.json` last, so a player never reads a list whose files are not there yet.
+  Your launcher.json must name `updates` in the zip your players installed: one built without it is not updated.
 
 ## What the player sees
 

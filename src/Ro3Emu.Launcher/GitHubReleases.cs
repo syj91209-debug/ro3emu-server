@@ -175,6 +175,23 @@ public sealed partial class GitHubReleases(HttpClient http, string cacheFile)
         if (Directory.Exists(staging)) Directory.Delete(staging, recursive: true);
         ZipFile.ExtractToDirectory(zipPath, staging);
         string root = Directory.Exists(Path.Combine(staging, "RO3Emu")) ? Path.Combine(staging, "RO3Emu") : staging;
+        try
+        {
+            SwapIn(root, appDir);
+        }
+        finally
+        {
+            try { Directory.Delete(staging, recursive: true); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        }
+    }
+
+    /// <summary>
+    /// Moves every file under <paramref name="root"/> to the same place under <paramref name="appDir"/>, the file it
+    /// replaces to *.old; on a failure the replaced files are put back. A path that leaves appDir is skipped.
+    /// </summary>
+    public static void SwapIn(string root, string appDir)
+    {
         var moved = new List<(string Target, string Old)>();
         try
         {
@@ -207,11 +224,6 @@ public sealed partial class GitHubReleases(HttpClient http, string cacheFile)
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
             }
             throw;
-        }
-        finally
-        {
-            try { Directory.Delete(staging, recursive: true); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         }
     }
 

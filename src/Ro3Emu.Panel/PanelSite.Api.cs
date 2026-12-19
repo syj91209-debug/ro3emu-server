@@ -176,6 +176,7 @@ public sealed partial class PanelSite
             name = ServerName, tagline = Trimmed(Brand.Tagline, 160), area = info.Area, version = info.Version, players = _backend.PlayersOnline(),
             accounts = counts.Accounts, characters = counts.Characters,
             startedUtc = info.StartedUtc, uptimeSeconds = (long)Math.Max(0, (_clock.GetUtcNow() - info.StartedUtc).TotalSeconds),
+            download = DownloadLink,
         });
     }
 

@@ -420,6 +420,7 @@ async function homePage() {
   const head = pageHead({
     title: status.name, big: true, after: chip('online', 'Online'), subtitle: status.tagline,
     meta: [['Area', status.area], ['Version', mono(status.version || '-')], ['Started', stamp(status.startedUtc)]],
+    actions: status.download && [h('a', { class: 'btn primary sm', href: status.download, download: true }, icon('download'), 'Download the launcher')],
   });
   const kpis = h('section', { class: 'kpis', 'aria-label': 'Server figures' },
     kpi('Online now', 'users', num(status.players), status.players === 1 ? 'player' : 'players', 'characters in the world'),

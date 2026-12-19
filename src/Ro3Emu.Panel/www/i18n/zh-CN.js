@@ -75,6 +75,7 @@ I18N.add('zh-CN', {
   "Create one in the game.": "请在游戏中创建。",
   "Log in with the account name and password you play with to see your characters and change your password.": "用你的游戏账号和密码登录，即可查看角色、修改密码。",
   "Create an account": "创建账号",
+  "Download the launcher": "下载启动器",
   "Home": "首页",
   "{#0} character is in the world. Refreshed every 5 seconds at most.": "{0} 个角色在世界中。最多每 5 秒刷新一次。",
   "{#0} characters are in the world. Refreshed every 5 seconds at most.": "{0} 个角色在世界中。最多每 5 秒刷新一次。",
