@@ -199,15 +199,26 @@ public sealed partial class NewActivityService : Messaging.INpcInteractionHandle
     }
 
     /// <summary>
-    /// The activity's own open condition; OpenContent forces the rows whose condition is an unreachable level. A pass
-    /// that follows another one (Pass II after Pass I) also waits for its turn (<see cref="PassTurnReached"/>).
+    /// The activity's own open condition; OpenContent forces the rows whose condition is an unreachable level from its
+    /// season level on (<see cref="ForcedOpen"/>). A pass that follows another one (Pass II after Pass I) also waits for
+    /// its turn (<see cref="PassTurnReached"/>).
     /// <paramref name="state"/>: the activity state being rebuilt, when it is not yet the session's.
     /// </summary>
     private bool Gate(GameSession session, JsonElement row, DBNewActivityInfo? state = null) =>
         PassTurnReached(session, GameData.Int(row, "_iID"), state)
-        && (_seasons.OpenContent.ForcesActivity(GameData.Int(row, "_iID"))
-            || _seasons.OpenContent.OpensStageActivities && StageActivities(Playbook(session)).Contains(GameData.Int(row, "_iID"))
+        && (ForcedOpen(session, GameData.Int(row, "_iID"))
             || _functions.ConditionMet(session, GameData.Int(row, "_kOpenCondition")));
+
+    /// <summary>
+    /// An activity OpenContent forces (OpenContentOptions.Activities, or a season page stage activity) and the role has
+    /// reached the level it opens at (OpenContentOptions.ActivityLevel: the season level, 110 its own; inferred).
+    /// </summary>
+    private bool ForcedOpen(GameSession session, long activity)
+    {
+        var open = _seasons.OpenContent;
+        bool forced = open.ForcesActivity(activity) || open.OpensStageActivities && StageActivities(Playbook(session)).Contains(activity);
+        return forced && session.Progress is { } progress && progress.Level >= open.ActivityLevel(activity);
+    }
 
     private readonly Dictionary<int, HashSet<long>> _stageActivities = [];
 

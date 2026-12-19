@@ -57,12 +57,17 @@ public sealed class PassPlayTests : IAsyncLifetime
         try { Directory.Delete(_dataDir, true); } catch (IOException) { }
     }
 
-    private async Task<BotClient> InWorld(string name, bool create = true)
+    /// <summary>
+    /// A role in the world. Pass I opens at the season level (OpenContentOptions.SeasonLevel, 50), so a role created here
+    /// is raised to it unless <paramref name="seasonLevel"/> is false.
+    /// </summary>
+    private async Task<BotClient> InWorld(string name, bool create = true, bool seasonLevel = true)
     {
         var bot = new BotClient(_http, File.ReadAllText(Path.Combine(_dataDir, "gate_rsa_public.pem")));
         await bot.LoginAsync(name.ToLowerInvariant(), "pw"); await bot.EnterGateAsync();
         long id = create ? (await bot.CreateRoleAsync(name)).RoleBaseInfo.Id : bot.Roles.Single().Id;
         await bot.EnterWorldAsync(id);
+        if (create && seasonLevel) await Gm(bot, $"!lvl {Service<SeasonService>().OpenContent.SeasonLevel}");
         return bot;
     }
 
@@ -412,7 +417,7 @@ public sealed class PassPlayTests : IAsyncLifetime
     [ClientDataFact]
     public async Task NovicePassLevelsFromMainStoryQuestsFromItsOpenLevel()
     {
-        await using var alice = await InWorld("Alice");
+        await using var alice = await InWorld("Alice", seasonLevel: false);
         await Service<NewActivityService>().ReconcileAsync(Session(alice));
         await Event(alice, [(ActivityPassService.PassGoal.Quests, 1)], quest: 10101010); // level 1: 9201 not open yet
         Assert.Equal(0, await Currency(alice, NewActivityService.NovicePassExpCurrency));

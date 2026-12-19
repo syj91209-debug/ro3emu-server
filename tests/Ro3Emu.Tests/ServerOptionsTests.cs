@@ -108,4 +108,19 @@ public sealed class ServerOptionsTests
         Assert.True(open.ForcesActivity(102));
         Assert.False(open.ForcesActivity(112)); // Novice Challenge stays closed
     }
+
+    [Fact]
+    public void ForcedSeasonContentOpensAtTheSeasonLevelAndTheGodrealmSpeedrunAt60()
+    {
+        var open = new ServerOptions().OpenContent;
+        Assert.Equal(50, open.ActivityLevel(102)); // the season page's level before the 20 Oct 2026 client
+        Assert.Equal(50, open.ActivityLevel(115));
+        Assert.Equal(60, open.ActivityLevel(110)); // with function 6101 Godrealm, [1002,60]
+        Assert.Equal(50, open.FunctionLevel(69));  // the season page
+        Assert.Equal(0, open.FunctionLevel(7201)); // the other forced functions open at any level
+        var owner = ServerHost.ResolveOptions(["--Ro3Emu:OpenContent:SeasonLevel=0", "--Ro3Emu:OpenContent:SeasonActivityLevels:110=70"]).OpenContent;
+        Assert.Equal(0, owner.ActivityLevel(102));
+        Assert.Equal(0, owner.FunctionLevel(69));
+        Assert.Equal(70, owner.ActivityLevel(110));
+    }
 }
