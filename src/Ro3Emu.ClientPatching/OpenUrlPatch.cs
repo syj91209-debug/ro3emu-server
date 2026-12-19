@@ -10,7 +10,8 @@ namespace Ro3Emu.ClientPatching;
 /// UnityEngine.Application.OpenURL(string) (in UnityEngine.CoreModule) a managed body that calls
 /// Ro3Emu.ClientHooks.UrlRewrite.Open. OpenURL ships as a pure InternalCall extern (impl flag InternalCall, no IL
 /// body, RVA 0): clicking the in-game recharge / monthly-pass button opens https://console.playgenesis3.is/ through
-/// it (Frida on the live client: OpenURL -&gt; ShellExecuteW). That URL is built client-side (never fetched from the
+/// it (Frida on the live client: OpenURL -&gt; ShellExecuteW); the current client's LC_ClientLinks.OpenRecharge opens
+/// https://console.playgns.is/ the same way. That URL is built client-side (never fetched from the
 /// server, never a plaintext literal), so a string rewrite cannot reach it, and the button does not read the Lua
 /// publicparamconfig.RechargeExternalUrl table. Rewriting at the OpenURL boundary catches every caller: the game, the
 /// SDK, and the reflection call Assembly-CSharp makes (its "OpenURL" UTF-16 literal), which an IL call-site rewrite

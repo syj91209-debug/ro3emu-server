@@ -49,7 +49,18 @@ purchase limit, so the caps are inferred, to keep a free shop from being an endl
 
 Purchases are counted per role in `activity_runtime` (`Purchases`, by `chargeType:chargeId`).
 
-In the current client the shop's recharge button and the "+" on Sacred Relic Crystal open
-`PublicParamConfig.RechargeExternalUrl` instead of the top-up panel; the client hooks send that link to the server's
-purchase address or nowhere (`UrlRewrite`). The pass and month card buttons send 2001 themselves, once the hook `PayManager` stops the pay manager's first use from overflowing the Lua stack (without the store's SDK its `Init` calls back into itself). The top-up panel opens
-only while `RechargeExternalUrl` is empty.
+In the current client the shop's recharge button (`UI_Sys_ShopPanelCtrl`), the appearance cart, the "+" on a
+currency (`UI_Com_CoinItemWidgetCtrl`) and the month card buttons call `LC_ClientLinks.OpenRecharge`, which opens the
+publisher's web console: a link from the GMT `/client/config` (`client_links.recharge_url`, schema
+`ro3.client-links.v1`) that `LC_ClientLinkPolicy.IsAllowedUrl` accepts only on the `playgns.is` / `playgns3.is` hosts,
+or else its default `https://console.playgns.is/`. `PublicParamConfig.RechargeExternalUrl` is no longer read, and
+nothing opens the top-up panel (`UI_Sys_TopUpPanel`) any more. The client hooks send any publisher link to the
+server's purchase address or nowhere (`UrlRewrite`, which matches the `playgenesis` and `playgns` hosts).
+
+The month card buttons are given back their in-game order by the hook `MonthCardPurchase` (inferred: the client no
+longer calls either function). The item's buy button and the panel's Buy All open the item's own confirmation
+(`UI_Sys_ThreeDays_MonthCardItemWidgetCtrl._showBuyConfirmTipPanel`, UIWords `MonthCard_ConfirmBuy`), whose confirm
+button calls `LC_MonthCardHelper.Purchase(productId)` and so sends 2001; Buy All buys
+`PublicParamConfig.MonthCardAllBuyProductConfigID`, the product whose price that button shows. The pass buttons send
+2001 themselves (`LC_BattlePassHelper`). Both work once the hook `PayManager` stops the pay manager's first use from
+overflowing the Lua stack (without the store's SDK its `Init` calls back into itself).
