@@ -62,6 +62,11 @@
   --r1:6px; --r2:8px; --r3:12px;
   --bar:56px; --row:40px;
 }
+/* Chinese (i18n.js): the embedded fonts hold Latin only, so the characters come from the system's own fonts */
+:root:lang(zh){
+  --display:"Young Serif","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",Georgia,serif;
+  --body:"Zen Maru Gothic","PingFang SC","Microsoft YaHei","Noto Sans CJK SC","Segoe UI",system-ui,sans-serif;
+}
 /* the night sky: the same tokens, picked by the system setting unless the sun/moon button chose one (html[data-theme]) */
 @media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){
   --ink:#ecebff; --ink-2:#d4d2f4; --muted:#a6a3cf; --faint:#75729c;
@@ -189,6 +194,11 @@ svg.i{width:1em;height:1em;flex:none}
 .theme-btn .moon,:root[data-theme="dark"] .theme-btn .sun{display:block}
 .theme-btn .sun,:root[data-theme="dark"] .theme-btn .moon{display:none}
 @media (prefers-color-scheme:dark){ :root:not([data-theme="light"]) .theme-btn .sun{display:block} :root:not([data-theme="light"]) .theme-btn .moon{display:none} }
+/* the language button: shows the language a click switches to (i18n.js) */
+.top .lang-btn{width:auto;min-width:32px;padding:0 var(--s2);font:700 var(--t-xs)/1 var(--body);margin-left:calc(var(--s2) - var(--s5))}
+.top .lang-btn + .theme-btn{margin-left:calc(var(--s2) - var(--s5))}
+.lang-btn .to-en,:root:lang(zh) .lang-btn .to-zh{display:none}
+:root:lang(zh) .lang-btn .to-en{display:inline}
 
 /* ---------- page header ---------- */
 .page-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:var(--s3) var(--s5);margin-bottom:var(--s5)}
@@ -378,6 +388,7 @@ select.input{padding-right:var(--s6)}
   .top .menu-btn{display:grid}
   .top .auth{display:none}
   .top .theme-btn{margin-left:auto}
+  .top .lang-btn{margin-left:auto}
   .top .theme-btn + .menu-btn{margin-left:calc(var(--s2) - var(--s5))}
   .nav{position:fixed;left:var(--s4);right:var(--s4);top:calc(var(--bar) + var(--s2));flex-direction:column;align-items:stretch;gap:var(--s2);
     padding:var(--s2);border:1px solid var(--line);border-radius:var(--r3);background:var(--surface);box-shadow:var(--shadow-2);

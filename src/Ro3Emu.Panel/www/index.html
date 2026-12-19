@@ -10,6 +10,8 @@
 <link rel="preload" href="/fonts/young-serif-400-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/zen-maru-gothic-700-latin.woff2" as="font" type="font/woff2" crossorigin>
 <script src="/theme.js"></script>
+<script src="/i18n.js"></script>
+<script src="/i18n/zh-CN.js"></script>
 <link rel="stylesheet" href="/app.css">
 <link rel="stylesheet" href="/pages/admin-tools.css">
 <link rel="stylesheet" href="/pages/database.css">
@@ -124,6 +126,7 @@
       <div class="menu-auth" id="menu-auth"></div>
     </nav>
     <div class="auth" id="auth"></div>
+    <button type="button" class="icon-btn lang-btn" id="lang" translate="no" aria-label="Language · 语言" title="Language · 语言"><span class="to-zh" lang="zh-CN">中文</span><span class="to-en" lang="en">EN</span></button>
     <button type="button" class="icon-btn theme-btn" id="theme" aria-label="Dark or light theme" title="Dark or light theme"><svg class="i moon"><use href="#i-moon"/></svg><svg class="i sun"><use href="#i-sun"/></svg></button>
     <button type="button" class="icon-btn menu-btn" id="menu" aria-label="Menu" aria-expanded="false" aria-controls="nav"><svg class="i"><use href="#i-menu"/></svg></button>
   </div>
