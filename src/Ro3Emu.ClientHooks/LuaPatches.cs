@@ -41,6 +41,8 @@ namespace Ro3Emu.ClientHooks
     /// <item>Guild statue NPCs get the display component their _iClientAct names, which this build's LC_Unit_NPC drops (NpcActComponents).</item>
     /// <item>The season pre-heat tab gets its live data and guild top three: LC_DAL_Season registers no handler for the
     /// 82961 and 82962 replies and nothing sends 82961 (PreheatPanel).</item>
+    /// <item>The month card buttons confirm and send 2001 (LC_MonthCardHelper.Purchase) instead of opening the publisher's
+    /// web console through LC_ClientLinks.OpenRecharge (MonthCardPurchase).</item>
     /// </list>
     /// </summary>
     public static class LuaPatches
@@ -121,6 +123,9 @@ namespace Ro3Emu.ClientHooks
                 LuaLogs.Install(global);
                 EmoteWidget.Install(Module(manager, global, "ui_sys_main_actionwidgetbasectrl"));
                 PayManager.Install(Module(manager, global, "lua_sdk_paymgr"));
+                MonthCardPurchase.Install(global, Module(manager, global, "ui_sys_threedays_monthcarditemwidgetctrl"),
+                    Module(manager, global, "ui_sys_threedays_monthcardwidgetctrl"),
+                    global.Obf_RuA<Obf_R.Obf_ff>("LC_MonthCardHelper") ?? Module(manager, global, "lc_monthcardhelper"), param);
                 SkillMoveSync.Install(global.Obf_RuA<Obf_R.Obf_ff>("LC_PerformEffect_Agent")
                     ?? Module(manager, global, "lc_performeffect_agent"));
                 TriggerAreaFix.Install(global, global.Obf_RuA<Obf_R.Obf_ff>("LC_TriggerAreaManager")
