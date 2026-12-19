@@ -19,6 +19,7 @@ public sealed partial class ActivityPassService
     private readonly KafraPointsService _points;
     private readonly bool _freePremiumPass, _passPlay, _freeProducts, _weeklyActivity;
     private readonly int _freeTopUpsPerDay;
+    private readonly long _revokePremiumBefore;
 
     public ActivityPassService(NewActivityService activities, MailService mail, CombatService combat, DungeonService dungeons,
         MvpService mvps, ChatService chat, TeamService teams, KafraPointsService points, IOptions<ServerOptions> options)
@@ -29,6 +30,7 @@ public sealed partial class ActivityPassService
         _points = points;
         _freePremiumPass = options.Value.Pass.FreePremium;
         _passPlay = options.Value.Pass.Play;
+        _revokePremiumBefore = options.Value.Pass.FreePremium ? 0 : options.Value.Pass.RevokePremiumBeforeTime;
         _freeProducts = options.Value.Shop.FreeProducts;
         _weeklyActivity = options.Value.WeeklyActivity; // the pass watches the Activity points (PassPlay)
         _freeTopUpsPerDay = options.Value.Shop.FreeTopUpsPerDay;

@@ -25,7 +25,9 @@ When the feature is turned on for a realm that already has players, set `Stipend
 existing account is owed the days since it was created.
 
 With `Enabled` on, the shop takes orders whatever `Ro3Emu:Shop:FreeProducts` says, and charges points for them.
-`Ro3Emu:Pass:FreePremium` should be off, so the premium pass is bought like the rest.
+`Ro3Emu:Pass:FreePremium` should be off, so the premium pass is bought like the rest. A realm that had it on sets
+`Ro3Emu:Pass:RevokePremiumBefore` to the time it went off, which takes back the premium tracks opened free
+([battle pass](activities-battlepass-monthcard.md)).
 
 ## The daily draw
 

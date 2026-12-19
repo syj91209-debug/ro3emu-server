@@ -949,6 +949,26 @@ public sealed class PassOptions
 
     /// <summary>Pass EXP from play: challenges, daily activity, monsters, dungeons, MVPs and story (NewActivityService.PassPlay).</summary>
     public bool Play { get; set; }
+
+    /// <summary>
+    /// A time with its offset (2026-12-19T16:44:14+08:00), for a realm that turned <see cref="FreePremium"/> off: with
+    /// it off, a premium track opened before this time is taken back at the role's next login, and it opens again
+    /// only by spending the premium item, as any other. Empty: nothing is taken back.
+    /// </summary>
+    public string RevokePremiumBefore { get; set; } = "";
+
+    /// <summary>The unix time of <see cref="RevokePremiumBefore"/>; 0 when it is empty.</summary>
+    public long RevokePremiumBeforeTime =>
+        DateTimeOffset.TryParse(RevokePremiumBefore, CultureInfo.InvariantCulture, DateTimeStyles.None, out var time)
+            ? time.ToUnixTimeSeconds() : 0;
+
+    /// <summary>Refuses the start on a <see cref="RevokePremiumBefore"/> that is not a time.</summary>
+    public void Validate()
+    {
+        if (RevokePremiumBefore.Length != 0 && RevokePremiumBeforeTime <= 0)
+            throw new ArgumentOutOfRangeException(nameof(RevokePremiumBefore), RevokePremiumBefore,
+                "Ro3Emu:Pass:RevokePremiumBefore must be empty or a time such as 2026-12-19T16:44:14+08:00.");
+    }
 }
 
 /// <summary>
