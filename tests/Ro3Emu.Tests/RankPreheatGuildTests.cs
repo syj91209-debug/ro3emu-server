@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Romsg;
 using Ro3Emu.Server.Accounts;
@@ -66,9 +67,9 @@ public sealed class RankPreheatGuildTests : IAsyncLifetime
         Assert.Equal(("Blades", carol), (gve.GuildName, gve.GuildOwnerId));
 
         // A member's own query answers with the guild's row, as on the other guild boards.
-        var mine = await reader.MicroPositionalAsync("RankService", "queryUserRank", ["1:2003", new object[] { bob.ToString() }]);
+        var mine = await reader.MicroPositionalAsync("RankService", "queryUserRank", ["1:2003", new object[] { bob.ToString(CultureInfo.InvariantCulture) }]);
         var row = Assert.Single(Rows(mine));
-        Assert.Equal((asters, 2L), (Id(row), Convert.ToInt64(row["Rank"])));
+        Assert.Equal((asters, 2L), (Id(row), Convert.ToInt64(row["Rank"], CultureInfo.InvariantCulture)));
     }
 
     private void Config(string table, object rows) =>
@@ -94,7 +95,7 @@ public sealed class RankPreheatGuildTests : IAsyncLifetime
     private static List<Dictionary<object, object?>> Rows(Dictionary<object, object?> reply) =>
         [.. ((object?[])reply["RankList"]!).Cast<Dictionary<object, object?>>()];
 
-    private static long Id(Dictionary<object, object?> row) => long.Parse((string)row["UserId"]!);
+    private static long Id(Dictionary<object, object?> row) => long.Parse((string)row["UserId"]!, CultureInfo.InvariantCulture);
 
     private static long[] Values(Dictionary<object, object?> row) =>
         [.. ((object?[])((Dictionary<object, object?>)row["Score"]!)["Values"]!).Select(Convert.ToInt64)];
