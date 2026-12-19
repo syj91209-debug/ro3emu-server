@@ -141,9 +141,9 @@ public sealed class FreshRealmTests : IAsyncLifetime
         Assert.Equal(0, GameData.Int(data.Row("MultiverseStage", 101002)!.Value, "_iHide"));
         Assert.InRange(now, time.StageTimeInfo[101001].StartTime, time.StageTimeInfo[101001].EndTime - 1);
         Assert.True(time.StageTimeInfo[101002].StartTime > now);
-        // The season page 69 is open (OpenContent forces it since the 20 Oct 2026 client closed it at level 9999), and the
-        // hook's "server opens content" signal holds from the first day: a function no level reaches (7201, [1002,9999])
-        // is reported open; the original never reports one.
+        // The season page 69 is open at level 60 (OpenContent forces it from level 50 since the 20 Oct 2026 client closed
+        // it at level 9999), and the hook's "server opens content" signal holds from the first day: a function no level
+        // reaches (7201, [1002,9999]) is reported open; the original never reports one.
         var open = await Next(alice, FunctionService.FunctionOpenSync, FunctionOpenInfoIncrement.Parser,
             m => m.FunctionOpenInfos.ContainsKey(69));
         Assert.True(open.FunctionOpenInfos[69].All);
@@ -170,6 +170,11 @@ public sealed class FreshRealmTests : IAsyncLifetime
         await Gm("alice", "!lvl 60");
         var sync = await Next(alice, NewActivityService.ActivitySync, DBNewActivityInfoIncrement.Parser, m => m.SyncAllMark);
         long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds(), open = new DateTimeOffset(DateTime.Today).ToUnixTimeSeconds();
+        // They open at the season level (OpenContentOptions.SeasonLevel 50, 110 at 60): the level-up refreshes the
+        // activities on the role's loop (NewActivityService.QueueRefresh), which pushes 110 unshielded.
+        await Next(alice, NewActivityService.ActivitySync, DBNewActivityInfoIncrement.Parser,
+            m => m.ActivityInfo.TryGetValue(110, out var a)
+                && (a.All is { IsShielded: false } || a.Inc is { HasIsShielded: true, IsShielded: false }));
         var infos = await Service<GameLoop>().InvokeAsync(() => Task.FromResult(
             Session("alice").Activities.NewActivities!.ActivityInfo.ToDictionary(k => k.Key, k => k.Value.Clone())));
         // LC_DAL_NewActivity keeps an activity for the page only while its state is a TimeLimitConfig state ("Start"),
@@ -186,8 +191,8 @@ public sealed class FreshRealmTests : IAsyncLifetime
         // 107 Middle Season keeps its settlement window (KeepTimeLimits 1021, from stage 101003).
         Assert.Equal("_close", infos[107].State);
         Assert.False(infos[107].IsShielded);
-        // Not a season page activity: the Pre donation 102 keeps its level-99 gate.
-        Assert.True(infos[102].IsShielded);
+        // The pre-heat tab's donation 102 is forced too (OpenContentOptions.Activities): open from the season level, 50.
+        Assert.False(infos[102].IsShielded);
     }
 
     [ClientDataFact]

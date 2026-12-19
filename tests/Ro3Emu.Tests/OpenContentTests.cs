@@ -116,8 +116,10 @@ public sealed class OpenContentTests : IAsyncLifetime
         var services = _app.Services;
         var open = services.GetRequiredService<SeasonService>().OpenContent;
         Assert.False(open.ForcesActivity(112)); // Novice Challenge is not forced by default
-        // Activity 112's own condition 21000010 is [1002,999]. Listing it forces the activity, not the condition.
+        // Activity 112's own condition 21000010 is [1002,999]. Listing it forces the activity, not the condition, from the
+        // season level on.
         open.Activities = [112];
+        await Gm("alice", $"!lvl {open.SeasonLevel}");
         await alice.SendGameAsync(NewActivityService.GetList, new GetActivityListReq());
         await Next(alice, NewActivityService.GetList, GetActivityListResp.Parser);
         var session = await services.GetRequiredService<GameLoop>().InvokeAsync(() => Task.FromResult(
@@ -129,13 +131,43 @@ public sealed class OpenContentTests : IAsyncLifetime
     }
 
     [ClientDataFact]
-    public async Task TheSeasonPreHeatTabAnswersANewRole()
+    public async Task TheSeasonPreHeatTabAnswersFromTheSeasonLevel()
     {
-        // Activity 102's condition 21000000 is [1002,99]; forced open, a level-1 role gets the tab's data.
+        // Activity 102's condition 21000000 is [1002,99]; forced open, it opens at the season level (50, the season
+        // page's level before the 20 Oct 2026 client), not to a new role.
         await using var alice = await InWorld("Alice");
+        await alice.SendGameAsync(NewActivityService.PreGetData, new NewActivityPreGetDataReq { ActivityID = 102 });
+        Assert.Equal(ErrorCodes.FunctionLocked, (await Next(alice, NewActivityService.PreGetData, NewActivityPreGetDataResp.Parser)).Result);
+        await Gm("alice", "!lvl 50");
         await alice.SendGameAsync(NewActivityService.PreGetData, new NewActivityPreGetDataReq { ActivityID = 102 });
         Assert.Equal(0, (await Next(alice, NewActivityService.PreGetData, NewActivityPreGetDataResp.Parser)).Result);
     }
+
+    [ClientDataFact]
+    public async Task TheSeasonPageOpensAtLevel50AndTheGodrealmSpeedrunAt60()
+    {
+        await using var alice = await InWorld("Alice");
+        var first = await Next(alice, FunctionService.FunctionOpenSync, FunctionOpenInfoIncrement.Parser, m => m.SyncAllMark);
+        Assert.False(first.FunctionOpenInfos.ContainsKey(69)); // the season page waits for the season level
+        Assert.True(first.FunctionOpenInfos[7201].All);        // the other forced functions do not
+        await Gm("alice", "!lvl 50");
+        var open = await Next(alice, FunctionService.FunctionOpenSync, FunctionOpenInfoIncrement.Parser,
+            m => m.FunctionOpenInfos.ContainsKey(69));
+        Assert.True(open.FunctionOpenInfos[69].All);
+        // 110 Godrealm No-Damage Speedrun opens with function 6101 Godrealm (condition 2000251, [1002,60]); the other
+        // stage activities at 50.
+        Assert.Equal(60, Services.GetRequiredService<SeasonService>().OpenContent.ActivityLevel(110));
+        Assert.Equal(ErrorCodes.FunctionLocked, await ActivityError("alice", 110));
+        Assert.Equal(0, await ActivityError("alice", 115));
+        await Gm("alice", "!lvl 60");
+        Assert.Equal(0, await ActivityError("alice", 110));
+    }
+
+    private IServiceProvider Services => _app.Services;
+
+    private Task<int> ActivityError(string account, long activity) => Services.GetRequiredService<GameLoop>().InvokeAsync(() =>
+        Task.FromResult(Services.GetRequiredService<NewActivityService>().ActivityError(
+            Services.GetRequiredService<SessionRegistry>().All().Single(s => s.Account == account && s.Role != null), activity)));
 
     [ClientDataFact]
     public void ServerOpenAndSeasonStageWindowsAreOpenFromTheFirstDayAndNeverClose()

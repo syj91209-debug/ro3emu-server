@@ -863,9 +863,10 @@ public sealed class OpenContentOptions
     /// <summary>
     /// Functions the original never opened (base level 999/9999) whose client UI and data work: 7201 Realm War map,
     /// 70122 Totem Shop, 41 Feedback, 1000000 Adv. Guild (AdventureGroupService), 96 Valhalla Trials (ValhallaService),
-    /// 69 Season page (SeasonPageService; level 50 until the 20 Oct 2026 client closed it with condition 2000062, [1002,9999])
-    /// (Feedback's panel comes from Ro3Emu.ClientHooks.FeedbackButton, its backend is FeedbackService), 14 Title (TitleService; its
-    /// widget is hosted by Ro3Emu.ClientHooks.TitleButton). Shells without a working panel (Academy 34...) stay closed so the menu shows no dead
+    /// 69 Season page (SeasonPageService; level 50 until the 20 Oct 2026 client closed it with condition 2000062, [1002,9999];
+    /// it opens at <see cref="SeasonLevel"/>, <see cref="SeasonFunctions"/>) (Feedback's panel comes from
+    /// Ro3Emu.ClientHooks.FeedbackButton, its backend is FeedbackService), 14 Title (TitleService; its widget is hosted by
+    /// Ro3Emu.ClientHooks.TitleButton). Shells without a working panel (Academy 34...) stay closed so the menu shows no dead
     /// buttons; a function joins this list together with its backend. Novice Challenge (90, activity 112) is left out
     /// (owner, 2026-10-11): its 15 random event texts are "Event Text..."/"Option A" filler and the first node's
     /// dialogues 9901-9904 do not exist, so the original never finished it.
@@ -878,16 +879,36 @@ public sealed class OpenContentOptions
     /// after Pass I, when the owner adds it here. 102 Otherworldly Invasion, the season page's pre-heat tab
     /// (enum_SeasonResidentActivities.Preheat), asks for base level 99 too (condition 21000000, [1002,99]) and is not a
     /// MultiverseStage._kStageActivity of playbook 101, so <see cref="SeasonStageActivities"/> does not open it: closed, its
-    /// 82960-82962 are refused and the tab keeps its prefab numbers.
+    /// 82960-82962 are refused and the tab keeps its prefab numbers. Both wait for <see cref="SeasonLevel"/>.
     /// </summary>
     public long[] Activities { get; set; } = [200, 102];
+
+    /// <summary>
+    /// The base level from which the season content forced open here opens (inferred): the forced <see cref="Activities"/>,
+    /// the <see cref="SeasonStageActivities"/> and the <see cref="SeasonFunctions"/>. Function 69 (the season page) asked for
+    /// level 50 until the 20 Oct 2026 client (condition 2000062, [1002,50] then [1002,9999]), as its child 91 World
+    /// Exploration still does (condition 2000083, [1002,50]). The season activities' own [1002,99] was there before that
+    /// client and is no level a player reaches inside their windows (110/115 server days 15-28, 117 days 4-7, 118 days
+    /// 10-30; BaseLvLimitConfig reaches 99 on day 36). 0 opens them at any level.
+    /// </summary>
+    public int SeasonLevel { get; set; } = 50;
+
+    /// <summary>
+    /// Season activities that open at a level of their own instead of <see cref="SeasonLevel"/> (inferred): 110 Godrealm
+    /// No-Damage Speedrun at 60, the level of function 6101 Godrealm it is played in (condition 2000251, [1002,60]).
+    /// </summary>
+    public Dictionary<long, int> SeasonActivityLevels { get; set; } = new() { [110] = 60 };
+
+    /// <summary>Forced <see cref="Functions"/> that wait for <see cref="SeasonLevel"/>: 69 the season page.</summary>
+    public long[] SeasonFunctions { get; set; } = [69];
 
     /// <summary>
     /// The season page's stage activities (MultiverseStage._kStageActivity of the playbook: for 101 that is 105 Fragment
     /// Gather, 106 Treasure, 107 Middle Season, 109/110 Racing, 111 World Exploration, 115 Emblem) are open whatever
     /// their own condition: every one is [1002,99], the final level cap (BaseLvLimitConfig day 198), so on a fresh realm
-    /// the season page would list them all as locked for months. Their time windows still apply (107 keeps its
-    /// settlement bounds, KeepTimeLimits), and World Exploration's chapters open with them (NewActivityService.WorldPhaseOpen).
+    /// the season page would list them all as locked for months. They open at <see cref="SeasonLevel"/> instead (110 at its
+    /// <see cref="SeasonActivityLevels"/> entry). Their time windows still apply (107 keeps its settlement bounds,
+    /// KeepTimeLimits), and World Exploration's chapters open with them (NewActivityService.WorldPhaseOpen).
     /// </summary>
     public bool SeasonStageActivities { get; set; } = true;
 
@@ -923,6 +944,10 @@ public sealed class OpenContentOptions
     public bool Forces(long functionId) => Enabled && Functions.Contains(functionId);
     public bool ForcesActivity(long activityId) => Enabled && Activities.Contains(activityId);
     public bool OpensStageActivities => Enabled && SeasonStageActivities;
+    /// <summary>The base level a forced or stage activity opens at.</summary>
+    public int ActivityLevel(long activityId) => SeasonActivityLevels.TryGetValue(activityId, out int level) ? level : SeasonLevel;
+    /// <summary>The base level a forced function opens at: <see cref="SeasonLevel"/> for the season page, otherwise any.</summary>
+    public int FunctionLevel(long functionId) => SeasonFunctions.Contains(functionId) ? SeasonLevel : 0;
     public bool ServerDayFree => Enabled && IgnoreServerDay;
 }
 

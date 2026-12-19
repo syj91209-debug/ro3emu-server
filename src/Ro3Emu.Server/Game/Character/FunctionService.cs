@@ -101,8 +101,10 @@ public sealed partial class FunctionService
             || !_data.Table("SeasonTalentConfig").Values.Any(r => GameData.Int(r, "_iId") > 0)
             || !IsOpen(session, SkillFunction)
             || !TaskService.IsDelivered(session, 10101170) || !TaskService.IsDelivered(session, 10103160))) return false;
-        // OpenContent: functions the original never opened (level 999/9999) whose client panel works.
-        if (_seasons.OpenContent.Forces(functionId)) return true;
+        // OpenContent: functions the original never opened (level 999/9999) whose client panel works; the season page
+        // waits for the season level (OpenContentOptions.SeasonLevel, inferred).
+        if (_seasons.OpenContent.Forces(functionId))
+            return session.Progress is { } progress && progress.Level >= _seasons.OpenContent.FunctionLevel(functionId);
         return _data.Row("FunctionConfig", functionId) is not { } row || ConditionMet(session, GameData.Int(row, "_kOpenCondition"));
     }
 
