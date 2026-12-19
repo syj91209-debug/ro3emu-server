@@ -39,6 +39,17 @@ public sealed partial class ActivityPassService
     private const long MonthCardActivity = 199;
     private const int MonthCardType = 21, PassType = 23;
 
+    /// <summary>
+    /// The novice pass premium (BattlePassConfig 9201 _iPremiumItemId), which no ProductConfig row sells: the client's
+    /// unlock button returns for 9201 (UI_Sys_Season_PassWidgetCtrl._onClickUnlock) and no award grants the item. Sold
+    /// under this id, which the client hook NovicePassPurchase gives the pass buy panel, for NovicePassPrice dollars
+    /// (980 Kafra Points at 100 a dollar). Owner decision 2026-12-19 (inferred: the original sold no such product).
+    /// </summary>
+    public const long NovicePassProduct = 99_201;
+
+    private const double NovicePassPrice = 9.8;
+    private const long NovicePass = 9201;
+
     public async Task CreateOrderAsync(GameSession session, CreateOrderReq req)
     {
         var response = new CreateOrderResp { ChargeId = req.ChargeId, ChargeType = req.ChargeType };
@@ -150,7 +161,8 @@ public sealed partial class ActivityPassService
 
     /// <summary>The order row's _iPrice in US dollars.</summary>
     private double ListedPrice(CreateOrderReq req) => req.ChargeType == ChargeRecharge
-        ? RechargeConfig.Get(_data, req.ChargeId)?.Price ?? 0 : ProductConfig.Get(_data, req.ChargeId)?.Price ?? 0;
+        ? RechargeConfig.Get(_data, req.ChargeId)?.Price ?? 0
+        : req.ChargeId == NovicePassProduct ? NovicePassPrice : ProductConfig.Get(_data, req.ChargeId)?.Price ?? 0;
 
     /// <summary>A top-up: _kAward, plus _kFirstChargeAward the first time or _kAwardBonus after (UI_Sys_TopUpListWidgetCtrl
     /// shows "First Purchase Bonus" for an id 2003 listed, else "Extra Bonus").</summary>
@@ -170,6 +182,7 @@ public sealed partial class ActivityPassService
 
     private (int, List<AwardGrant>, long) Product(GameSession session, long id, PurchaseRecord bought, int today)
     {
+        if (id == NovicePassProduct) return NoviceProduct(session, today);
         if (ProductConfig.Get(_data, id) is not { } row || row.Platform != PcPlatform) return (ErrorCodes.TopUpOption, [], 0);
         List<AwardGrant> grants;
         try { grants = [.. _awards.ResolveTask(session, row.Award, Playbook(session)).Grants]; }
@@ -183,6 +196,15 @@ public sealed partial class ActivityPassService
             _ => ErrorCodes.TopUpType,
         };
         return (result, grants, 0);
+    }
+
+    /// <summary>NovicePassProduct: the novice pass's premium item, on the pass product's terms (PassRoom).</summary>
+    private (int, List<AwardGrant>, long) NoviceProduct(GameSession session, int today)
+    {
+        if (BattlePassConfig.Get(_data, NovicePass) is not { PremiumItemId: > 0 and <= int.MaxValue } pass
+            || _data.Row("ItemConfig", pass.PremiumItemId) == null) return (ErrorCodes.TopUpOption, [], 0);
+        List<AwardGrant> grants = [new AwardGrant((int)pass.PremiumItemId, 1)];
+        return (PassRoom(session, grants, today), grants, 0);
     }
 
     /// <summary>The month cards whose item the product grants, below their day limit; their _iBuyAward joins the order.</summary>

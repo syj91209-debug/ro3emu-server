@@ -73,5 +73,10 @@ longer calls either function). The item's buy button and the panel's Buy All ope
 (`UI_Sys_ThreeDays_MonthCardItemWidgetCtrl._showBuyConfirmTipPanel`, UIWords `MonthCard_ConfirmBuy`), whose confirm
 button calls `LC_MonthCardHelper.Purchase(productId)` and so sends 2001; Buy All buys
 `PublicParamConfig.MonthCardAllBuyProductConfigID`, the product whose price that button shows. The pass buttons send
-2001 themselves (`LC_BattlePassHelper`). Both work once the hook `PayManager` stops the pay manager's first use from
+2001 themselves (`LC_BattlePassHelper`), except the novice pass's: `UI_Sys_Season_PassWidgetCtrl._onClickUnlock` returns
+for 9201 and no `ProductConfig` row grants its premium item 920703. The server sells that item as its own product
+`ActivityPassService.NovicePassProduct` (99201, $9.80, owner decision 2026-12-19, inferred), on the pass product's
+cap; the hook `NovicePassPurchase` opens the pass buy panel for 9201, injects the matching `ProductConfig` row and
+makes the panel's price, product id and "already purchased" check follow 9201 (the panel otherwise always shows
+`enum_ProductId.BattlePass` and asks `HasAdvancedPass()` of the season pass). Both work once the hook `PayManager` stops the pay manager's first use from
 overflowing the Lua stack (without the store's SDK its `Init` calls back into itself).

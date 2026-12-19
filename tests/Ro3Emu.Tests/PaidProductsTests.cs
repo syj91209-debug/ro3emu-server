@@ -167,6 +167,30 @@ public sealed class PaidProductsTests : IAsyncLifetime
     }
 
     [ClientDataFact]
+    public async Task TheNovicePassProductOpensItsPremiumTrackForItsPointsOnce()
+    {
+        await StartAsync(free: false, points: true);
+        await using var bot = await InWorld("Novice");
+        await Gm(bot, $"!lvl {PassOpenLevel.Novice(Service<GameData>())}");
+        await Reconcile(bot);
+        var points = Service<KafraPointsService>();
+        var role = Session(bot).Role;
+        Assert.NotNull(role);
+        string account = role.Account;
+        long cost = points.Price(9.8); // 980 at the default 100 a dollar
+        Assert.Equal(ErrorCodes.KafraPointsShort, (await Buy(bot, 2, ActivityPassService.NovicePassProduct)).Result);
+        Assert.False(Session(bot).Activities.NewActivities!.ActivityInfo[9201].ActivityParam.BattlePass.Premium);
+
+        Assert.Equal(KafraChangeStatus.Applied, (await points.GrantAsync(account, 2 * cost, "kafra/test/novice", "test", null)).Status);
+        Assert.Equal(0, (await Buy(bot, 2, ActivityPassService.NovicePassProduct)).Result);
+        Assert.True(Session(bot).Activities.NewActivities!.ActivityInfo[9201].ActivityParam.BattlePass.Premium);
+        Assert.Equal(0, Count(bot, 920703));
+        Assert.Equal(cost, await points.BalanceAsync(account));
+        Assert.Equal(ErrorCodes.AlreadyPurchased, (await Buy(bot, 2, ActivityPassService.NovicePassProduct)).Result);
+        Assert.Equal(cost, await points.BalanceAsync(account));
+    }
+
+    [ClientDataFact]
     public async Task InPointsModeAnOrderCostsItsListedPriceInKafraPointsWithoutADailyCap()
     {
         await StartAsync(free: false, points: true);
