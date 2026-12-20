@@ -462,6 +462,21 @@ public sealed class BotClient : IAsyncDisposable
         return Tencent.IM.NotifyNewTextChatMessage.Parser.ParseFrom(e.Body.AsSpan(8)).Msg;
     }
 
+    /// <summary>
+    /// Asks a conversation's history the way the client does (tunnel cmd 11 GET_HISTORY_MESSAGE): chat type 1 for a
+    /// friend's role id, 2 for a group channel (LC_DAL_Chat.OnJoinChannelResponse asks it after every join).
+    /// </summary>
+    public async Task<Tencent.IM.GetHistoryMessageResponse> ChatHistoryAsync(string targetId, uint chatType, uint count)
+    {
+        var body = new Tencent.IM.GetHistoryMessageRequest { TargetId = targetId, ChatType = chatType, Count = count }.ToByteArray();
+        var frame = new byte[8 + body.Length];
+        BitConverter.TryWriteBytes(frame, 11u); // GET_HISTORY_MESSAGE
+        body.CopyTo(frame, 8);
+        using var expected = _inbox.Expect(e => e.IsGame(ChatService.TunnelDown) && e.Body.Length >= 8 && BitConverter.ToUInt32(e.Body) == 11);
+        await SendGameBytesAsync(ChatService.TunnelUp, frame);
+        return Tencent.IM.GetHistoryMessageResponse.Parser.ParseFrom((await expected.WaitAsync(Timeout, _cts.Token)).Body.AsSpan(8));
+    }
+
     /// <summary>The head-name lookup the client makes for every player unit (UserDataService.getAttributeBatchByVersion).</summary>
     public Task<Dictionary<string, object?>> GetRoleAttributesAsync(params long[] uids) => GetRoleFieldsAsync(uids, "Base", "Name");
 
