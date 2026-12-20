@@ -134,6 +134,7 @@ public sealed partial class NewActivityService : Messaging.INpcInteractionHandle
     private Task<bool> HandleMonthCardCommonAsync(GameSession session, CommonActivityReq req, CommonActivityRes res) =>
         Passes.HandleMonthCardCommonAsync(session, req, res);
     private Task ReconcileMonthCardAsync(GameSession session) => Passes.ReconcileMonthCardAsync(session);
+    private Task FoldServerBoundAsync(GameSession session) => Passes.FoldServerBoundAsync(session);
     private long StartOfLocalDay(long dayNumber) => Passes.StartOfLocalDay(dayNumber);
 
     public NewActivityService(GameData data, CharacterService character, FunctionService functions, RoleStore roles,
@@ -268,6 +269,8 @@ public sealed partial class NewActivityService : Messaging.INpcInteractionHandle
             await ReconcilePassAsync(session);
             if (!_deadlines.IsCurrent(session, lease)) return;
             await ReconcileMonthCardAsync(session);
+            if (!_deadlines.IsCurrent(session, lease)) return;
+            await FoldServerBoundAsync(session);
             if (!_deadlines.IsCurrent(session, lease)) return;
             await SyncAsync(session);
             if (!_deadlines.IsCurrent(session, lease)) return;

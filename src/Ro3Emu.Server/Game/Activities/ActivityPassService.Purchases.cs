@@ -177,8 +177,22 @@ public sealed partial class ActivityPassService
         return (0, grants, first ? row.Id : 0);
     }
 
+    /// <summary>A RechargeConfig [item, count] pair, ServerBound credited as 圣迹水晶 (ItemId.Credited).</summary>
     private AwardGrant? Grant(long[] pair) => pair is [> 0 and <= int.MaxValue, > 0 and <= int.MaxValue, ..]
-        && _data.Row("ItemConfig", pair[0]) != null ? new AwardGrant((int)pair[0], (int)pair[1]) : null;
+        && ItemId.Credited((int)pair[0]) is var entry && _data.Row("ItemConfig", entry) != null ? new AwardGrant(entry, (int)pair[1]) : null;
+
+    /// <summary>
+    /// (inferred) At login, a ServerBound balance the role holds moves into 圣迹水晶 in one ledgered commit: before
+    /// ItemId.Credited, top-up bonuses and Kafra shop letters paid ServerBound, which the client never shows or spends.
+    /// </summary>
+    internal async Task FoldServerBoundAsync(GameSession session)
+    {
+        long held = session.Progress?.Currency.GetValueOrDefault(ItemId.ServerBoundCrystal) ?? 0;
+        if (session.Activities.NewActivities is not { } state || held <= 0) return;
+        int count = (int)Math.Min(held, int.MaxValue);
+        await _activities.CommitAsync(session, state.Clone(), costs: [(ItemId.ServerBoundCrystal, count)],
+            extra: [new AwardGrant(ItemId.Crystal, count)], source: $"server-bound/{Guid.NewGuid():N}");
+    }
 
     private (int, List<AwardGrant>, long) Product(GameSession session, long id, PurchaseRecord bought, int today)
     {

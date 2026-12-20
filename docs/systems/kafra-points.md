@@ -105,7 +105,7 @@ below is the server's own (inferred).
 | Rule | Where |
 |---|---|
 | On sale are the PC rows of `RechargeConfig` (`_iPlatform` 3) with a price and an `_kAward` item that `ItemConfig` holds, cheapest first. A package costs what the game charges for it (`_iPrice` times `PointsPerDollar`, rounded up). | `KafraShopService.Offers` |
-| A package holds `_kAward` and `_kAwardBonus`, what a repeat top-up in the game gives. The first-purchase bonus (`_kFirstChargeAward`) stays with the game's top-up panel: the shop neither gives it nor writes the role's purchase record. | `KafraShopService.Offer` |
+| A package holds `_kAward` and `_kAwardBonus`, what a repeat top-up in the game gives, a ServerBound bonus as 圣迹水晶 (see [shop and currency](shop-currency.md#serverbound-bonuses)). The first-purchase bonus (`_kFirstChargeAward`) stays with the game's top-up panel: the shop neither gives it nor writes the role's purchase record. | `KafraShopService.Offer` |
 | The player picks one of their account's characters. The goods arrive as a mail ("Kafra Shop" / "卡普拉商城") that never expires. | `KafraShopService.DeliverAsync` |
 | The page makes up an order id (8 to 64 letters, digits or dashes) when the player confirms. The mail (delivery key `kafra/shop/<package>/<order>`) and the debit (ledger key `kafra/purchase/web/<role>/<package>/<order>`, kind `purchase`) commit in one transaction once per character and order: an order sent again neither charges nor mails twice. | `MailService.SendRawOnceAsync` |
 | Refused: the feature off, a package not on sale, a malformed order id, a character of another account, too few points. A refusal changes nothing. | `KafraShopService.BuyAsync` |
