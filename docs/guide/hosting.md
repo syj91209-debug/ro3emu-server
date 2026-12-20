@@ -79,6 +79,10 @@ Open TCP `5380`, `20000` and `33100`, and the voice port if you turn voice on wi
 - **Faster recovery while meditating** (not the original game, off by default): `Ro3Emu__MeditationRecoveryPercent=300`
   makes a player meditating out of combat (the Meditate emote) recover 300% of its normal HP and SP per 5 s tick. The
   client gives meditation no recovery of its own; accepted values are 100 (the original) to 1000.
+- **Bonfire Party prize draw for a small guild** (not the original game, off by default): the client's draw
+  (CampFireAffixNewConfig action 5) has winners only with at least 10 eligible members in the guild home.
+  `Ro3Emu__Campfire__PrizeDrawMinPlayers=5` gives the lowest band's winners (1) from 5 members up; the bands from 10
+  up are unchanged ([Bonfire Party](../systems/activities-guild-campfire.md)).
 - **Bag sync while farming** (server tuning, on by default): a kill that only adds to currencies and existing stacks,
   and the Pass EXP it brings, sends its bag update (5009) once the player has not killed for 2 s, at the latest 15 s after
   the first held kill, instead of once per kill: the client re-runs its bag listeners on every 5009, which stalled each

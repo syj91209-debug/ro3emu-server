@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.Options;
 using Romsg;
 using Ro3Emu.Server.Accounts;
 using Ro3Emu.Server.Accounts.Persistence;
@@ -53,6 +54,8 @@ public sealed partial class GuildCampfireService : IGameTicker, Messaging.INpcIn
     private readonly WorldData _maps;
     private readonly GameLoop _loop;
     private readonly GuildHomeService _home;
+    /// <summary>Ro3Emu:Campfire:PrizeDrawMinPlayers (a realm rule; 0 keeps the client's bands).</summary>
+    private readonly int _prizeDrawMinPlayers;
     // Transient per-room event state. A home room outlives one event day, so these are reset when a room first sees
     // a day's event and when the event finishes.
     private readonly Dictionary<long, MonsterUnit> _bosses = [];
@@ -81,9 +84,10 @@ public sealed partial class GuildCampfireService : IGameTicker, Messaging.INpcIn
     public GuildCampfireService(GameData data, AccountStore accounts, CharacterService character, BuffService buffs,
         FunctionService functions, TimedTodoSchedule schedule, ActivityClock clock, TimeProvider time,
         InstanceService instances, SceneService scene, WorldData maps, CombatService combat, GameLoop loop,
-        GuildHomeService home, AwardService awards)
+        GuildHomeService home, AwardService awards, IOptions<ServerOptions> options)
     {
         this._awards = awards;
+        _prizeDrawMinPlayers = options.Value.Campfire.PrizeDrawMinPlayers;
         this._data = data; this._accounts = accounts; this._character = character; this._buffs = buffs;
         this._functions = functions; this._schedule = schedule; this._clock = clock; this._time = time;
         this._instances = instances; this._maps = maps; this._combat = combat;

@@ -26,9 +26,10 @@ namespace Ro3Emu.Server.Game;
 /// Inferred: a fruit monster's kill drops one or two Manuals that last 30 s (the superseded CampFireAction 29
 /// [[5],[7020027],[1,2],[30],[3000]]); a Manual picks one of the five transformations at random and refuses a player
 /// already transformed; the stage's transformation is a stable pick among the five, like the shows; the players counted
-/// for the bands are the eligible members present; winners are drawn at random among the present holders of the stage's
-/// transformation; awardList is the draw's group then the winner's CampFireBonus group, both paid at once. No server
-/// source enlarges a transformation (sizes 2/3 and the enlargement buffs 7022401-7022801 stay unused here).
+/// for the bands are the eligible members present (a realm may lower the lowest band's minimum: PrizeWinners); winners
+/// are drawn at random among the present holders of the stage's transformation; awardList is the draw's group then the
+/// winner's CampFireBonus group, both paid at once. No server source enlarges a transformation (sizes 2/3 and the
+/// enlargement buffs 7022401-7022801 stay unused here).
 /// </summary>
 public sealed partial class GuildCampfireService
 {
@@ -162,6 +163,19 @@ public sealed partial class GuildCampfireService
         CampFireAffixNewConfig.All(_data).FirstOrDefault(r => r.Phase == stage && r.ActionType == PrizeDrawAction) is { Row.ValueKind: System.Text.Json.JsonValueKind.Object } row
             ? row : null;
 
+    /// <summary>
+    /// The winners of a draw with this many members present: the [min, max, winners] band that holds the count. Below
+    /// the lowest band, a realm's <paramref name="minPlayers"/> (Ro3Emu:Campfire:PrizeDrawMinPlayers) gives that band's
+    /// winners from its own count up: a realm rule, not the client's (inferred). 0 keeps the client's bands.
+    /// </summary>
+    internal static int PrizeWinners(long[][] bands, int present, int minPlayers)
+    {
+        var rows = bands.Where(b => b.Length >= 3).ToArray();
+        if (rows.FirstOrDefault(b => present >= b[0] && present <= b[1]) is { } band) return (int)band[2];
+        return rows.MinBy(b => b[0]) is { } lowest && minPlayers > 0 && present >= minPlayers && present < lowest[0]
+            ? (int)lowest[2] : 0;
+    }
+
     /// <summary>The stage's draw is due: _iDelayTime after the stage starts (GetSweepstakesDelayMs; stage 2: 20:09:00).</summary>
     private bool PrizeDue(int stage, long second) => PrizeDraw(stage) is { } draw
         && second >= StartTime() + (PhaseStart(stage) + draw.DelayTime) / 1000;
@@ -188,8 +202,7 @@ public sealed partial class GuildCampfireService
             if (!state.PrizeStages.Add(stage)) return;
             var present = room.ActiveMembers.Select(m => m.Session)
                 .Where(s => s.Role != null && s.InstanceId == room.Id && !s.SceneLoading && Eligible(s)).ToList();
-            int count = bands.FirstOrDefault(b => b is [var min, var max, _] && present.Count >= min && present.Count <= max)
-                is [_, _, var n] ? (int)n : 0;
+            int count = PrizeWinners(bands, present.Count, _prizeDrawMinPlayers);
             long type = HenshinType(guild, stage) is var t and > 0 ? TransformBuffs().Select(b => CampFireBonus.Get(_data, b)!.Value.TypeId)
                 .ElementAt(t - 1) : 0;
             winners = [.. present.Where(s => TransformOf(s)?.TypeId == type).OrderBy(_ => Random.Shared.Next()).Take(count)];

@@ -251,6 +251,9 @@ public sealed class ServerOptions
     /// <summary>Kafra Points, the account's shop currency: off by default (owner decision 2026-12-19).</summary>
     public KafraPointsOptions KafraPoints { get; set; } = new();
 
+    /// <summary>The Bonfire Party's prize draw: the client's bands by default (docs/systems/activities-guild-campfire.md).</summary>
+    public CampfireOptions Campfire { get; set; } = new();
+
     /// <summary>
     /// Accounts allowed to use GM commands in game ("!" lines in chat, the client's GM panel, 1031/1034). Empty:
     /// <see cref="GmOpenWhenEmpty"/> decides. docs/guide/gm-access.md.
@@ -962,6 +965,17 @@ public sealed class KafraDrawTier
 
     public long Points { get; set; }
     public int Weight { get; set; }
+}
+
+/// <summary><see cref="ServerOptions.Campfire"/>: a realm's own Bonfire Party rule, not the client's.</summary>
+public sealed class CampfireOptions
+{
+    /// <summary>
+    /// The fewest members present for a prize draw to have winners, when it is below the lowest band of the draw
+    /// (CampFireAffixNewConfig action 5, from 10 players): that band's winners are drawn for any count from this one up.
+    /// 0 keeps the client's bands. Owner decision 2026-12-20: 5 on the live realm, which has too few players for 10.
+    /// </summary>
+    public int PrizeDrawMinPlayers { get; set; }
 }
 
 /// <summary>Both off by default so the tests keep the original's pass; a realm turns them on (docs/systems/activities-battlepass-monthcard.md).</summary>
