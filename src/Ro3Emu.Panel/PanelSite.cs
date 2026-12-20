@@ -23,7 +23,7 @@ public sealed partial class PanelSite
     /// <summary>The site's own pages: the first path segment of every route app.js draws.</summary>
     private static readonly HashSet<string> Pages = new(StringComparer.Ordinal)
     { "", "online", "rankings", "news", "login", "register", "account", "admin", "items", "monsters", "maps", "characters",
-        "database", "cards", "crafting", "classes", "skills", "pets", "mounts", "shops", "elements", "events", "mvps", "profiles", "guilds", "territory", "market" };
+        "database", "cards", "crafting", "classes", "skills", "pets", "mounts", "shops", "elements", "events", "mvps", "profiles", "guilds", "territory", "market", "shop" };
 
     /// <summary>
     /// No inline script or style anywhere, so the policy allows only the site's own files. frame-ancestors and the

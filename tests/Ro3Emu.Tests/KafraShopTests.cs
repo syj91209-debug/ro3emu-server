@@ -152,5 +152,6 @@ public sealed class KafraShopTests : IAsyncLifetime
 
         using var stranger = new PanelTests.PanelBrowser(_panel);
         Assert.Equal(HttpStatusCode.Unauthorized, (await stranger.Http.GetAsync("/api/account/shop")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await stranger.Http.GetAsync("/shop")).StatusCode);
     }
 }
