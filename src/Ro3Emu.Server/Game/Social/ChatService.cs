@@ -158,21 +158,33 @@ public sealed partial class ChatService
     /// <summary>Seven-day private chat lines (<see cref="PrivateChatStore"/>); set at startup, null in bare test hosts.</summary>
     public PrivateChatStore? PrivateChats { get; set; }
 
-    private async Task HandOverMissedAsync(GameSession session, long friendId)
+    /// <summary>
+    /// GET_HISTORY_MESSAGE. LC_FriendHelper.GetAllFriendChatHistory (LC_FriendHelper.lua:79-98) asks it for every friend
+    /// and recent contact once the friends load, with count PublicParamConfig.FriendsChatLogsSaveMaxNum, and
+    /// LC_DAL_Chat.OnGetHistoryMessageResponse (LC_DAL_Chat.lua:394-426) replaces that conversation with the reply's
+    /// lines, both directions, sorted by send_time. It iterates `msg_list or {}` and `audio_msg_list or {}`, so text lines
+    /// without an audio list are read as they are. A private chat answers from the seven-day store, so a conversation
+    /// (a gift card a friend sent included) survives a reconnect or a server restart; lines the friend sent count as
+    /// delivered once they are in a reply. Group channels keep no history here: both lists stay absent and the client
+    /// returns early (their recent lines are replayed on join).
+    /// </summary>
+    private GetHistoryMessageResponse HistoryReply(GameSession session, GetHistoryMessageRequest history)
     {
-        if (PrivateChats == null || session.Role is not { } role) return;
-        foreach (var message in PrivateChats.Undelivered(role.Id, friendId))
-        {
-            // Marked before the push: a second history request while this one awaits must not hand it over again.
-            PrivateChats.MarkDelivered(role.Id, message.MessageId);
-            await DownAsync(session, Cmd.NotifyNewText, new NotifyNewTextChatMessage { Msg = message });
-        }
+        var reply = new GetHistoryMessageResponse { ChatResult = true, TargetId = history.TargetId, ChatType = history.ChatType };
+        if (history.ChatType != ChatTypePrivate || PrivateChats == null || session.Role is not { } role
+            || !long.TryParse(history.TargetId, NumberStyles.Integer, CultureInfo.InvariantCulture, out long friendId))
+            return reply;
+        // A count of 0 asks for no particular number: the whole seven days (inferred).
+        int count = history.Count is > 0 and <= int.MaxValue ? (int)history.Count : int.MaxValue;
+        reply.MsgList.AddRange(PrivateChats.History(role.Id, friendId, count));
+        foreach (var missed in PrivateChats.Undelivered(role.Id, friendId)) PrivateChats.MarkDelivered(role.Id, missed.MessageId);
+        return reply;
     }
 
     /// <summary>
     /// A whisper the server sends in the name of <paramref name="from"/>, a role that never logs in (the AI persona,
-    /// Game/AiOps): pushed to <paramref name="to"/> when it is online, else kept and handed over on its history request
-    /// for that friend, as a missed whisper. True when it was pushed. On the loop.
+    /// Game/AiOps): pushed to <paramref name="to"/> when it is online, and kept with the private chat history either way,
+    /// so an offline role reads it in its history of that friend. True when it was pushed. On the loop.
     /// </summary>
     public async Task<bool> WhisperAsAsync(long from, long to, string content)
     {
@@ -380,14 +392,8 @@ public sealed partial class ChatService
                 break;
 
             case Cmd.GetHistory:
-                // Answered with both lists absent: NW_GameServerHandler decodes with no_decode_default_array, so a reply
-                // with text lines and no audio list makes LC_DAL_Chat.OnGetHistoryMessageResponse index pairs(nil).
                 var history = GetHistoryMessageRequest.Parser.ParseFrom(body.Span);
-                await DownAsync(session, cmd, new GetHistoryMessageResponse { ChatResult = true, TargetId = history.TargetId, ChatType = history.ChatType });
-                // LC_FriendHelper.GetAllFriendChatHistory asks this for every friend once the friends load: whispers that
-                // friend sent while this role was offline (a gift card included) arrive now as new private lines, once.
-                if (history.ChatType == ChatTypePrivate && long.TryParse(history.TargetId, NumberStyles.Integer, CultureInfo.InvariantCulture, out long friendId))
-                    await HandOverMissedAsync(session, friendId);
+                await DownAsync(session, cmd, HistoryReply(session, history));
                 break;
 
             case Cmd.DeleteHistory:

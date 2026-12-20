@@ -26,7 +26,7 @@ operator's *persona*. Replies reach them as whispers from it, and items as mail.
 | At every start the persona is raised to the friend chat's open level, never lowered. That level is the base-level target of `FunctionConfig` 4501 (`enum_FunctionType.FriendChat`), read as the client's `LC_FunctionHelper._getFunctionLvLimit` reads it. The client's friend chat (`UI_Sys_Friend_FriendChatWidgetCtrl`) reads a friend's level before it sends, and below that level it shows UIWords 23666 "对方未开启好友功能" ("they have not opened the friend function") instead of sending. A persona left at level 1 cannot be whispered. | `AiPersona.WhisperLevel`, `FunctionService.LevelLimit` |
 | The persona counts as a friend for the friend-count goals of tasks and achievements. *(Accepted side effect.)* | |
 
-The client lists friends and asks for each friend's missed whispers (`LC_FriendHelper.GetAllFriendChatHistory`), so
+The client lists friends and asks for each friend's chat history (`LC_FriendHelper.GetAllFriendChatHistory`), so
 the friendship is what lets a player whisper the persona and read replies sent while offline
 ([ChatService](../../src/Ro3Emu.Server/Game/Social/ChatService.cs), the history request).
 
@@ -40,7 +40,7 @@ answer 503 until the persona exists.
 |---|---|
 | `GET /ro3emu/ai/inbox?limit=50` | `[{id, role, name, time, text}]`: whispers to the persona not yet acknowledged, oldest first, at most 200. They are kept with the private chat history for seven days. |
 | `POST /ro3emu/ai/ack` `{"ids":["…"]}` | Marks those lines handled; they leave the inbox. |
-| `POST /ro3emu/ai/reply?role=<id>`, body the text | Whispers the role as the persona. `{pushed:true}` when the role was online. Otherwise the line waits for its history request, like any missed whisper. |
+| `POST /ro3emu/ai/reply?role=<id>`, body the text | Whispers the role as the persona. `{pushed:true}` when the role was online. Otherwise the role reads it in its chat history with the persona after its next login. |
 | `POST /ro3emu/ai/mail` `{role, key, title, content, items:[{entry, count}]}` | Mails the role, once per `key`, and answers `{id}` with the letter id. |
 | `POST /ro3emu/ai/points` `{role, key, amount, note}` | Gives `amount` (1 to 100 000 000) [Kafra Points](kafra-points.md) to the role's account, once per `key`, and answers `{applied, balance}`. A retry with the same key answers `applied:false` and changes nothing. |
 | `GET /ro3emu/ai/points?role=<id>` | `{account, balance, enabled}`: the account's spendable points, the days owed included. |
