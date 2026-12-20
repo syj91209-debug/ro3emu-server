@@ -1,12 +1,25 @@
-// The Kafra shop (/shop, docs/systems/kafra-points.md): the player spends their account's Kafra Points on one of the
-// realm's packs or a package of the game's top-up panel, at its price there, and the server mails the goods to the
-// character they choose. Each order carries an id the page makes up when the player confirms, so the same request sent
-// again buys once.
+// The Kafra shop (docs/systems/kafra-points.md): the player spends their account's Kafra Points on a package of the
+// game's top-up panel, at its price there (/shop), or on one of the realm's own packs (/shop/packs), and the server
+// mails the goods to the character they choose. Each order carries an id the page makes up when the player confirms,
+// so the same request sent again buys once.
 // busy() comes from admin-tools.js, thumb() from database.js.
 'use strict';
 
-routes.push([/^\/shop$/, shopPage, 'shop']);
+routes.push([/^\/shop$/, () => kafraShopPage('crystals'), 'shop'], [/^\/shop\/packs$/, () => kafraShopPage('packs'), 'shop']);
 titles.shop = 'Kafra Shop';
+
+/** The shop's two sub-pages: which offers each sells and how it shows them. */
+const kafraShopViews = {
+  crystals: { href: '/shop', icon: 'coins', tab: 'Sacred Crystals', title: 'Packages', sells: o => !o.name, tile: shopTile,
+    subtitle: 'Spend Kafra Points on the game\'s Sacred Crystal top-up packages, at their in-game prices. What you buy arrives by mail in the game.' },
+  packs: { href: '/shop/packs', icon: 'gift', tab: 'Special packs', title: 'Special packs', sells: o => !!o.name, tile: shopPackTile,
+    subtitle: 'Spend Kafra Points on the realm\'s special packs. What you buy arrives by mail in the game.' },
+};
+
+/** The tabs between the sub-pages. */
+const kafraShopTabs = current => h('div', { class: 'seg', role: 'tablist', 'aria-label': 'Kafra Shop' },
+  Object.entries(kafraShopViews).map(([key, view]) =>
+    link(view.href, { role: 'tab', 'aria-selected': String(key === current) }, icon(view.icon), view.tab)));
 
 /** A fresh order id: 32 hex digits (KafraShopService takes 8 to 64 letters, digits or dashes). */
 const shopOrderId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
@@ -65,32 +78,38 @@ function shopPicker(characters) {
       characters.map(c => h('option', { value: String(c.id) }, c.name))));
 }
 
-async function shopPage() {
+/** Confirms the offer in the page, then orders it for the picked character and reloads the page. */
+async function shopOrder(shop, picker, ask, offer, button) {
+  const id = Number(picker.querySelector('select').value);
+  const character = shop.characters.find(c => c.id === id);
+  const what = offer.name || shopGoodsText(offer.goods);
+  if (!character || !await shopConfirm(ask, `Buy ${what} for ${num(offer.points)} Kafra Points? The mail goes to ${character.name}.`)) return;
+  const order = shopOrderId();
+  try {
+    const done = await busy(button, () => api('POST', '/api/account/shop', { offer: offer.id, character: character.id, order }));
+    toast(`Mailed to ${done.character}. ${num(done.balance)} points left.`);
+    route();
+  } catch (e) { ask.replaceChildren(h('p', { class: 'form-error', role: 'alert' }, e.message)); }
+}
+
+/** The sub-page's offers, or why there is nothing to buy on it. */
+function shopOffers(shop, view, picker, ask) {
+  const offers = shop.offers.filter(view.sells);
+  const none = !shop.open ? emptyState('coins', 'The shop is closed', 'Purchases do not take Kafra Points on this server now.')
+    : !picker ? emptyState('user', 'No characters yet', 'Create one in the game first: what you buy is mailed to a character.')
+      : offers.length === 0 ? emptyState(view.icon, 'Nothing on sale here', 'The server sells nothing on this page now.') : null;
+  const buy = (offer, button) => shopOrder(shop, picker, ask, offer, button);
+  return card(view.title, null, body(none || [ask, h('div', { class: 'shop-tiles' }, offers.map(o => view.tile(o, shop.balance, buy)))]));
+}
+
+async function kafraShopPage(tab) {
+  const view = kafraShopViews[tab];
   const shop = await api('GET', '/api/account/shop');
-  const ask = h('div', { class: 'shop-ask' });
   const picker = shop.characters.length ? shopPicker(shop.characters) : null;
-  async function buy(offer, button) {
-    const id = Number(picker.querySelector('select').value);
-    const character = shop.characters.find(c => c.id === id);
-    const what = offer.name || shopGoodsText(offer.goods);
-    if (!character || !await shopConfirm(ask, `Buy ${what} for ${num(offer.points)} Kafra Points? The mail goes to ${character.name}.`)) return;
-    const order = shopOrderId();
-    try {
-      const done = await busy(button, () => api('POST', '/api/account/shop', { offer: offer.id, character: character.id, order }));
-      toast(`Mailed to ${done.character}. ${num(done.balance)} points left.`);
-      route();
-    } catch (e) { ask.replaceChildren(h('p', { class: 'form-error', role: 'alert' }, e.message)); }
-  }
-  const tiles = (offers, tile) => h('div', { class: 'shop-tiles' }, offers.map(o => tile(o, shop.balance, buy)));
-  const packs = shop.offers.filter(o => o.name);
-  const cards = !shop.open ? [card('Packages', null, body(emptyState('coins', 'The shop is closed', 'Purchases do not take Kafra Points on this server now.')))]
-    : !picker ? [card('Packages', null, body(emptyState('user', 'No characters yet', 'Create one in the game first: what you buy is mailed to a character.')))]
-      : [packs.length > 0 && card('Special packs', null, body(ask, tiles(packs, shopPackTile))),
-        card('Packages', null, body(packs.length > 0 ? null : ask, tiles(shop.offers.filter(o => !o.name), shopTile)))];
-  return [pageHead({ crumbs: [{ href: '/', label: 'Home' }, { label: 'Kafra Shop' }], title: 'Kafra Shop',
-    subtitle: 'Spend Kafra Points on special packs and on the game\'s top-up packages, at their in-game prices. What you buy arrives by mail in the game.' }),
+  return [pageHead({ crumbs: [{ href: '/', label: 'Home' }, { label: 'Kafra Shop' }], title: 'Kafra Shop', subtitle: view.subtitle,
+    actions: [kafraShopTabs(tab)] }),
   h('div', { class: 'grid' },
-    h('div', { class: 'span-8 stack' }, cards),
+    h('div', { class: 'span-8 stack' }, shopOffers(shop, view, picker, h('div', { class: 'shop-ask' }))),
     h('div', { class: 'span-4 stack' }, card('Your order', null, body(
       facts([['Kafra Points', h('b', { class: 'num' }, num(shop.balance))]]),
       picker,
