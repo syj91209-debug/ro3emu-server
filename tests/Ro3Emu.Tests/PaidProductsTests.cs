@@ -215,7 +215,8 @@ public sealed class PaidProductsTests : IAsyncLifetime
         Assert.Equal(KafraChangeStatus.Applied, (await points.GrantAsync(account, 2 * cost, "kafra/test/topup", "test", null)).Status);
         Assert.Equal(0, (await Buy(bot, 1, package.Id)).Result);
         Assert.Equal(0, (await Buy(bot, 1, package.Id)).Result); // no FreeTopUpsPerDay cap: the points are the limit
-        Assert.Equal(crystal + 2 * package.Award[1], Count(bot, (int)package.Award[0]));
+        // The first order pays the first-purchase bonus, the second the repeat bonus, both as 圣迹水晶 (ItemId.Credited).
+        Assert.Equal(crystal + 2 * package.Award[1] + package.FirstChargeAward[1] + package.AwardBonus[1], Count(bot, ItemId.Crystal));
         Assert.Equal(0, await points.BalanceAsync(account));
         var ledger = await Service<AccountStore>().ReadKafraLedgerAsync(account, 10);
         Assert.Equal([-cost, -cost], ledger.Where(e => e.Kind == KafraPointsService.Purchase).Select(e => e.Delta));
