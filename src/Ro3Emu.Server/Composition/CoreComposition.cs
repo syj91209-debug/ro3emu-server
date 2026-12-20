@@ -141,13 +141,14 @@ internal static partial class CoreComposition
 
         services.AddSingleton<GiftCodeLimiter>();
         services.AddSingleton<GiftCodeService>();
-        AddKafraPoints(services, options.KafraPoints);
+        AddKafraPoints(services, options);
         options.Pass.Validate();
     }
 
-    private static void AddKafraPoints(IServiceCollection services, KafraPointsOptions options)
+    private static void AddKafraPoints(IServiceCollection services, ServerOptions options)
     {
-        options.Validate(); // a bad value refuses the start, before anything is served
+        options.KafraPoints.Validate(); // a bad value refuses the start, before anything is served
+        options.KafraShop.Validate();
         services.AddSingleton<KafraPointsService>();
         services.AddSingleton<KafraShopService>();
         services.AddSingleton<KafraDailyDraw>();

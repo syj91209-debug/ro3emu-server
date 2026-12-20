@@ -10,7 +10,8 @@ namespace Ro3Emu.Tests;
 
 /// <summary>
 /// The website's Kafra shop (KafraShopService, docs/systems/kafra-points.md; a fork addition, not original behavior): the
-/// PC top-up packages at their game price in points, each order charged and mailed to the buyer's character once.
+/// PC top-up packages at their game price in points and the realm's packs at theirs, each order charged and mailed to the
+/// buyer's character once.
 /// </summary>
 public sealed class KafraShopTests : IAsyncLifetime
 {
@@ -32,12 +33,30 @@ public sealed class KafraShopTests : IAsyncLifetime
 
     private KafraShopService Shop => _host!.Service<KafraShopService>();
 
-    private async Task StartAsync(bool enabled = true) => (_host, _panel) = await PanelTests.StartAsync(o =>
+    private async Task StartAsync(bool enabled = true, List<KafraShopPack>? packs = null) => (_host, _panel) = await PanelTests.StartAsync(o =>
     {
         o.KafraPoints.Enabled = enabled;
         o.KafraPoints.DailyStipend = 0; // the balance is only what the test grants
+        o.KafraShop.Packs = packs ?? [];
         o.TextLanguage = ServerOptions.English;
     });
+
+    // Invented packs: 3990001 is a synthetic material, 2 a currency, 16 ServerBound (mailed as 圣迹水晶).
+    private const long Refine = 1001, Starter = 1002, TakenId = Small, UnknownItem = 1003;
+    private const int Material = 3990001;
+
+    private static List<KafraShopPack> Packs() =>
+    [
+        Pack(Refine, "Refine Pack", 300, 1000, Good(Material, 20), Good(2, 30000)),
+        Pack(Starter, "Starter Pack", 50, 0, Good(Material, 1, bind: true), Good(16, 5)),
+        Pack(TakenId, "Clashing Pack", 10, 0, Good(Material, 1)),
+        Pack(UnknownItem, "Broken Pack", 10, 0, Good(987654, 1)),
+    ];
+
+    private static KafraShopPack Pack(long id, string name, long points, long worth, params KafraShopPackItem[] items) =>
+        new() { Id = id, Name = name, Points = points, Worth = worth, Items = [.. items] };
+
+    private static KafraShopPackItem Good(int item, int count, bool bind = false) => new() { Item = item, Count = count, Bind = bind };
 
     /// <summary>A new account holding <paramref name="points"/>, with one character.</summary>
     private async Task<(string Account, long Role)> BuyerAsync(long points)
@@ -154,5 +173,58 @@ public sealed class KafraShopTests : IAsyncLifetime
         using var stranger = new PanelTests.PanelBrowser(_panel);
         Assert.Equal(HttpStatusCode.Unauthorized, (await stranger.Http.GetAsync("/api/account/shop")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await stranger.Http.GetAsync("/shop")).StatusCode);
+    }
+
+    [Fact]
+    public async Task ThePacksSellBesideThePackagesAsOftenAsBoughtAndMailTheirGoods()
+    {
+        await StartAsync(packs: Packs());
+        var offers = Shop.Offers();
+        Assert.Equal([(Starter, 50L), (Small, SmallCost), (Refine, 300L), (Large, LargeCost)], offers.Select(o => (o.Id, o.Cost)));
+        Assert.Equal(("", 0L), (offers[1].Name, offers[1].Worth));
+        Assert.Equal([new MailService.Attachment(Material, 1, 1), new MailService.Attachment(ItemId.Crystal, 5)], offers[0].Goods);
+
+        var (account, role) = await BuyerAsync(1000);
+        for (int i = 1; i <= 3; i++)
+            Assert.Equal(new KafraShopResult(KafraShopStatus.Bought, 300, 1000 - 300 * i), await Shop.BuyAsync(account, role, Refine, Order()));
+        Assert.Equal(new KafraShopResult(KafraShopStatus.NotEnough, 300, 100), await Shop.BuyAsync(account, role, Refine, Order()));
+
+        var letters = Letters(role);
+        Assert.Equal(3, letters.Count);
+        Assert.All(letters, l => Assert.Equal([new MailService.Attachment(Material, 20), new MailService.Attachment(2, 30000)], l.Attachments));
+        Assert.All((await LedgerAsync(account)).Where(e => e.Kind == KafraPointsService.Purchase),
+            e => Assert.StartsWith("Refine Pack: ", e.Note, StringComparison.Ordinal));
+        Assert.Equal(KafraShopStatus.UnknownOffer, (await Shop.BuyAsync(account, role, UnknownItem, Order())).Status);
+    }
+
+    [Fact]
+    public async Task ThePanelShowsAPacksNameAndWorth()
+    {
+        await StartAsync(packs: Packs());
+        var (account, _) = await BuyerAsync(0);
+        using var browser = new PanelTests.PanelBrowser(_panel);
+        Assert.Equal(HttpStatusCode.OK, (await browser.LoginAsync(account, Password)).StatusCode);
+
+        var offers = (await browser.GetJsonAsync("/api/account/shop")).GetProperty("offers").EnumerateArray().ToList();
+        var pack = Assert.Single(offers, o => o.GetProperty("id").GetInt64() == Refine);
+        Assert.Equal(("Refine Pack", 1000L, 2), (pack.GetProperty("name").GetString(), pack.GetProperty("worth").GetInt64(),
+            pack.GetProperty("goods").GetArrayLength()));
+        Assert.Equal("", Assert.Single(offers, o => o.GetProperty("id").GetInt64() == Small).GetProperty("name").GetString());
+    }
+
+    [Fact]
+    public void APackTheShopCouldNotSellAsWrittenRefusesTheStart()
+    {
+        var item = Good(Material, 1);
+        KafraShopPack[] wrong =
+        [
+            Pack(0, "No Id", 10, 0, item), Pack(1, " ", 10, 0, item), Pack(1, new string('x', 41), 10, 0, item),
+            Pack(1, "Free", 0, 0, item), Pack(1, "Worth less", 10, 5, item), Pack(1, "Empty", 10, 0),
+            Pack(1, "No count", 10, 0, Good(Material, 0)),
+        ];
+        foreach (var pack in wrong)
+            Assert.Throws<ArgumentOutOfRangeException>(() => new KafraShopOptions { Packs = [pack] }.Validate());
+        Assert.Throws<ArgumentOutOfRangeException>(() => new KafraShopOptions { Packs = [Pack(1, "A", 10, 0, item), Pack(1, "B", 10, 0, item)] }.Validate());
+        new KafraShopOptions { Packs = Packs() }.Validate();
     }
 }

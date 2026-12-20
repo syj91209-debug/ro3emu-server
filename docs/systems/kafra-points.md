@@ -114,7 +114,7 @@ The prices are read from the client's tables at each order, so the table follows
 ## The web shop
 
 The panel's *Kafra Shop* page (`/shop`) sells the top-up packages outside the game, also to a player whose client has
-no working top-up panel (the Android client). It is a fork addition: the original game had no web shop, so every rule
+no working top-up panel (the Android client), and the realm's [packs](#packs). It is a fork addition: the original game had no web shop, so every rule
 below is the server's own (inferred).
 
 | Rule | Where |
@@ -124,6 +124,25 @@ below is the server's own (inferred).
 | The player picks one of their account's characters. The goods arrive as a mail ("Kafra Shop" / "卡普拉商城") that never expires. | `KafraShopService.DeliverAsync` |
 | The page makes up an order id (8 to 64 letters, digits or dashes) when the player confirms. The mail (delivery key `kafra/shop/<package>/<order>`) and the debit (ledger key `kafra/purchase/web/<role>/<package>/<order>`, kind `purchase`) commit in one transaction once per character and order: an order sent again neither charges nor mails twice. | `MailService.SendRawOnceAsync` |
 | Refused: the feature off, a package not on sale, a malformed order id, a character of another account, too few points. A refusal changes nothing. | `KafraShopService.BuyAsync` |
+
+### Packs
+
+Beside the top-up packages the shop sells the realm's own packs, set in `Ro3Emu:KafraShop:Packs` (`KafraShopOptions`).
+None by default. Like the shop itself they are not original behavior: the realm chooses what a pack holds and what it
+costs. On the live realm they are refining material at about 30% of its in-game worth, bought as often as a player likes
+(owner decision 2026-12-20: no purchase limits, so nobody feels pressed to buy).
+
+| Key | Meaning |
+|---|---|
+| `Id` | The pack's offer id, 1 or more and unique. It must not be a `RechargeConfig` `_iID`: a pack that takes a top-up package's id is not sold. |
+| `Name` | Shown on the page, in the confirmation and the ledger note; 1 to 40 characters. |
+| `Points` | The price, 1 to 100 000 000 points. |
+| `Worth` | What the goods are worth in points, shown struck through with the discount; 0 (the default) shows neither, otherwise at least `Points`. |
+| `Items` | 1 to 10 of `{ "Item": id, "Count": n, "Bind": false }`: `Count` of `ItemConfig` row `Item` (ServerBound 16 as 圣迹水晶), bound to the character that claims it when `Bind` (BindType 1). |
+
+A pack with an item `ItemConfig` does not hold is logged at its first listing and not sold. A bad value refuses the
+start. A pack is bought, mailed and refused like a top-up package; its ledger note starts with its name. With
+environment variables, the first pack's first item is `Ro3Emu__KafraShop__Packs__0__Items__0__Item`.
 
 ## Giving points
 

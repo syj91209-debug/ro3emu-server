@@ -251,6 +251,9 @@ public sealed class ServerOptions
     /// <summary>Kafra Points, the account's shop currency: off by default (owner decision 2026-12-19).</summary>
     public KafraPointsOptions KafraPoints { get; set; } = new();
 
+    /// <summary>The website's Kafra shop: the realm's own packs beside the top-up packages; none by default.</summary>
+    public KafraShopOptions KafraShop { get; set; } = new();
+
     /// <summary>The Bonfire Party's prize draw: the client's bands by default (docs/systems/activities-guild-campfire.md).</summary>
     public CampfireOptions Campfire { get; set; } = new();
 
@@ -965,6 +968,68 @@ public sealed class KafraDrawTier
 
     public long Points { get; set; }
     public int Weight { get; set; }
+}
+
+/// <summary>
+/// The website's Kafra shop (docs/systems/kafra-points.md): besides the game's top-up packages it sells the realm's own
+/// <see cref="Packs"/>, a fork addition and owner decision (2026-12-20), not original behavior. None by default.
+/// </summary>
+public sealed class KafraShopOptions
+{
+    internal const int MaxPacks = 50, MaxItems = 10, MaxNameLength = 40;
+
+    /// <summary>The packs on sale, each bought as often as the buyer likes (owner decision 2026-12-20: no limits).</summary>
+    public List<KafraShopPack> Packs { get; set; } = [];
+
+    /// <summary>Refuses the start on a pack the shop could not sell as written: see <see cref="KafraShopPack"/>.</summary>
+    public void Validate()
+    {
+        if (Packs.Count > MaxPacks)
+            throw new ArgumentOutOfRangeException(nameof(Packs), Packs.Count, "Ro3Emu:KafraShop:Packs: at most 50 packs.");
+        if (Packs.Select(p => p.Id).Distinct().Count() != Packs.Count)
+            throw new ArgumentOutOfRangeException(nameof(Packs), Packs.Count, "Ro3Emu:KafraShop:Packs: two packs have one Id.");
+        foreach (var pack in Packs) pack.Validate();
+    }
+}
+
+/// <summary>
+/// One pack of <see cref="KafraShopOptions.Packs"/>: its <see cref="Name"/>, its price in Kafra Points, the
+/// <see cref="Worth"/> the panel shows it against and the <see cref="Items"/> it mails. Its Id is no RechargeConfig
+/// _iID: the two share the shop's offer ids, and a pack that takes a top-up package's is not sold.
+/// </summary>
+public sealed class KafraShopPack
+{
+    public long Id { get; set; }
+    public string Name { get; set; } = "";
+    public long Points { get; set; }
+
+    /// <summary>What the goods are worth in points, shown struck through beside <see cref="Points"/>; 0: not shown.</summary>
+    public long Worth { get; set; }
+
+    public List<KafraShopPackItem> Items { get; set; } = [];
+
+    internal void Validate()
+    {
+        string at = string.Create(CultureInfo.InvariantCulture, $"Ro3Emu:KafraShop:Packs (Id {Id})");
+        if (Id < 1) throw new ArgumentOutOfRangeException(nameof(Id), Id, at + ": Id must be 1 or more.");
+        if (Name.Trim().Length is 0 or > KafraShopOptions.MaxNameLength)
+            throw new ArgumentOutOfRangeException(nameof(Name), Name, at + ": Name must have 1 to 40 characters.");
+        if (Points is < 1 or > Game.KafraPointsService.MaxChange)
+            throw new ArgumentOutOfRangeException(nameof(Points), Points, at + ": Points must be from 1 to 100000000.");
+        if (Worth != 0 && Worth < Points)
+            throw new ArgumentOutOfRangeException(nameof(Worth), Worth, at + ": Worth must be 0 or at least Points.");
+        if (Items.Count is 0 or > KafraShopOptions.MaxItems || Items.Any(i => i.Item < 1 || i.Count < 1))
+            throw new ArgumentOutOfRangeException(nameof(Items), Items.Count, at + ": 1 to 10 Items, each an Item id and a Count of 1 or more.");
+    }
+}
+
+/// <summary>One item of a <see cref="KafraShopPack"/>: <see cref="Count"/> of ItemConfig row <see cref="Item"/>, bound to
+/// the character that claims it when <see cref="Bind"/>.</summary>
+public sealed class KafraShopPackItem
+{
+    public int Item { get; set; }
+    public int Count { get; set; }
+    public bool Bind { get; set; }
 }
 
 /// <summary><see cref="ServerOptions.Campfire"/>: a realm's own Bonfire Party rule, not the client's.</summary>

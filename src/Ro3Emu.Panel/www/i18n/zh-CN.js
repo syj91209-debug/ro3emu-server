@@ -1660,6 +1660,8 @@ I18N.add('zh-CN', {
   // The Kafra shop (pages/kafra-shop.js)
   "Kafra Shop": "卡普拉商城",
   "Packages": "礼包档位",
+  "Special packs": "超值礼包",
+  "Worth {#0} points": "价值 {0} 点",
   "Your order": "下单",
   "Mail to": "收件角色",
   "Buy": "购买",
@@ -1668,7 +1670,7 @@ I18N.add('zh-CN', {
   "Points history": "点数明细",
   "Buy {0} for {#1} Kafra Points? The mail goes to {2}.": "花费 {1} 卡普拉点数购买 {0}？物品将邮寄给 {2}。",
   "Mailed to {0}. {#1} points left.": "已邮寄给 {0}，剩余 {1} 点。",
-  "Spend Kafra Points on the game's top-up packages, at their in-game prices. What you buy arrives by mail in the game.": "用卡普拉点数购买游戏内的充值礼包，价格与游戏内相同。购买的物品通过游戏邮件发放。",
+  "Spend Kafra Points on special packs and on the game's top-up packages, at their in-game prices. What you buy arrives by mail in the game.": "用卡普拉点数购买超值礼包和游戏内的充值礼包（充值礼包价格与游戏内相同）。购买的物品通过游戏邮件发放。",
   "The mail never expires: claim it in the game's mailbox. The first-purchase bonus stays with the in-game top-up.": "邮件永不过期，请到游戏邮箱领取。首充双倍奖励只在游戏内充值时发放。",
   "The shop is closed": "商城已关闭",
   "Purchases do not take Kafra Points on this server now.": "本服务器目前不能用卡普拉点数购买。",

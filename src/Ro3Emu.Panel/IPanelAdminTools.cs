@@ -115,9 +115,11 @@ public sealed record PanelKafraEntry(long Delta, long Balance, string Kind, stri
 /// <param name="Balance">What the account can spend now.</param>
 public sealed record PanelKafraShop(bool Open, long Balance, IReadOnlyList<PanelKafraOffer> Offers, IReadOnlyList<PanelKafraRecipient> Characters);
 
-/// <param name="Id">The package's RechargeConfig row.</param>
-/// <param name="Points">Its price in Kafra Points, as the game's top-up panel charges it.</param>
-public sealed record PanelKafraOffer(long Id, long Points, IReadOnlyList<PanelKafraGood> Goods);
+/// <param name="Id">The package's RechargeConfig row, or the realm's pack.</param>
+/// <param name="Points">Its price in Kafra Points: a top-up package's as the game's top-up panel charges it.</param>
+/// <param name="Name">A pack's name; empty for a top-up package.</param>
+/// <param name="Worth">What a pack's goods are worth in points, shown struck through; 0: not shown.</param>
+public sealed record PanelKafraOffer(long Id, long Points, IReadOnlyList<PanelKafraGood> Goods, string Name, long Worth);
 
 public sealed record PanelKafraGood(long Item, string Name, string Icon, long Count);
 

@@ -35,5 +35,6 @@ public sealed partial class PanelAdminTools
     }
 
     private PanelKafraOffer ShopOffer(KafraShopOffer offer) => new(offer.Id, offer.Cost,
-        [.. offer.Goods.Select(g => new PanelKafraGood(g.Entry, data.ItemName(g.Entry), panel.ItemIconOf(g.Entry), g.Count))]);
+        [.. offer.Goods.Select(g => new PanelKafraGood(g.Entry, data.ItemName(g.Entry), panel.ItemIconOf(g.Entry), g.Count))],
+        offer.Name, offer.Worth);
 }
