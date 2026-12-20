@@ -15,16 +15,19 @@ public sealed partial class PanelBackend
     public Task<bool> ChangePasswordAsync(string account, string current, string replacement) =>
         accounts.ChangePasswordAsync(account, current, replacement);
 
-    /// <summary>The game's own registration (AccountStore.RegisterAsync); the name rule is the SDK login's: trimmed, not empty.</summary>
+    /// <summary>The game's own registration (AccountStore.RegisterAsync); the name rule is the SDK login's: trimmed, not empty.
+    /// A new account gets its starting Kafra Points (KafraStartingPoints) as at the game's first login.</summary>
     public async Task<PanelRegistration> RegisterAsync(string account, string password)
     {
         if (account.Length == 0 || account != account.Trim() || password.Length == 0) return PanelRegistration.Invalid;
-        return await accounts.RegisterAsync(account, password) switch
+        switch (await accounts.RegisterAsync(account, password))
         {
-            AccountStore.Registration.Created => PanelRegistration.Created,
-            AccountStore.Registration.Banned => PanelRegistration.Banned,
-            _ => PanelRegistration.Taken,
-        };
+            case AccountStore.Registration.Created:
+                await starting.GiveAsync(account);
+                return PanelRegistration.Created;
+            case AccountStore.Registration.Banned: return PanelRegistration.Banned;
+            default: return PanelRegistration.Taken;
+        }
     }
 
     public async Task<PanelAccount?> AccountAsync(string account)

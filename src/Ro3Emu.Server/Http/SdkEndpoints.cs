@@ -47,7 +47,7 @@ public static partial class SdkEndpoints
         app.MapGet(GateKeyPath, (Net.GateCrypto crypto) => Results.Text(crypto.PublicKeyPem, "application/x-pem-file"));
 
         app.MapPost(LoginPath, async (HttpRequest request, CredentialLimiter limiter, AccountStore accounts, Ro3Emu.Panel.IPanelOperations panel,
-            IOptions<ServerOptions> options, ILogger<AccountStore> log) =>
+            IOptions<ServerOptions> options, Game.KafraStartingPoints starting, ILogger<AccountStore> log) =>
         {
             if (!limiter.TryAcquire(request.HttpContext)) return Results.StatusCode(StatusCodes.Status429TooManyRequests);
             if (!request.HasFormContentType) return Results.StatusCode(StatusCodes.Status400BadRequest);
@@ -79,6 +79,7 @@ public static partial class SdkEndpoints
                 return Results.Json(new { code = 401 });
             }
             accounts.RecordTypedName(account, identity);
+            if (result == AccountStore.LoginResult.Registered) await starting.GiveAsync(account);
             // The account's login history on the web panel (the address only where the operator keeps addresses).
             await panel.RecordLoginAsync(account, "game", limiter.ClientAddress(request.HttpContext));
             return Results.Json(new { code = 0, data = new { token = await accounts.IssueSdkTokenAsync(account) } });

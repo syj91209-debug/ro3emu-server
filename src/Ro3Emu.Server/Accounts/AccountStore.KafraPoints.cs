@@ -12,6 +12,9 @@ public sealed partial class AccountStore
     public Task<List<KafraLedgerEntry>> ReadKafraLedgerAsync(string account, int limit) =>
         ReadAsync<List<KafraLedgerEntry>>(new KafraLedgerRead(account, limit));
 
+    /// <summary>The accounts whose ledger has no row under <paramref name="prefix"/> followed by their name.</summary>
+    public Task<List<string>> ReadKafraKeyMissingAsync(string prefix) => ReadAsync<List<string>>(new KafraKeyMissingRead(prefix));
+
     /// <summary>Commits one wallet change on its own (a grant): [balance after, 1 when applied now]. A change the balance
     /// cannot pay throws <see cref="KafraPointsShortException"/>.</summary>
     internal Task<long[]> ChangeKafraPointsAsync(KafraPointsChangePlan plan) => WriteAsync<long[]>(plan);

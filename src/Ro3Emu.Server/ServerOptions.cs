@@ -852,7 +852,8 @@ public sealed class ShopOptions
 /// (2026-12-19), not original behavior. On, the cash shop (2001) charges each order its listed price (_iPrice, US
 /// dollars) in points instead of granting it free, whatever <see cref="ShopOptions.FreeProducts"/> says, and every
 /// account is credited <see cref="DailyStipend"/> points each game day before <see cref="DrawFrom"/>, and from it draws
-/// once a game day at its first login (<see cref="DrawTiers"/>). Operators and the AI operator grant more.
+/// once a game day at its first login (<see cref="DrawTiers"/>). A new account starts with <see cref="StartingPoints"/>.
+/// Operators and the AI operator grant more.
 /// </summary>
 public sealed class KafraPointsOptions
 {
@@ -864,6 +865,10 @@ public sealed class KafraPointsOptions
 
     /// <summary>Points per US dollar of an order's listed price, rounded up (0.99 at 100 costs 99).</summary>
     public int PointsPerDollar { get; set; } = 100;
+
+    /// <summary>Points every account is credited once, when it is registered (an account made before: at the next start).
+    /// 0: none. Owner decision 2026-12-20: 3000 on the live realm.</summary>
+    public long StartingPoints { get; set; }
 
     /// <summary>The first game day (yyyy-MM-dd) daily points are owed for; empty: each account's creation day.</summary>
     public string StipendFrom { get; set; } = "";
@@ -915,6 +920,8 @@ public sealed class KafraPointsOptions
     {
         if (DailyStipend is < 0 or > 1_000_000)
             throw new ArgumentOutOfRangeException(nameof(DailyStipend), DailyStipend, "Ro3Emu:KafraPoints:DailyStipend must be from 0 to 1000000.");
+        if (StartingPoints is < 0 or > KafraPointsService.MaxChange)
+            throw new ArgumentOutOfRangeException(nameof(StartingPoints), StartingPoints, "Ro3Emu:KafraPoints:StartingPoints must be from 0 to 100000000.");
         if (PointsPerDollar is < 0 or > 1_000_000)
             throw new ArgumentOutOfRangeException(nameof(PointsPerDollar), PointsPerDollar, "Ro3Emu:KafraPoints:PointsPerDollar must be from 0 to 1000000.");
         if (StipendFrom.Length != 0 && StipendFromDay == 0)

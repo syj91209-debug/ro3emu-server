@@ -2,8 +2,8 @@
 
 **Not original behavior.** The original game charged real money through the store's SDK. This server has no payment
 and charges nothing, so by owner decision (2026-12-19) the cash shop is paid in an account's own currency, the Kafra
-Points (卡普拉点数). Every account receives some each day (a fixed amount, or from `DrawFrom` a draw at its first login),
-and operators give more. The client knows nothing of them:
+Points (卡普拉点数). Every account starts with some, receives more each day (a fixed amount, or from `DrawFrom` a draw
+at its first login), and operators give more. The client knows nothing of them:
 it sends the same order and, with the client hook `OrderRefusals`, shows the server's `ErrMsg` when the points are
 short ([paid products](shop-currency.md#paid-products-without-payment-2001-2004)). The feature is off by default.
 
@@ -16,6 +16,7 @@ short ([paid products](shop-currency.md#paid-products-without-payment-2001-2004)
 | `Enabled` | `false` | Turns the shop to points and starts the daily points. |
 | `DailyStipend` | 200 | Points each account receives per game day (05:00), 0 to 1 000 000. |
 | `PointsPerDollar` | 100 | Points per US dollar of an order's listed price, 0 to 1 000 000. |
+| `StartingPoints` | 0 | Points every account receives once, when it is registered; 0 to 100 000 000. See [starting points](#starting-points). |
 | `StipendFrom` | empty | The first game day (`yyyy-MM-dd`) daily points are owed for. Empty: each account's creation day. |
 | `DrawFrom` | empty | The first game day (`yyyy-MM-dd`) of the daily draw, which replaces the daily points from that day. Empty: no draw. |
 | `StipendUntil` | empty | The last game day (`yyyy-MM-dd`) daily points are owed for. Empty: the day before `DrawFrom` (no end without a draw). Set it to `DrawFrom` to start the draw on a day whose daily points are already owed. |
@@ -28,6 +29,19 @@ With `Enabled` on, the shop takes orders whatever `Ro3Emu:Shop:FreeProducts` say
 `Ro3Emu:Pass:FreePremium` should be off, so the premium pass is bought like the rest. A realm that had it on sets
 `Ro3Emu:Pass:RevokePremiumBefore` to the time it went off, which takes back the premium tracks opened free
 ([battle pass](activities-battlepass-monthcard.md)).
+
+## Starting points
+
+By owner decision (2026-12-20, 3000 on the live realm) every account starts with `StartingPoints`, credited once
+under its own ledger key `kafra/starting/<account>` (kind `starting`, "开局赠送" on the panel), so no path credits them
+twice (`KafraPointsService.GiveStartingPointsAsync`):
+
+- a new account when it is registered: at the game's first login (`SdkEndpoints`, result `Registered`) or at the
+  panel's sign-up (`PanelBackend.RegisterAsync`);
+- every other account at the server's start (`KafraStartingPoints`): one registered before the setting, or while
+  Kafra Points were off, or whose credit failed. So turning the setting on also pays the existing accounts.
+
+The server's own bot accounts (`bot-` names, `AccountStore.IsBotAccount`) get none.
 
 ## The daily draw
 

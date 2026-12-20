@@ -28,7 +28,7 @@ public readonly record struct KafraDrawResult(long Points, long Balance);
 public sealed class KafraPointsService(AccountStore accounts, TimeProvider clock, IOptions<ServerOptions> options)
 {
     /// <summary>The ledger kinds besides <see cref="KafraPointsChangePlan.Stipend"/>.</summary>
-    public const string Grant = "grant", Purchase = "purchase", Draw = "draw";
+    public const string Grant = "grant", Purchase = "purchase", Draw = "draw", Starting = "starting";
 
     /// <summary>The largest single grant or take-back, and the longest note: bounds that keep a balance far from overflow
     /// and a ledger row small (fork policy), not a limit on giving.</summary>
@@ -42,6 +42,12 @@ public sealed class KafraPointsService(AccountStore accounts, TimeProvider clock
 
     /// <summary>The points a day credits: none while Kafra Points are off, so a wallet earns nothing for those days.</summary>
     public long DailyStipend => _options.Enabled ? Math.Max(0, _options.DailyStipend) : 0;
+
+    /// <summary>The points a new account starts with (KafraStartingPoints): none while Kafra Points are off.</summary>
+    public long StartingPoints => _options.Enabled ? Math.Max(0, _options.StartingPoints) : 0;
+
+    /// <summary>The ledger key of an account's starting points is this followed by the account: one per account.</summary>
+    internal const string StartingKeyPrefix = "kafra/starting/";
 
     /// <summary>Today's game day number (DateOnly.DayNumber of GameCalendar.CurrentDay).</summary>
     public long Today => GameCalendar.CurrentDay(clock).DayNumber;
@@ -120,6 +126,20 @@ public sealed class KafraPointsService(AccountStore accounts, TimeProvider clock
             return new(result[1] == 1 ? KafraChangeStatus.Applied : KafraChangeStatus.Duplicate, result[0]);
         }
         catch (Exception e) when (Shortage(e) is { } shortage) { return new(KafraChangeStatus.NotEnough, shortage.Held); }
+    }
+
+    /// <summary>
+    /// Credits the starting points of <paramref name="account"/> once under its key (<see cref="StartingKeyPrefix"/>). Null when there
+    /// are none (Kafra Points off, StartingPoints 0) or there is no such account.
+    /// </summary>
+    public async Task<KafraChangeResult?> GiveStartingPointsAsync(string account)
+    {
+        if (StartingPoints <= 0) return null;
+        var wallet = await accounts.ReadKafraWalletAsync(account);
+        if (wallet.AccountCreatedUtc == null) return null;
+        long[] result = await accounts.ChangeKafraPointsAsync(
+            Change(account, wallet, StartingPoints, Starting, StartingKeyPrefix + account, 0, null, null));
+        return new(result[1] == 1 ? KafraChangeStatus.Applied : KafraChangeStatus.Duplicate, result[0]);
     }
 
     /// <summary>

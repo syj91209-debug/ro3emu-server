@@ -108,6 +108,26 @@ internal sealed class KafraLedgerRead(string account, int limit) : DbReadPlan
     }
 }
 
+/// <summary>The accounts with no kafra_ledger row under their own key (<c>prefix</c> followed by the account name), by name.</summary>
+internal sealed class KafraKeyMissingRead(string prefix) : DbReadPlan
+{
+    internal override int Bytes => 4096 + Encoding.UTF8.GetByteCount(prefix);
+    internal override string Label => "kafra/key-missing";
+    internal override object? Execute(SqliteConnection db, SqliteTransaction tx)
+    {
+        using var cmd = DbSql.Command(db, tx, """
+            SELECT a.name FROM account a
+            WHERE NOT EXISTS (SELECT 1 FROM kafra_ledger l WHERE l.source_key = $prefix || a.name)
+            ORDER BY a.name
+            """);
+        cmd.Parameters.AddWithValue("$prefix", prefix);
+        using var reader = cmd.ExecuteReader();
+        var names = new List<string>();
+        while (reader.Read()) names.Add(reader.GetString(0));
+        return names;
+    }
+}
+
 /// <summary>
 /// Credits the daily points owed up to game day <c>today</c> (<see cref="KafraWalletState.Owed"/>), creating the wallet
 /// when there is none, then applies <c>delta</c> once under <c>sourceKey</c>. A delta of 0 only credits. A source key
