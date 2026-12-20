@@ -225,6 +225,7 @@ public sealed partial class BossSkillSets(GameData data, BossSkillOptions option
         // Pet Tower bosses run the MVP scripts without "MVP" ("Angeling", "orkhero") or with "PT" ("OrcLordPT").
         string tower = (ai.EndsWith("PT", StringComparison.Ordinal) ? ai[..^2] : ai) + "MVP";
         if (MvpFamilies.TryGetValue(tower, out var towerRows)) { rows.AddRange(towerRows.Select(i => (long)i)); return ("tower " + ai, rows, ""); }
+        if (IlmataRows(ai, out string ilmata) is { } melody) { rows.AddRange(melody); return (ilmata, rows, ""); }
         if (RiftFamilies.TryGetValue(ai, out var rift)) { rows.AddRange(rift.Select(i => (long)i)); return ("Rift Crisis " + ai, rows, ""); }
         if (ai.StartsWith("MiniBoss", StringComparison.OrdinalIgnoreCase))
         {
@@ -281,8 +282,8 @@ public sealed partial class BossSkillSets(GameData data, BossSkillOptions option
             var tagged = rows.Where(r => r.Tag == difficulty).Select(r => BaseName(Untag(r.Logic))).ToHashSet(StringComparer.OrdinalIgnoreCase);
             rows.RemoveAll(r => r.Tag == Difficulty.Normal && tagged.Contains(BaseName(r.Logic)));
         }
-        // Only placeholder cooldowns (every row under 3 s): the encounter script paced them (inferred).
-        bool placeholder = rows.Count > 0 && rows.All(r => r.Skill.Cd < RealCooldownMs);
+        // Only placeholder cooldowns (every row under 3 s), or Ilmata's (1000 ms beside a few real ones): the script paced them (inferred).
+        bool placeholder = rows.Count > 0 && (rows.All(r => r.Skill.Cd < RealCooldownMs) || family.StartsWith(IlmataFamily, StringComparison.Ordinal));
         rows.RemoveAll(r => r.Skill.Cd is var cd && (cd <= 0 || !placeholder && cd < RealCooldownMs));
         if (rows.Count == 0) return null;
 
@@ -318,6 +319,7 @@ public sealed partial class BossSkillSets(GameData data, BossSkillOptions option
             }
             bool isOnce = skill.Cd >= OnceCooldownMs;
             if (isOnce) from = Math.Min(1, phases - 1);
+            if (IlmataScriptOwned(family, logic)) (from, to, isOnce) = (ScriptOnly, ScriptOnly, false);
             skills.Add(Build((int)id, skill, logic, placeholder, from, to, isOnce));
         }
         var thresholds = options.PhaseHpPercents.Select(p => Math.Clamp(p, 1, 99) * 100).OrderDescending().Take(phases - 1).ToArray();

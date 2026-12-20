@@ -63,12 +63,8 @@ public sealed partial class ScriptedDungeonService
         if (step.Slide is { } slide) await StartSlideAsync(a, slide);
         await ShowStepGuideWaysAsync(a);
         if (step.Story != 0 && !a.Settled && !a.Room.Closed)
-            // Once, in a var-change event: the client calls PlayCutSceneStory on every push of this var.
-            await BroadcastAsync(a, Event, new DungeonEventNotify
-            {
-                DungeonEntry = a.Plan.SceneEntry, EventType = (DungeonEventType)4, // DungeonEventDungeonVarChange
-                StageNum = a.Wave + 1, LevelNum = 1, Vars = { new DungeonVar { VarId = StoryVar, Vi64 = { step.Story } } },
-            });
+            // Once: the client calls PlayCutSceneStory on every push of the var.
+            await _dungeons.PlayStoryAsync(a, step.Story);
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Scripted scene {Scene} step {Step} '{Stage}' begins; actors {Actors}")]
@@ -101,8 +97,16 @@ public sealed partial class ScriptedDungeonService
         {
             if (a.Settled || a.Room.Closed) return;
             // The catalog validated the point and the row; a changed export only loses the actor.
-            if (NewSceneActor(a, spec) is { } unit && await _instances.AddPropAsync(a.Room, unit)) a.SceneActors.Add(unit);
+            await PlaceActorAsync(a, spec);
         }
+    }
+
+    /// <summary>A scene actor of the spec put in the room; null when it could not be.</summary>
+    internal async Task<SceneActorUnit?> PlaceActorAsync(Attempt a, ReconstructedDungeons.SceneActor spec)
+    {
+        if (a.Room.Closed || NewSceneActor(a, spec) is not { } unit || !await _instances.AddPropAsync(a.Room, unit)) return null;
+        a.SceneActors.Add(unit);
+        return unit;
     }
 
     /// <summary>A scene actor for the step's spec at its scene-editor point, with its buffs; null when the point or the
@@ -154,13 +158,15 @@ public sealed partial class ScriptedDungeonService
     /// <summary>
     /// 32700 on a scene actor (its own UID namespace; false for any other unit). The request is always echoed, as the
     /// client runs the interaction's client-hosted actions from the reply (e.g. 53 opens a dialogue). An interaction
-    /// counts only on a shown actor that offers it, near the player.
+    /// counts only on a shown actor that offers it, near the player. A won room's actors (the Whale's Kafra, shown after
+    /// the win) still answer; their action is the client's own, so nothing else runs.
     /// </summary>
     public async Task<bool> TryInteractAsync(GameSession s, NpcInteractionReq req)
     {
         if (req.NpcUid < SceneActorUidBase || req.NpcUid >= SceneActorUidBase << 1) return false;
         if (await TryTrialInteractAsync(s, req)) return true;
-        var a = Active(s);
+        var a = Active(s) ?? (s.DungeonAttempt is { Settled: true, Room.Closed: false } won
+            && won.SceneActors.Any(u => u.Uid == req.NpcUid) ? won : null);
         var actor = a?.SceneActors.FirstOrDefault(u => u.Uid == req.NpcUid);
         if (actor == null && a != null && a.RetiredActors.Contains(req.NpcUid))
         {
@@ -173,13 +179,15 @@ public sealed partial class ScriptedDungeonService
             : req.SceneConfigId != 0 && req.SceneConfigId != s.SceneEntry ? ErrorCodes.NpcParameter
             : !_catalog.Interactions(actor.NpcId).Contains(req.InteractionId) ? ErrorCodes.NpcParameter
             : MonsterService.Distance(s.Position.X, s.Position.Z, actor.X, actor.Z) > SceneActorReach ? ErrorCodes.NpcTooFar
-            : a!.Mode is { } mode ? mode.InteractionError(a, s, actor.NpcId) : 0;
+            : a!.Mode is { } mode ? mode.InteractionError(a, s, actor.NpcId) is var error and not 0 ? error
+                : WhaleGuns.InteractionError(a, actor, req.InteractionId) : 0;
         _log.LogInformation("{Name} interacts {Interaction} with scene actor {Npc} {Uid} (scene {Scene}, config scene {ConfigScene}, "
             + "distance {Distance:0.0} m): {Result}", s.Role?.Name, req.InteractionId, actor?.NpcId, req.NpcUid, s.SceneEntry,
             req.SceneConfigId, actor == null ? -1 : MonsterService.Distance(s.Position.X, s.Position.Z, actor.X, actor.Z), code);
         await s.SendGameAsync(SceneService.NpcInteraction, new NpcInteractionRsp { Result = code, Req = req });
-        if (code != 0) return true;
-        if (a!.Mode is { } modeAfter) await modeAfter.OnInteractedAsync(a, s, actor!.NpcId);
+        if (code != 0 || a!.Settled) return true;
+        if (a.Mode is { } modeAfter) await modeAfter.OnInteractedAsync(a, s, actor!.NpcId);
+        await WhaleInteractedAsync(a, s, actor!, req.InteractionId);
         await BoardCannonAsync(a!, s, actor!, req.InteractionId);
         await SeatRiderAsync(a!, s, actor!, (int)req.InteractionId);
         var events = new List<(Kind, long)> { (Kind.Interaction, req.InteractionId) };

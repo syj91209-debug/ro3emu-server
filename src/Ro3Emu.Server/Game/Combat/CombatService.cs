@@ -116,7 +116,11 @@ public sealed partial class CombatService : IShardTicker
         public Dictionary<(long Target, bool White, int Tag), bool> SkillSelection { get; } = [];
     }
 
-    public Task CastAsync(GameSession s, CastSkillReq request) => Casting.CastAsync(s, request);
+    public Task CastAsync(GameSession s, CastSkillReq request)
+    {
+        if (FormSkill?.Invoke(s, request) is int form and > 0) request.SkillId = form;
+        return Casting.CastAsync(s, request);
+    }
     public Task InterruptAsync(GameSession s, SkillInterruptReq? req = null) => Casting.InterruptAsync(s, req);
     internal Task RefuseCastAsync(GameSession s, CastSkillReq req, int error, long parameter) => Casting.RefuseCastAsync(s, req, error, parameter);
     internal static bool CastYields(long interruptedType, bool sameSkill, long elapsedMs, int? interruptOffsetMs) =>
@@ -263,8 +267,8 @@ public sealed partial class CombatService : IShardTicker
     internal Task InterruptBossShowAsync(MonsterUnit boss, long session) => Effects.InterruptBossShowAsync(boss, session);
     internal int ArmorElement(GameSession p) => Effects.ArmorElement(p);
     internal Task<int> MonsterSkillHitAsync(MonsterUnit caster, JsonElement row, IEnumerable<GameSession> targets, long sourceId,
-        long session = 0, int damagePercent = 100, bool bossDebuffsOnly = false, int maxHpBasisPoints = 0) =>
-        Effects.MonsterSkillHitAsync(caster, row, targets, sourceId, session, damagePercent, bossDebuffsOnly, maxHpBasisPoints);
+        long session = 0, int damagePercent = 100, bool bossDebuffsOnly = false, int maxHpBasisPoints = 0, int showPoint = 0) =>
+        Effects.MonsterSkillHitAsync(caster, row, targets, sourceId, session, damagePercent, bossDebuffsOnly, maxHpBasisPoints, showPoint);
     internal Task<bool> MonsterStrikeAsync(MonsterUnit source, MonsterUnit target, float reach, Func<long, long> adjust) =>
         Effects.MonsterStrikeAsync(source, target, reach, adjust);
     internal (CombatEffectsService.DisplaceKind Kind, float Distance, int EffectId, int Ms)? AlsoMovesCaster(JsonElement row) =>
@@ -458,6 +462,8 @@ public sealed partial class CombatService : IShardTicker
 
     // Totem passives need the row and final target before the existing post-hit event loses that context.
     public AsyncHook<GameSession, JsonElement> CastLanded { get; } = new("Combat.CastLanded");
+    /// <summary>The unit a player's casts show on (the Madogear it drives, its own body being hidden), else null.</summary>
+    internal Func<GameSession, MonsterUnit?>? CastShownOn { get; set; }
     /// <summary>After a player's own cast applied its effects, with the monsters it processed and its published hit (each
     /// target's result, the allies it healed) (TalentProcs).</summary>
     internal AsyncHook<GameSession, ActiveSkillCast, IReadOnlyList<MonsterUnit>, SkillHitInfo> CastResolved { get; } = new("Combat.CastResolved");
@@ -628,6 +634,15 @@ public sealed partial class CombatService : IShardTicker
     /// was hit as if it stood beside it).
     /// </summary>
     internal static bool Airborne(GameSession p) => p.WorldState.Flying;
+
+    /// <summary>A boss's area or targeted hit passes this player by (Ilmata's Almagia under a Lope, ScriptedDungeonService.Melody).</summary>
+    internal Func<MonsterUnit, GameSession, bool>? EvadesBossHit { get; set; }
+
+    /// <summary>The skill a player's form casts for the one asked (TransformConfig _kTransformBaseSkill), 0 to keep it.</summary>
+    internal Func<GameSession, CastSkillReq, int>? FormSkill { get; set; }
+
+    /// <summary>A boss's hit misses this player: in the air (a flight) or passed by (<see cref="EvadesBossHit"/>).</summary>
+    internal bool EvadesHit(MonsterUnit boss, GameSession p) => Airborne(p) || EvadesBossHit?.Invoke(boss, p) == true;
 
     private async Task MonsterAttackAsync(MonsterUnit m, GameSession p)
     {

@@ -24,7 +24,7 @@ internal static partial class CoreComposition
         // One server per data dir: taken before anything opens the database, released when the app is disposed.
         services.AddSingleton(_ => RealmLock.Acquire(options.DataDir));
         services.AddSingleton(Options.Create(options));
-        services.AddSingleton(clock ?? TestZoneClock.For(options.Testing.LocalUtcOffsetMinutes) ?? TimeProvider.System);
+        services.AddSingleton(clock ?? ZoneClock.For(options) ?? TimeProvider.System);
         services.AddSingleton<GameCalendar>();
         // GM and Admin accounts need two-factor authentication on a public panel unless the operator says otherwise.
         options.Panel.RequireAdmin2FA ??= !options.LocalOnly();
@@ -187,6 +187,7 @@ internal static partial class CoreComposition
         Diagnostics.MetricsEndpoints.Map(app);
         OpsEndpoints.Map(app);
         AccountEndpoints.Map(app);
+        AiOpsComposition.MapAiOps(app);
         // The web panel's public address for launchers that joined (Ro3Emu:Panel:PublicUrl); 404 without one.
         app.MapGet("/ro3emu/panel", (IOptions<ServerOptions> options) =>
             options.Value.Panel is { Enabled: true, PublicUrl: { Length: > 0 } url } && Uri.TryCreate(url, UriKind.Absolute, out var uri)

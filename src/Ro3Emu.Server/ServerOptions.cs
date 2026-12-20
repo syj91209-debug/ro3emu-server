@@ -39,6 +39,10 @@ public sealed class ServerOptions
     /// <summary>The voice relay serves whenever a port is set (the stream is sealed, so off loopback too).</summary>
     public bool VoiceServed() => Voice.Port > 0;
 
+    /// <summary>The game's time zone, an IANA id such as Europe/Warsaw: the 05:00 daily reset, the week and every event
+    /// schedule turn by it. Empty: the machine's own zone. The client shows schedules in the player's own PC zone.</summary>
+    public string? TimeZone { get; set; }
+
     public int HttpPort { get; set; } = 5380;
 
     public int MicroGatePort { get; set; } = 20000;
@@ -367,6 +371,15 @@ public sealed class ServerOptions
     /// </summary>
     public int? GuildLeagueMinMembers { get; set; }
 
+    /// <summary>Turns the Guild League off: no draw, no letters, the ladder unchanged; a tournament under way stops after the
+    /// matches already fought are rewarded. Default false, the original calendar. Turned off again, the League wakes at the
+    /// next tournament's registration.</summary>
+    public bool GuildLeagueAsleep { get; set; }
+
+    /// <summary>With fewer registered guilds than this the Guild League sleeps the same way until the next registration.
+    /// 0 = never.</summary>
+    public int GuildLeagueMinGuilds { get; set; }
+
     /// <summary>
     /// Seconds an in-game role stays in the world after its game socket drops, waiting for the client's silent
     /// reconnect (Phonest ConnectServerReq ReConnection). 60 is the reference
@@ -477,7 +490,7 @@ public sealed class ServerOptions
     /// </summary>
     public TestingOptions Testing { get; set; } = new();
 
-    /// <summary>The split of the game loop (stage E). Off by default.</summary>
+    /// <summary>The split of the game loop (stage E). Off here; the released server turns it on (ShippedDefaults).</summary>
     public LoopOptions Loops { get; set; } = new();
 }
 
@@ -501,7 +514,7 @@ public sealed class LoopOptions
     /// <summary>
     /// Stage E2.3: each map loop runs on a thread of its own besides the world's (GameLoop lanes); a hop to another loop is
     /// a message to its thread. Off (default) one thread runs every logical loop. Only with <see cref="MapLoops"/> above 0.
-    /// Experimental until stage E2.3's gate (re/arch-review-2026-12-01/E2.3-threads.md).
+    /// The released server runs with it on (ShippedDefaults); <c>Ro3Emu__Loops__Threads=false</c> goes back to one thread.
     /// </summary>
     public bool Threads { get; set; }
 }
@@ -1065,6 +1078,11 @@ public sealed class OpenContentOptions
     /// absolute dates. Each repeat is its own territory season (TerritoryWarsClock.Epoch), so rewards settle every cycle.
     /// </summary>
     public int TerritoryWarCycleDays { get; set; } = 14;
+
+    /// <summary>Turns the Territory War off: no battle stage ever opens (the client's "ended" stage 99). The seasons go on
+    /// turning; bids still held are not settled, so the next one refunds them. A round already settled before the switch
+    /// keeps its winners' bids. Set it between seasons.</summary>
+    public bool TerritoryWarAsleep { get; set; }
 
     public bool Perpetual(long timeLimitId) => Enabled && PerpetualWindows && !KeepTimeLimits.Contains(timeLimitId);
     public bool PerpetualAbsoluteWindow(long timeLimitId) => Enabled && PerpetualWindows && PerpetualAbsolute.Contains(timeLimitId);

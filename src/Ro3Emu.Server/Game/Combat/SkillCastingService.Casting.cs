@@ -33,6 +33,9 @@ public sealed class ActiveSkillCast
     /// <summary>The skills of the requests refused while this cast ran: the client waits on each until its reply.</summary>
     internal HashSet<int> RefusedRequests { get; } = [];
     public SkillObject? Operator { get; init; }
+    /// <summary>The unit the cast's timeline showed on (a driven Madogear, CombatService.CastShownOn): its end goes there too,
+    /// even if the caster got off or on meanwhile.</summary>
+    internal MonsterUnit? ShownOn { get; set; }
     /// <summary>Extra effects remain bound to their equipped source after asynchronous publication.</summary>
     internal Func<bool>? SourceEligible { get; init; }
     internal Dictionary<long, long>? GuardianDamage { get; init; }
@@ -122,7 +125,7 @@ public sealed partial class SkillCastingService
         {
             int group = (int)GameData.Int(row!.Value, "_iSkillID"), mode = (int)GameData.Int(row.Value, "_iMode");
             counter = own == null && _combat.CountersBlock(s, row.Value);
-            if (own == null && CooldownEnd(s, group, mode) > Now && !counter) error = ErrorCodes.SkillCooldown;
+            if (own == null && CastReadyAt(s, row.Value) > Now && !counter) error = ErrorCodes.SkillCooldown;
             else if (own == null && Now < s.SwingLockUntilMs - SwingJitterMs && new SkillConfig(row.Value).IsNormalAttack(_data)) error = ErrorCodes.SkillBusy;
             else if (s.SkillCast is { Cancelled: false } active && Now < active.StartMs + active.ChantMs + active.ActionMs
                 && !CastYields(active, row.Value, req, arrivedMs) && !counter) error = ErrorCodes.SkillBusy;
@@ -890,6 +893,7 @@ public sealed partial class SkillCastingService
         req.Face = face;
         async Task Timeline()
         {
+            if (actor == null && !req.IsExtraSkill) action.ShownOn = _combat.CastShownOn?.Invoke(s);
             await SendCastTimelineAsync(s, new UseInSkillInfo
             {
                 SrcID = action.SourceId, SkillID = req.SkillId, TargetId = req.TargetId, TargetPos = req.TargetPos ?? origin,
@@ -1079,11 +1083,17 @@ public sealed partial class SkillCastingService
             && SkillShow.MoveInterruptOffset(_data.SkillTemplate(new SkillConfig(action.Row).ScriptShow), action.ChantMs, action.ActionMs) is { } moveMs)
             s.SwingLockUntilMs = action.StartMs + moveMs;
         s.WalkAllowance.Release(s.UtcNow);
-        await ToPlayerAndViewersAsync(s, SkillEnd, new SkillEndNotify
+        var end = new SkillEndNotify
         {
             SrcID = action.SourceId, SessionId = action.Id, Type = SkillEndNotify.Types.SkillEndType.Interrupted,
             ClearEffect = true, InterruptedInfo = new SkillInterruptedInfo { Type = cause },
-        });
+        };
+        if (action.Operator == null && action.ShownOn is { } shown)
+        {
+            end.SrcID = shown.Uid;
+            await ToUnitAudienceAsync(s, shown, SkillEnd, end);
+        }
+        else await ToPlayerAndViewersAsync(s, SkillEnd, end);
     }
 
     /// <summary>A skill row the server casts for the player on its next walk (Swift Warg after Warg Strike or Warg Hunt, TalentProcs).</summary>
@@ -1127,6 +1137,14 @@ public sealed partial class SkillCastingService
             else s.Attack = null;
         }
         if (s.SkillCast is not { } cast || new SkillConfig(cast.Row).Movement != 0) return;
+        // A gun fired from its seat (AimsFromSeat): the seated gunner cannot walk, and the client reports the seat it put the
+        // gunner on as a stop right after the first shot (in-game 19.12: 2.8 m from where the HookGun was taken, 18 ms
+        // after its 6109101), which is no step away.
+        if (AimsFromSeat?.Invoke(s, (int)new SkillConfig(cast.Row).Id) == true)
+        {
+            cast.Origin = s.Position.Clone();
+            return;
+        }
         // A walk that sets off (not a stop) after the arrival grace ends a cast that holds the caster in place, even before it
         // has moved: the client interrupts such a cast to walk, and the walk budget is held until the cast ends.
         if (Distance(cast.Origin, s.Position) <= 0.1f && !(s.WorldState.Walking && Now - cast.StartMs > ArrivalGraceMs)) return;

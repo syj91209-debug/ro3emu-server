@@ -2,11 +2,12 @@ AppraisalService.Appraised (1)
   AchievementService.<.ctor> lambda
 AuctionService.GuildBid (1)
   TaskService.OnGuildAuctionBid
-BuffService.Changed (6)
+BuffService.Changed (7)
   ResonancePassives.RuneKnightBuffsChangedAsync
   ResonancePassives.RoyalGuardBuffsChangedAsync
   SkillCastingService.RefreshSkillParametersOnBuffsAsync
   SkillService.RefreshFollowUpsAsync
+  ScriptedDungeonService.LopeFormAsync
   TalentProcs.OnBuffsChangedAsync
   StealthEffects.PublishAsync
 BuffService.ControlResisted (1)
@@ -111,7 +112,8 @@ CombatService.BossAreaLanded (1)
   RaidTrialsService.TrialBreakersAsync
 CombatService.CardHitReactions (1)
   CardEffects.ReflectAsync
-CombatService.CastLanded (5)
+CombatService.CastLanded (6)
+  ScriptedDungeonService.WhaleShotAsync
   ChickenBattleService.ChickenCastAsync
   CasualBattleService.CastLandedAsync
   SiegeService.SiegeLeapLandedAsync
@@ -128,11 +130,13 @@ CombatService.CastResolved (10)
   TalentProcs.OnCastResolvedAsync
   ResonancePassives.OnCastResolvedAsync
   PassiveSkills.OnCastResolvedAsync
-CombatService.DamageAdjusters (13)
+CombatService.DamageAdjusters (15)
   PetCombatService.<WireGuardians> lambda
   PetCombatService.<WireGuardians> lambda
+  ChaosCourtService.NoteDamage
   RaidTrialsService.TrialDamage
   RaidTrialsService.<WireCombat> lambda
+  ScriptedDungeonService.WhaleBossDamage
   MvpService.<.ctor> lambda
   SiegeService.<.ctor> lambda
   TowerService.<RegisterSuppression> lambda
@@ -148,11 +152,12 @@ CombatService.Dealt (5)
   TimedBattleService.DragonDealt
   CasualBattleService.BossDealt
   GuildHuntingService.Dealt
-CombatService.DealtAsync (8)
+CombatService.DealtAsync (9)
   PetCombatService.GuardianDamageReactionAsync
   PetCombatService.GuardianWindowMonsterHitAsync
   PetCombatService.<WireGuardians> lambda
   RaidTrialsService.TrialBossHitAsync
+  ScriptedDungeonService.WhaleBossHitAsync
   TotemEffects.OnDealtAsync
   CardEffects.OnDealtAsync
   TalentProcs.RowProcsOnDealtAsync
@@ -169,10 +174,11 @@ CombatService.ExtraHeal (1)
   TotemEffects.ExtraHealing
 CombatService.ExtraHitDamage (1)
   TotemEffects.ExtraDamage
-CombatService.GrantedSkill (7)
+CombatService.GrantedSkill (8)
   CombatService.<.ctor> lambda
   MountService.<.ctor> lambda
   RaidTrialsService.FiresCannon
+  ScriptedDungeonService.WhaleSkill
   CasualBattleService.<HookArena> lambda
   CasualBattleService.<HookArena> lambda
   WarMachineService.SeatSkill
@@ -223,13 +229,14 @@ CombatService.MonsterDamageApplied (2)
   ResonancePassives.BubblesTakeDamageAsync
 CombatService.PlayerDamageAdjusters (1)
   CardEffects.AdjustDamageTaken
-CombatService.PlayerDied (16)
+CombatService.PlayerDied (17)
   RaidTrialsService.SpinFellAsync
   DungeonService.PlayerDiedAsync
   AdventureActivityService.InterruptConchAsync
   ChickenBattleService.ChickenDiedAsync
   RiftBattleService.OnePieceDiedAsync
   CasualBattleService.DiedAsync
+  GuildChallengeService.WipedAsync
   WildAfkService.<.ctor> lambda
   TerritoryWarsService.DiedAsync
   FactionWorldService.WorldDiedAsync
@@ -284,7 +291,8 @@ CombatService.TakenAsync (7)
   StealthEffects.<.ctor> lambda
 CombatService.TowerPetDied (1)
   TowerService.PetDiedAsync
-DailyActivityService.EventProjections (1)
+DailyActivityService.EventProjections (2)
+  CasualBattleService.Project
   FestivalService.Project
 DungeonService.Completed (3)
   AchievementService.<.ctor> lambda
@@ -382,7 +390,7 @@ SceneService.BeforeSelf (3)
   WardrobeService.ReconcileAsync
   MountService.ReconcileAsync
   InstanceService.RecoverOnReturnAsync
-SceneService.Leaving (28)
+SceneService.Leaving (29)
   CombatService.ClearSkillsAsync
   BuffService.ClearOnSceneAsync
   SkillCastingService.ClearSceneSkillProtocolAsync
@@ -391,6 +399,7 @@ SceneService.Leaving (28)
   InstanceService.AbandonAsync
   DungeonService.AbandonAsync
   ScriptedDungeonService.StopSlideAsync
+  ScriptedDungeonService.StopWhaleSlideAsync
   LifeJobService.CancelAsync
   AdventureActivityService.LeaveConchesAsync
   TimedBattleService.LeavingAsync
@@ -413,9 +422,10 @@ SceneService.Leaving (28)
   EmojiService.LeavingAsync
 SceneService.LineSwitchChecks (1)
   WorldInteractionService.<.ctor> lambda
-SceneService.Loaded (28)
+SceneService.Loaded (29)
   MountService.RemountOnArrivalAsync
   DungeonService.LoadedAsync
+  ScriptedDungeonService.GiveLopeAsync
   PronteraDefenseService.ApplyPrepBuffAsync
   AdventureActivityService.OnTreasureSceneLoadedAsync
   AdventureActivityService.ReloadConchesAsync

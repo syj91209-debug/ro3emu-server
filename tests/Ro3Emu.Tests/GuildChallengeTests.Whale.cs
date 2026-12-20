@@ -1,0 +1,293 @@
+using Microsoft.Extensions.Options;
+using Romsg;
+using Ro3Emu.Bot;
+using Ro3Emu.Server;
+using Ro3Emu.Server.Accounts;
+using Ro3Emu.Server.Game;
+using Ro3Emu.Server.Maps;
+
+namespace Ro3Emu.Tests;
+
+public sealed partial class GuildChallengeTests
+{
+    [ClientDataFact]
+    public async Task IlmatasSevenPhasesPlayOverTheAirshipTheWastesAndTheChute()
+    {
+        await using var alice = await InWorld("Alice");
+        long guild = await Guild(alice);
+        var store = Service<GuildChallengeStore>();
+        var state = store.Load(guild);
+        state.Season = Service<SeasonService>().SeasonId; state.PassedDifficulty = 2;
+        store.Save(guild, state);
+        await Gm(alice, "!guildchallenge open");
+        Assert.Equal(0, await Open(alice, 3));
+        Assert.Equal(0, await Enter(alice, 3011107)); await Load(alice, 3011107);
+        await Command(alice, "DungeonStart"); await Kill(alice); await Watched(alice, 3006);
+        Assert.Equal(DungeonRes.Success, (await Next(alice, DungeonService.Result, DungeonResNotify.Parser)).Res);
+        Assert.Equal(0, await Enter(alice, 3011108)); await Load(alice, 3011108);
+        var whale = Session(alice).DungeonAttempt!.Mode!.Whale!;
+        Assert.Equal((3011112, 3011111), (whale.Boneyard, whale.Chute));
+        await Command(alice, "DungeonStart");
+        await PlayWhale(whale, alice);
+        await Watched(alice, 3007); // the airship sails up to the court at stage 2's win (inferred)
+        Assert.Equal(DungeonRes.Success, (await Next(alice, DungeonService.Result, DungeonResNotify.Parser)).Res);
+
+        // The result is shown in the flats, whose Kafra (editor point 19) leads on to 3011110 and, won, its own flats.
+        long flats = await Load(alice, 3011109, stage: 2);
+        var lobby = Session(alice).DungeonAttempt!;
+        Assert.Equal(flats, lobby.Room.Id);
+        Assert.True(lobby.Settled);
+        var guide = Assert.Single(lobby.SceneActors, u => u.NpcId == 4115001);
+        Assert.Equal(19, guide.Point);
+        Assert.Equal(0, await Interact(alice, guide, 411500101));
+        Assert.Equal(0, await Enter(alice, 3011110)); await Load(alice, 3011110);
+        Assert.Null(Session(alice).DungeonAttempt!.Mode!.Whale); // one scene and its flats: the Chaos Court's own script
+        await Command(alice, "DungeonStart");
+        await OnLoop(() => // test aid: the phases are ChaosCourt's own tests; here the boss falls at once
+        {
+            Session(alice).DungeonAttempt!.Room.Monsters.Single(m => m.Template.NpcId == 6020004).GuardHp = 0;
+            return Task.CompletedTask;
+        });
+        await Kill(alice);
+        Assert.Equal(DungeonRes.Success, (await Next(alice, DungeonService.Result, DungeonResNotify.Parser)).Res);
+        await Load(alice, 3011114, stage: 2); // the last stage's flats; the victory panel opens there
+    }
+
+    [ClientDataFact]
+    public async Task IlmatasTempleOfMelodyBringsAlmagiaAndLope()
+    {
+        await using var alice = await InWorld("Alice");
+        Service<IOptions<ServerOptions>>().Value.ScriptedScenePacePercent = 10; // the 90 % hold lasts 3.5 s
+        var a = await MelodyAsync(alice);
+        Assert.DoesNotContain(a.Room.Monsters, m => m.Template.NpcId == 6000043); // Almagia comes with the Lope prompt
+        var boss = a.Room.Monsters.Single(m => !a.ScriptSpawned.Contains(m.Uid));
+        Assert.Equal(boss.Template.MaxHp * 9000 / 10000, boss.GuardHp); // the first hold
+        await OnLoop(() => { boss.Wound(boss.Template.MaxHp); return Task.CompletedTask; }); // test aid: one hit through 90 %
+        await Until(() => boss.Hp == boss.Template.MaxHp * 9000 / 10000); // held at the threshold itself
+        await Next(alice, ScriptedDungeonService.SystemBroadcast, SystemBoardCastMsgNtf.Parser, c => c.ChatId == 4200001);
+        await Until(() => a.Room.Monsters.Any(m => m.Template.NpcId == 6000043 && m.Invulnerable));
+        var almagia = a.Room.Monsters.Single(m => m.Template.NpcId == 6000043); // Kun_GVE_Easy
+        Assert.True(almagia.Invulnerable);
+        Assert.Contains(almagia.Uid, a.ScriptSpawned);
+        Assert.DoesNotContain(a.Room.Monsters, m => m.Template.NpcId == 6000040); // the Shadows come with the beats
+        await Next(alice, CombatService.AoiAttrChange, AOIAttrChange.Parser, // the button: TransformMark 2706, form 12
+            c => c.EntityUuid == (ulong)Session(alice).Role!.Id && c.Property.Any(p => p.Idx == 2706 && p.Data == 12));
+        await Until(() => Session(alice).Buffs.Any(b => b.ConfigId == 6000001));
+
+        var combat = Service<CombatService>();
+        Assert.Equal(4122201, combat.FormSkill?.Invoke(Session(alice), new CastSkillReq { SkillId = 1001101, ComboIndex = 1 })); // a normal attack
+        bool before = true;
+        await OnLoop(() => { before = combat.EvadesBossHit?.Invoke(almagia, Session(alice)) == true; return Task.CompletedTask; });
+        Assert.False(before);
+        long held = boss.Hp;
+        await OnLoop(() => { Session(alice).Position = boss.Pos.Clone(); return Task.CompletedTask; }); // test aid: jump at the boss
+        await Fire(alice, 1001101); // a normal attack: in the form, the Lope
+        await Until(() => combat.EvadesBossHit?.Invoke(almagia, Session(alice)) == true);
+        Assert.Equal(held, boss.Hp); // a dodge, not a 2000 % blow
+        await Until(() => Session(alice).Buffs.Any(b => b.ConfigId == 6000501)); // the double jump buff
+        await Fire(alice, 1001101); // the second press: mode 1, Player_GVE_S0_Jump1
+        await Next(alice, CombatService.UseInSkill, UseInSkillInfo.Parser, u => u.SrcID == Session(alice).Role!.Id && u.SkillID == 4122202);
+        Assert.Equal(held, boss.Hp);
+
+        var clock = Service<GameLoop>();
+        await Until(() => Session(alice).SkillCast is not { Cancelled: false } jump || clock.NowMs >= jump.StartMs + jump.ChantMs + jump.ActionMs);
+        await OnLoop(() => { Session(alice).GmCombat |= GmCombatSwitches.Unlimited; return Task.CompletedTask; }); // test aid: outlast the waves
+        await Until(() => !Session(alice).Buffs.Any(b => b.ConfigId == 6000001)); // the window ends: the bar is back
+        await Until(() => !a.Room.Monsters.Contains(almagia));
+        Assert.Equal(0, combat.FormSkill?.Invoke(Session(alice), new CastSkillReq { SkillId = 1001101, ComboIndex = 1 }));
+        await Until(() => !boss.Invulnerable && boss.GuardHp == boss.Template.MaxHp * 4830 / 10000); // the hold is over
+        await OnLoop(() => { boss.GuardHp = 0; return Task.CompletedTask; }); // test aid: past the later holds
+        await Kill(alice);
+        await Watched(alice, 3006);
+        Assert.Equal(DungeonRes.Success, (await Next(alice, DungeonService.Result, DungeonResNotify.Parser)).Res);
+    }
+
+    /// <summary>The Temple of Melody's thresholds: one hit through 70 % stops at the 48.3 % hold, after the Water Wall's
+    /// prompt and the Shadows, and the hold brings Almagia's Kun Water Vortex.</summary>
+    [ClientDataFact]
+    public async Task IlmatasTempleOfMelodyFollowsTheBosssHealth()
+    {
+        await using var alice = await InWorld("Alice");
+        // At 1 % of its pace, with Alice beside the boss (it does not walk home whole) and outlasting its blows.
+        Service<IOptions<ServerOptions>>().Value.ScriptedScenePacePercent = 1;
+        var a = await MelodyAsync(alice);
+        var boss = a.Room.Monsters.Single(m => !a.ScriptSpawned.Contains(m.Uid));
+        await OnLoop(() => { Session(alice).GmCombat |= GmCombatSwitches.Unlimited; return Task.CompletedTask; }); // test aid
+        await Fight(alice, boss);
+        await OnLoop(() => { boss.Wound(boss.Template.MaxHp); return Task.CompletedTask; }); // to the 90 % hold
+        await Until(() => Mark(boss, BossBarMarks.LockHpData) is { LongParam: 1 }); // the bar's lock
+        Assert.Equal(BossBarMarks.BerserkCountdownMark, Mark(boss, BossBarMarks.BossWildData)!.ListLongParam[0]);
+        await Until(() => !boss.Invulnerable && boss.GuardHp == boss.Template.MaxHp * 4830 / 10000);
+        await Until(() => Mark(boss, BossBarMarks.LockHpData) == null);
+        await OnLoop(() => { boss.Wound(boss.Template.MaxHp); return Task.CompletedTask; }); // one hit through 70 %
+        Assert.True(boss.Invulnerable);
+        await Next(alice, ScriptedDungeonService.SystemBroadcast, SystemBoardCastMsgNtf.Parser, c => c.ChatId == 4200005);
+        await Until(() => a.Room.Monsters.Any(m => m.Template.NpcId == 6000040)); // the Shadows
+        await Next(alice, CombatService.UseInSkill, UseInSkillInfo.Parser, u => u.SkillID == 6024001); // Kun Water Vortex - Easy
+        await Until(() => !boss.Invulnerable && boss.GuardHp == boss.Template.MaxHp * 3000 / 10000);
+        // 15 minutes from the pull, at 1 % of the pace: the berserk bar.
+        await Until(() => Mark(boss, BossBarMarks.BossWildData)?.ListLongParam[0] == BossBarMarks.BerserkMark);
+    }
+
+    private static CustomParam? Mark(Ro3Emu.Server.Maps.MonsterUnit boss, long id) => boss.CustomData.FirstOrDefault(c => c.Id == id)?.CustomParam;
+
+    /// <summary>Alice's guild opens the Easy Temple of Melody and she starts it.</summary>
+    private async Task<DungeonService.Attempt> MelodyAsync(BotClient alice)
+    {
+        await Guild(alice);
+        await Gm(alice, "!guildchallenge open");
+        Assert.Equal(0, await Open(alice, 1));
+        Assert.Equal(0, await Enter(alice, 3011130)); await Load(alice, 3011130);
+        await Command(alice, "DungeonStart");
+        var a = Session(alice).DungeonAttempt!;
+        await Until(() => a.Room.Monsters.Any(m => !a.ScriptSpawned.Contains(m.Uid) && m.GuardHp > 0)); // the script watches the boss
+        return a;
+    }
+
+    /// <summary>
+    /// The seven phases, played by the first bot while every bot follows the run's moves: I the cannons and the line,
+    /// II the fight to 70 %, III the Wastes to their finish line, IV the fight to 40 %, V the Chute to its bottom, VI the
+    /// cannons again, VII the fight, up to the boss's last hit (the result is the caller's to read).
+    /// </summary>
+    private async Task PlayWhale(WhaleRun whale, params BotClient[] bots)
+    {
+        var bot = bots[0];
+        // The boss's moves and the sky's stings without damage: the run is what is tested here (WhaleBack's own tests).
+        Service<IOptions<ServerOptions>>().Value.BossSkills.DamagePercent = 0;
+        await OnLoop(() => { foreach (var b in bots) Session(b).GmCombat |= GmCombatSwitches.Unlimited; return Task.CompletedTask; }); // nor its swings
+        await Cannons(bots, whale, phase: 1);
+        Assert.Equal((2, 3), (whale.Phase, whale.Passed));
+
+        await HitDown(bot, whale);
+        foreach (var b in bots) await Load(b, whale.Boneyard, stage: 1);
+        Assert.Equal(3, whale.Phase);
+        var wastes = Session(bot).DungeonAttempt!;
+        Assert.NotEmpty(wastes.ScriptSpawned);
+        Assert.Contains(wastes.Room.Monsters, m => m.Template.NpcId is 6090005); // the guardian behind
+        long kept = whale.BossHp;
+
+        await At(bot, whale.Boneyard, 28);
+        foreach (var b in bots) await Load(b, whale.Head, stage: 1);
+        Assert.Equal((4, 3), (whale.Phase, whale.Passed));
+        Assert.Equal(kept, WhaleBoss(Session(bot).DungeonAttempt!).Hp);
+
+        await HitDown(bot, whale);
+        foreach (var b in bots) await Load(b, whale.Chute, stage: 1);
+        Assert.Equal(5, whale.Phase);
+        var slide = await Next(bot, DungeonService.Event, DungeonEventNotify.Parser, e => e.CliFuncname == "SyncWhaleBackState");
+        Assert.Equal(1, slide.Params[0].IntParams[0]);
+        await Until(() => Session(bot).Buffs.Any(b => b.ConfigId == 6000001));
+        // the slide itself is the slide custom data: SyncWhaleBackState alone leaves the player walking
+        Assert.True(ScriptedDungeonService.Sliding(Session(bot)));
+        // a shooter whose leash does not reach the player is not taken and dropped every watch
+        long[] Dropped() => [.. bot.Inbox.Snapshot().Where(e => e.IsGame(WorldCoreService.Hatred))
+            .SelectMany(e => PlayerBeHatredNotify.Parser.ParseFrom(e.Body).RemoveEnemyList)];
+        int before = Dropped().Length;
+        long since = Service<GameLoop>().NowMs;
+        await Until(() => Service<GameLoop>().NowMs >= since + 1500); // three watches
+        Assert.All(Dropped().Skip(before).CountBy(uid => uid), dropped => Assert.Equal(1, dropped.Value));
+        // the Chute keeps its slide controls: the button's buff is no Lope form there
+        Assert.Equal(0, Service<CombatService>().FormSkill?.Invoke(Session(bot), new CastSkillReq { SkillId = 1001101, ComboIndex = 1 }));
+
+        await At(bot, whale.Chute, 19);
+        foreach (var b in bots) await Load(b, whale.Head, stage: 1);
+        Assert.DoesNotContain(Session(bot).Buffs, b => b.ConfigId is 6000001 or 6003001);
+        Assert.False(ScriptedDungeonService.Sliding(Session(bot)));
+        Assert.Equal((6, 4), (whale.Phase, whale.Passed));
+        await Cannons(bots, whale, phase: 6);
+        Assert.Equal((7, 7), (whale.Phase, whale.Passed));
+        await Kill(bot);
+    }
+
+    /// <summary>A cannon phase: ten HeavyGun shots, one HookGun shot, then the line's marker.</summary>
+    private async Task Cannons(BotClient[] bots, WhaleRun whale, int phase)
+    {
+        var bot = bots[0];
+        Assert.Equal(phase, whale.Phase);
+        var a = Session(bot).DungeonAttempt!;
+        var heavy = a.SceneActors.Where(u => u.NpcId == 6100012).ToArray();
+        Assert.Equal(5, heavy.Length);
+        Assert.All(heavy, gun => Assert.Contains(gun.Buffs, b => b.ConfigId == 6101501));
+        var hook = a.SceneActors.First(u => u.NpcId == 6100011);
+        Assert.DoesNotContain(hook.Buffs, b => b.ConfigId == 6101301);
+        Assert.Equal(ErrorCodes.NpcParameter, await Interact(bot, hook, 6000014)); // its gate is shut until Weak
+        Assert.Equal(0, await Interact(bot, heavy[0], 6000015));
+        for (int shot = 1; shot <= 10; shot++)
+        {
+            await Fire(bot, 6109201);
+            await Until(() => whale.Weak == shot * 10);
+        }
+        await Until(() => hook.Buffs.Any(b => b.ConfigId == 6101301) && whale.Passed == (phase == 1 ? 1 : 5));
+        await Next(bot, ScriptedDungeonService.SystemBroadcast, SystemBoardCastMsgNtf.Parser, c => c.ChatId == 6100002); // about to become Weak
+        await Next(bot, ScriptedDungeonService.SystemBroadcast, SystemBoardCastMsgNtf.Parser, c => c.ChatId == 6100003); // Weak
+        Assert.DoesNotContain(heavy[0].Buffs, b => b.ConfigId == 6101501);
+        await OnLoop(() => Service<WorldInteractionService>().PutDownFromSceneActorAsync(Session(bot), a.Riders[Session(bot)]));
+        Assert.Equal(0, await Interact(bot, hook, 6000014));
+        await Fire(bot, 6109101, seatStop: 2.8f);
+        await Until(() => whale.Hooked && a.SceneActors.Any(u => u.NpcId == 6100016));
+        var marker = Assert.Single(a.SceneActors, u => u.NpcId == 6100016);
+        await Next(bot, ScriptedDungeonService.SystemBroadcast, SystemBoardCastMsgNtf.Parser, c => c.ChatId == 6100005); // line secured
+        await OnLoop(() => Service<WorldInteractionService>().PutDownFromSceneActorAsync(Session(bot), a.Riders[Session(bot)]));
+        Assert.Equal(0, await Interact(bot, marker, 6000017));
+        await Until(() => whale.Boarded && a.Room.Monsters.Any(m => !a.ScriptSpawned.Contains(m.Uid)));
+        foreach (var other in bots.Skip(1)) Assert.Equal(0, await Interact(other, marker, 6000017)); // the line stays up for all
+    }
+
+    /// <summary>The stage's boss, not the units its script brings (the sky's jellyfish, the airship monsters, the elites).</summary>
+    private static MonsterUnit WhaleBoss(DungeonService.Attempt a) => a.Room.Monsters.Single(m => !a.ScriptSpawned.Contains(m.Uid));
+
+    private async Task<int> Interact(BotClient bot, SceneActorUnit actor, long interaction)
+    {
+        await OnLoop(() => { Session(bot).Position = new Vec3 { X = actor.X, Y = actor.Y, Z = actor.Z }; return Task.CompletedTask; });
+        await bot.SendGameAsync(SceneService.NpcInteraction, new NpcInteractionReq { NpcUid = actor.Uid, InteractionId = (int)interaction });
+        return (await Next(bot, SceneService.NpcInteraction, NpcInteractionRsp.Parser)).Result;
+    }
+
+    /// <param name="seatStop">The stop the client sends right behind the shot, this far from where the gun was taken: the
+    /// seat it put the gunner on.</param>
+    private async Task Fire(BotClient bot, int skill, float seatStop = 0)
+    {
+        var s = Session(bot);
+        await OnLoop(() => { s.Combat.SkillCds.Clear(); s.Combat.SkillModeCds.Clear(); s.SkillCast = null; return Task.CompletedTask; });
+        await bot.SendGameAsync(CombatService.UseSkill, new CastSkillReq { SkillId = skill, OpUnitId = s.Role!.Id, TargetPos = s.Position.Clone() });
+        if (seatStop > 0)
+            await bot.SendGameAsync(MsgId.Walk, new WalkReq { Pos = new Vec3 { X = s.Position.X + seatStop, Y = s.Position.Y, Z = s.Position.Z }, BStop = true, SpeedRate = 1 });
+        Assert.Equal(0, (await Next(bot, CombatService.UseSkill, CastSkillRsp.Parser)).Result);
+    }
+
+    /// <summary>Takes the boss one hit above the health that ends the phase, then swings until the run moves on.</summary>
+    private async Task HitDown(BotClient bot, WhaleRun whale)
+    {
+        int phase = whale.Phase;
+        var boss = WhaleBoss(Session(bot).DungeonAttempt!);
+        Vec3 pos = null!;
+        await OnLoop(() =>
+        {
+            Service<MonsterService>().Engage(boss, Session(bot));
+            boss.Hp = boss.Template.MaxHp * (phase == 2 ? 7000 : 4000) / 10000 + 1; pos = boss.Pos;
+            Session(bot).Position = pos.Clone(); // test aid: the boss may stand far from where the run arrived
+            return Task.CompletedTask;
+        });
+        long floor = boss.Template.MaxHp * (phase == 2 ? 7000 : 4000) / 10000;
+        for (int swing = 0; boss.Hp > floor; swing++)
+        {
+            Assert.True(swing < 20, "the basic attack never landed");
+            await OnLoop(() => { Session(bot).Combat.SkillCds.Clear(); Session(bot).Combat.SkillModeCds.Clear(); Session(bot).SkillCast = null; return Task.CompletedTask; });
+            await bot.SendGameAsync(CombatService.UseSkill, new CastSkillReq { SkillId = 1000001, TargetId = boss.Uid });
+            int result = (await Next(bot, CombatService.UseSkill, CastSkillRsp.Parser)).Result;
+            Assert.True(result == 0, $"swing {swing}: {result}, boss {boss.Hp}/{floor}, phase {whale.Phase}");
+            await Next(bot, CombatService.SkillHit, SkillHitInfo.Parser, h => h.Dsts.Any(d => d.DstID == boss.Uid));
+        }
+        await Until(() => whale.Phase != phase);
+        Assert.True(boss.Hp > 0);
+    }
+
+    /// <summary>Puts the player in a region of the scene, where the run's watch finds it.</summary>
+    private async Task At(BotClient bot, long scene, long region)
+    {
+        var r = Service<DungeonCatalog>().Map(scene)!.Regions[region];
+        await OnLoop(() => { Session(bot).Position = new Vec3 { X = r.X, Y = r.Y, Z = r.Z }; return Task.CompletedTask; });
+    }
+
+    private static Task Until(Func<bool> condition) => DeliveredAsync(condition, "the run did not get there");
+}

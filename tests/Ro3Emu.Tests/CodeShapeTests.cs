@@ -23,7 +23,7 @@ public sealed class CodeShapeTests
     private const int ClassesWith15OrMoreDependencies = 24;
     private const int ClassesOver20Dependencies = 0;
     private const int ClassesOver2500LinesInGame = 0;
-    private const int RoleNullForgiving = 945;
+    private const int RoleNullForgiving = 944;
     private const int LinesOver200Chars = 0;
     private const int ExposedHookLists = 0;
     private const int NumericIsOpenCalls = 0;
@@ -37,7 +37,7 @@ public sealed class CodeShapeTests
     private const int PrivateRepoRootHelpersInTests = 0;
     private const int ServerHostCreateOutsideTestServer = 193;
     private const int ClearAllPoolsInTests = 61;
-    private const int TaskDelayCallsInTests = 529;
+    private const int TaskDelayCallsInTests = 527;
 
     private static readonly string ObjDir = Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar;
     private static readonly string BinDir = Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar;

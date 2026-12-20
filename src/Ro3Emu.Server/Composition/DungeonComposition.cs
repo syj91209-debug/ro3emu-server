@@ -24,6 +24,8 @@ internal static class DungeonComposition
         services.AddSingleton<RealmOfGodsService>();
         services.AddSingleton<DungeonStatisticsService>();
         services.AddSingleton<ScriptedDungeonService>();
+        services.AddSingleton<ChaosCourtService>();
+        services.AddSingleton<WhaleBackService>();
         services.AddSingleton<TowerService>();
         services.AddSingleton<ValhallaService>();
 
@@ -41,7 +43,9 @@ internal static class DungeonComposition
             app.Services.GetRequiredService<RaidTrialsService>(),
             app.Services.GetRequiredService<RealmOfGodsService>(),
             app.Services.GetRequiredService<DungeonStatisticsService>(),
-            app.Services.GetRequiredService<ScriptedDungeonService>());
+            app.Services.GetRequiredService<ScriptedDungeonService>(),
+            app.Services.GetRequiredService<ChaosCourtService>(),
+            app.Services.GetRequiredService<WhaleBackService>());
     }
 
     public static void WireDungeonTaskHooks(WebApplication app)

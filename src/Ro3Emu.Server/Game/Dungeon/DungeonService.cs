@@ -116,9 +116,15 @@ public sealed partial class DungeonService(GameData data, DungeonCatalog catalog
     internal RealmOfGodsService Realm { get; private set; } = null!;
     internal DungeonStatisticsService Stats { get; private set; } = null!;
     internal ScriptedDungeonService Scripted { get; private set; } = null!;
+    internal ChaosCourtService Chaos { get; private set; } = null!;
+    internal WhaleBackService WhaleBack { get; private set; } = null!;
 
-    internal void BindSubsystems(RaidTrialsService raids, RealmOfGodsService realm, DungeonStatisticsService stats, ScriptedDungeonService scripted)
+    internal void BindSubsystems(RaidTrialsService raids, RealmOfGodsService realm, DungeonStatisticsService stats, ScriptedDungeonService scripted,
+        ChaosCourtService chaos, WhaleBackService whaleBack)
     {
+        Chaos = chaos;
+        WhaleBack = whaleBack;
+        chaos.Wire();
         Raids = raids;
         Realm = realm;
         Stats = stats;
@@ -208,13 +214,22 @@ public sealed partial class DungeonService(GameData data, DungeonCatalog catalog
         Scripted.EnterGuildChallengeAsync(s, plan, mode, existing);
     internal Task StartGuildChallengeAsync(Attempt a) => Scripted.StartGuildChallengeAsync(a);
     internal Task StopGuildChallengeAsync(Attempt a) => Scripted.StopGuildChallengeAsync(a);
+    internal Task<bool> ResetGuildChallengeAsync(Attempt a) => Scripted.ResetGuildChallengeAsync(a);
+    internal Task<Attempt?> MoveGuildChallengeToLobbyAsync(Attempt a, long lobby, IReadOnlyList<GameSession> members) =>
+        Scripted.MoveGuildChallengeToLobbyAsync(a, lobby, members);
+    internal Task ShowGuildChallengeNpcsAsync(Attempt a) => Scripted.ShowGuildChallengeNpcsAsync(a);
+    internal Task TeleportInRoomAsync(GameSession s, MapPoint at) => Scripted.TeleportInRoomAsync(s, at);
     internal List<DungeonCatalog.Plan> RandomPool(DungeonCatalog.Plan origin, IReadOnlyCollection<GameSession> members) =>
         Scripted.RandomPool(origin, members);
     public Task DeliverJourneyPendingAsync(GameSession s) => Scripted.DeliverJourneyPendingAsync(s);
     public Task<int> RestartJourneyAsync(GameSession session) => Scripted.RestartJourneyAsync(session);
     public Task<bool> EnterFromRegionAsync(GameSession s, MapRegion region) => Scripted.EnterFromRegionAsync(s, region);
     public Task<bool> TryInteractAsync(GameSession s, NpcInteractionReq req) => Scripted.TryInteractAsync(s, req);
-    public Task PlotEndedAsync(GameSession s, long plotId) => Scripted.PlotEndedAsync(s, plotId);
+    public async Task PlotEndedAsync(GameSession s, long plotId)
+    {
+        if (s.DungeonAttempt is { Mode: { } mode } a && s.InstanceId == a.Room.Id) await mode.OnPlotEndedAsync(a, s, plotId);
+        await Scripted.PlotEndedAsync(s, plotId);
+    }
 
     public Task PlayerMovedAsync(GameSession s) => Scripted.PlayerMovedAsync(s);
     internal static float RideLength(IReadOnlyList<(float X, float Y, float Z)> path) => ScriptedDungeonService.RideLength(path);
@@ -289,6 +304,12 @@ public sealed partial class DungeonService(GameData data, DungeonCatalog catalog
         public int SeekRound { get; set; }
         public HashSet<long> Searched { get; } = [];
         public HashSet<long> Precounted { get; } = [];
+        /// <summary>The run went on in another room of its play group (ScriptedDungeonService.MoveRunAsync): the members
+        /// leaving this one are not a wipe.</summary>
+        public bool Moved { get; set; }
+        /// <summary>Monsters a script placed outside the waves (an Ilmata escape's chaser and shooters): their deaths count
+        /// for nothing.</summary>
+        public HashSet<long> ScriptSpawned { get; } = [];
         public bool ObligationsFrozen { get; set; }
         public bool ObligationsActivated { get; set; }
         public bool FrozenWin { get; set; }
@@ -305,6 +326,11 @@ public sealed partial class DungeonService(GameData data, DungeonCatalog catalog
         public Dictionary<long, long> AutoReviveAt { get; } = [];
         public HashSet<GameSession> Reviving { get; } = [];
         public bool Started { get; set; }
+        /// <summary>Bumped when a running fight is reset to its preparation (Ilmata's DungeonReset): the fight's timers
+        /// from before the reset lapse.</summary>
+        public int FightGeneration { get; set; }
+        /// <summary>A reset is under way: no start, and no wipe settles the stage meanwhile.</summary>
+        public bool Resetting { get; set; }
         public bool Settled { get; set; }
         public int Wave { get; set; }
         public int Spawned { get; set; }
@@ -576,6 +602,7 @@ public sealed partial class DungeonService(GameData data, DungeonCatalog catalog
         await SendReviveInfoAsync(s, a);
         await SendRosterAsync(a);
         await RefreshBondsAsync(a);
+        if (a.Mode is { } mode) await mode.OnLoadedAsync(a, s);
         if (ReadyToStart(a)) await StartAsync(a);
     }
 
@@ -687,6 +714,21 @@ public sealed partial class DungeonService(GameData data, DungeonCatalog catalog
         catch (Exception e) { _log.LogWarning(e, "Dungeon notification {Message} failed for {Role}", id, s.Role?.Id); }
     }
 
+    /// <summary>
+    /// A PlotInterpretation story for the room, or for one member: a var change of <see cref="StoryVar"/>, on which the
+    /// client calls PlayCutSceneStory, once per push (LC_DunGeon_Base).
+    /// </summary>
+    internal Task PlayStoryAsync(Attempt a, long plot, GameSession? only = null)
+    {
+        if (PlotInterpretation.Get(_data, plot) == null) return Task.CompletedTask;
+        var change = new DungeonEventNotify
+        {
+            DungeonEntry = a.Plan.SceneEntry, EventType = (DungeonEventType)4, // DungeonEventDungeonVarChange
+            StageNum = a.Wave + 1, LevelNum = 1, Vars = { new DungeonVar { VarId = StoryVar, Vi64 = { plot } } },
+        };
+        return only != null ? only.SendGameAsync(Event, change) : BroadcastAsync(a, Event, change);
+    }
+
     internal Task BroadcastAsync(Attempt a, uint id, IMessage msg) =>
         Task.WhenAll(Present(a).Where(a.Loaded.Contains).Select(s => SendQuietAsync(s, id, msg)));
 
@@ -726,7 +768,7 @@ public sealed partial class DungeonService(GameData data, DungeonCatalog catalog
 
     internal async Task StartAsync(Attempt a)
     {
-        if (a.Started || a.Settled || a.Room.Closed) return;
+        if (a.Started || a.Settled || a.Room.Closed || a.Resetting) return;
         a.Started = true; a.StartedAt = _loop.Now; a.StartMs = _loop.NowMs;
         if (StartBattleScenes.Contains(a.Plan.SceneEntry) && a.Plan.Multi != null)
         {
@@ -737,16 +779,24 @@ public sealed partial class DungeonService(GameData data, DungeonCatalog catalog
             _loop.ScheduleLegacy(TimeSpan.FromSeconds(Math.Max(0, _options.RaidPreparationSeconds)), () => EndPreparationAsync(a));
             return;
         }
+        if (await Scripted.BeginWhaleAsync(a)) return; // an Ilmata stage over several scenes opens with its cannons
         await BeginFightAsync(a);
+        await Scripted.BeginMelodyAsync(a); // Ilmata's Temple of Melody: Almagia, Lope and the Shadows
+        await Chaos.BeginAsync(a); // Ilmata's Chaos Court: its script
     }
 
-    internal async Task BeginFightAsync(Attempt a)
+    /// <summary>The stage's wave and its time limit. <paramref name="keepClock"/>: a fight of a run already under way (an
+    /// Ilmata stage's fights after its cannons, ScriptedDungeonService.Whale) keeps the clock DungeonStart set.</summary>
+    internal async Task BeginFightAsync(Attempt a, bool keepClock = false)
     {
-        a.StartedAt = _loop.Now; a.StartMs = _loop.NowMs;
+        if (!keepClock) { a.StartedAt = _loop.Now; a.StartMs = _loop.NowMs; }
         await BroadcastAsync(a, BaseInfo, Snapshot(a));
         await SpawnWaveAsync(a);
         StartRaidTrials(a);
-        _loop.ScheduleLegacy(TimeSpan.FromMilliseconds(a.Plan.DurationMs), () => a.Settled || a.Room.Closed ? Task.CompletedTask : SettleAsync(a, false));
+        int fight = a.FightGeneration;
+        long left = Math.Max(0, a.StartMs + a.Plan.DurationMs - _loop.NowMs);
+        _loop.ScheduleLegacy(TimeSpan.FromMilliseconds(left),
+            () => a.Settled || a.Room.Closed || a.FightGeneration != fight ? Task.CompletedTask : SettleAsync(a, false));
     }
 
     internal async Task SpawnWaveAsync(Attempt a)
@@ -810,7 +860,8 @@ public sealed partial class DungeonService(GameData data, DungeonCatalog catalog
 
     private async Task KilledAsync(GameSession s, MonsterUnit monster)
     {
-        if (Active(s) is not { } a || monster.InstanceId != a.Room.Id || !a.Room.Monsters.Contains(monster)) return;
+        if (Active(s) is not { } a || monster.InstanceId != a.Room.Id || !a.Room.Monsters.Contains(monster)
+            || a.ScriptSpawned.Contains(monster.Uid)) return;
         bool precounted = a.Precounted.Remove(monster.Uid);
         if (!precounted && !a.Killed.Add(monster.Uid)) return;
         // A terminal freeze may still be awaiting its writer when this already-durable
@@ -830,7 +881,8 @@ public sealed partial class DungeonService(GameData data, DungeonCatalog catalog
 
     internal async Task AdvanceAsync(Attempt a)
     {
-        if (a.Settled || a.Preparing || a.Spawning || a.Precounted.Count != 0 || a.Killed.Count != a.Spawned || a.Advancing) return;
+        if (!a.Started || a.Settled || a.Preparing || a.Spawning || a.Precounted.Count != 0 || a.Killed.Count != a.Spawned
+            || a.Advancing || a.Plan.Waves.Count == 0) return;
         if (Step(a) != null && !a.StepDone) return;
         // A scripted step's hold: what it showed (a bubble being read, an enemy falling) is not cut by the next step or the
         // result. Only once per step, and not past the run's time limit.
@@ -884,7 +936,7 @@ public sealed partial class DungeonService(GameData data, DungeonCatalog catalog
     // A Sacred Blessing level's _iAddReviveNum ("increases the team's Revive count in the Dungeon") adds to the boss's own.
     private static int ReviveLimit(Attempt a) => GameData.Int(a.Plan.Config, "_iReviveTrigger") == 0
         && a.Plan.Boss is { } boss ? Math.Max(0, (int)GameData.Int(boss, "_iOriginalReviveNum")) + BlessingRevives(a) : 0;
-    private static bool Defeated(Attempt a) => !ImmediateRevive(a) && Present(a).All(p => p.Dead
+    private static bool Defeated(Attempt a) => !a.Resetting && !a.Moved && !ImmediateRevive(a) && Present(a).All(p => p.Dead
         && !a.AutoReviveAt.ContainsKey(p.Role!.Id)
         && a.RevivesUsed.GetValueOrDefault(p.Role.Id) >= ReviveLimit(a));
 

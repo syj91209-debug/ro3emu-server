@@ -179,7 +179,15 @@ internal interface IDungeonMode
     Task OnWaveSpawnedAsync(DungeonService.Attempt attempt) => Task.CompletedTask;
     Task<bool> TryHandleClientEventAsync(GameSession session, ClientDungeonEvent req) => Task.FromResult(false);
     Task OnPlayerLeftAsync(DungeonService.Attempt attempt, GameSession session) => Task.CompletedTask;
+    /// <summary>A member ended a story (84011 or 84012, also on Skip).</summary>
+    Task OnPlotEndedAsync(DungeonService.Attempt attempt, GameSession session, long plot) => Task.CompletedTask;
+    /// <summary>A member finished loading the room (once per room).</summary>
+    Task OnLoadedAsync(DungeonService.Attempt attempt, GameSession session) => Task.CompletedTask;
     Task SettleAsync(DungeonService.Attempt attempt, bool won);
     int InteractionError(DungeonService.Attempt attempt, GameSession session, int npcId) => 0;
     Task OnInteractedAsync(DungeonService.Attempt attempt, GameSession session, int npcId) => Task.CompletedTask;
+    /// <summary>An Ilmata stage played over several scenes keeps its state here, across its rooms.</summary>
+    WhaleRun? Whale => null;
+    /// <summary>The run went on in <paramref name="to"/>, a room of another scene of its play group.</summary>
+    void OnMoved(DungeonService.Attempt to) { }
 }

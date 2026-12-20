@@ -139,14 +139,17 @@ public sealed class DungeonCatalog(GameData data, WorldData worldData, MonsterSe
     /// (inferred) Defeating the explicit target completes this stage; the hidden KunBenBoss_GVE server script
     /// is not exported. A map without an authored combat target is refused, never auto-cleared.
     /// </summary>
+    /// <summary>DungeonConfig _iGamePlayType of the Guild Challenge stages (enum_DungeonGameplayType.Whale).</summary>
+    internal const int WhaleGamePlay = 19;
+
     internal Plan? GuildChallenge(long scene, int limit)
     {
-        if (DungeonConfig.Get(data, scene) is not { GamePlayType: 19 } config
+        if (DungeonConfig.Get(data, scene) is not { GamePlayType: WhaleGamePlay } config
             || worldData.Map(scene) is not { Born: not null }) return null;
         string editor = config.ResSceneEditorName;
         if (SceneEditorFile(editor) is not { } path) return null;
         using var doc = JsonDocument.Parse(File.ReadAllBytes(path));
-        if (!doc.RootElement.TryGetProperty("m_kMonsterSpawnPoints", out var points)) return null;
+        if (!SpawnPoints(doc, out var points)) return null;
         int difficulty = GuildChallengeConfig.All(data).Where(r => r.DungeonId.Contains(scene)).Select(r => (int)r.Level).Single();
         var spawns = new List<Spawn>();
         foreach (var binding in NpcLevelPointRespawnConfig.All(data)
@@ -166,6 +169,67 @@ public sealed class DungeonCatalog(GameData data, WorldData worldData, MonsterSe
         // (inferred) Recommended Players is advisory; no configured minimum was recovered. Solo entry is allowed.
         return spawns.Count == 0 ? null : new Plan(config.Row, null, null, 0, 1,
             Math.Min(limit, (int)config.RoleCntLimit), [new Wave(1, spawns)]);
+    }
+
+    /// <summary>
+    /// The lobby of an Ilmata stage played over several scenes: the member of the head's DungeonConfig _iGamePlayGroup
+    /// (Whale, gameplay type 19) that no dungeon task tracks (TaskConfig _iDungeonID), the Wailing Tidal Flats
+    /// 3011109/3011114/3011122. LC_DunGeon_Whale keeps a won group stage's result and shows it at the group's next scene,
+    /// and the flats' Kafra (4115001, dialogue 411500101, ActionConfig 50 EnterNextWhaleDungeun) leads to the next
+    /// stage. (inferred) That the flats are where a won group stage goes: the only untracked member, with the Kafra.
+    /// 0 for a stage played in one scene.
+    /// </summary>
+    internal long WhaleLobby(long head) => head == 0 ? 0 : DungeonConfig.All(data)
+        .Where(r => r.GamePlayType == WhaleGamePlay && r.GamePlayGroup == head && r.Id != head
+            && !TaskConfig.All(data).Any(t => t.DungeonId == r.Id))
+        .Select(r => r.Id).Order().FirstOrDefault();
+
+    /// <summary>
+    /// The escapes of an Ilmata stage played over several scenes: the Giantbone Wastes (phase III's chase) and the Whaleback
+    /// Chute (phase V's slide) of the head's play group, (0, 0) for a stage without them. Both are tracked members of the
+    /// group (TaskConfig 9000020/9000030 "Escape to the finish line", 9000021/9000031 "slide all the way to the end"); which
+    /// is which is (inferred) from their scene editor files, 02_c and 02_b.
+    /// </summary>
+    internal (long Boneyard, long Chute) WhaleEscapes(long head)
+    {
+        var members = DungeonConfig.All(data).Where(r => r.GamePlayType == WhaleGamePlay && r.GamePlayGroup == head && r.Id != head).ToArray();
+        long Of(string editor) => members.Where(r => r.ResSceneEditorName.EndsWith(editor, StringComparison.Ordinal))
+            .Select(r => r.Id).FirstOrDefault();
+        long boneyard = Of("_02_c_sceneeditor"), chute = Of("_02_b_sceneeditor");
+        return boneyard != 0 && chute != 0 && head != 0 ? (boneyard, chute) : (0, 0);
+    }
+
+    /// <summary>Where a scene's players arrive: the first point of its DungeonConfig _iBornGroup (the editor group of its
+    /// born points), else null for the scene's born point.</summary>
+    internal MapPoint? BornGroupPoint(long scene)
+    {
+        if (DungeonConfig.Get(data, scene) is not { BornGroup: > 0 and var group } || worldData.Map(scene) is not { } map) return null;
+        var points = map.SceneGroups.FirstOrDefault(g => g.Id == group)?.Points ?? [];
+        return points.Select(p => map.Points.TryGetValue(p, out var at) ? map.Grounded(at) : (MapPoint?)null).FirstOrDefault(p => p != null);
+    }
+
+    /// <summary>NpcLevelPointRespawnConfig's NPCs of a scene at a level, by point.</summary>
+    internal IReadOnlyList<(int NpcId, long Point)> LevelPoints(long scene, long level) => [.. NpcLevelPointRespawnConfig.All(data)
+        .Where(r => r.Mapid == scene && r.Level == level).OrderBy(r => r.Respawnpointid).Select(r => ((int)r.Npcid, r.Respawnpointid))];
+
+    /// <summary>A Whale group scene without a fight of its own (the flats): no wave, the configured room size.</summary>
+    internal Plan? WhaleScene(long scene, int limit) => DungeonConfig.Get(data, scene) is { GamePlayType: WhaleGamePlay } config
+        && worldData.Map(scene) is { Born: not null }
+            ? new Plan(config.Row, null, null, 0, 1, Math.Min(limit, (int)config.RoleCntLimit), []) : null;
+
+    /// <summary>The scene editor's static function NPCs (NPCType 2 at a server spawn point the scene does not create on
+    /// load, isCreateOnSceneInit false): the flats' Kafra at point 19.</summary>
+    internal IReadOnlyList<(int NpcId, long Point)> StaticFunctionNpcs(long scene)
+    {
+        if (DungeonConfig.Get(data, scene) is not { } config || SceneEditorFile(config.ResSceneEditorName) is not { } path) return [];
+        using var doc = JsonDocument.Parse(File.ReadAllBytes(path));
+        if (!SpawnPoints(doc, out var points)) return [];
+        return [.. points.EnumerateObject().Select(p => p.Value)
+            .Where(p => GameData.Int(p, "monsterType") == 0 && p.TryGetProperty("isStatic", out var st) && st.ValueKind == JsonValueKind.True
+                && (!p.TryGetProperty("isCreateOnSceneInit", out var init) || init.ValueKind != JsonValueKind.True)
+                && NPCConfig.Get(data, (int)GameData.Int(p, "npcId")) is { NPCType: 2 })
+            .Select(p => ((int)GameData.Int(p, "npcId"), GameData.Int(p, "Id")))
+            .OrderBy(p => p.Item2)];
     }
 
     /// <summary>
@@ -197,7 +261,7 @@ public sealed class DungeonCatalog(GameData data, WorldData worldData, MonsterSe
         string editor = config.ResSceneEditorName;
         if (SceneEditorFile(editor) is not { } path) return null;
         using var doc = JsonDocument.Parse(File.ReadAllBytes(path));
-        if (!doc.RootElement.TryGetProperty("m_kMonsterSpawnPoints", out var points) || points.ValueKind != JsonValueKind.Object) return null;
+        if (!SpawnPoints(doc, out var points)) return null;
         var serverPoints = points.EnumerateObject().Select(p => p.Value.Clone())
             .Where(p => GameData.Int(p, "monsterType") == 0 && p.TryGetProperty("position", out _))
             .OrderBy(p => GameData.Int(p, "Id")).ToArray();
@@ -231,6 +295,10 @@ public sealed class DungeonCatalog(GameData data, WorldData worldData, MonsterSe
         return spawns.Count > 0 ? [new Wave(1, spawns)] : [];
     }
 
+    /// <summary>The scene editor's spawn points by id (m_kMonsterSpawnPoints).</summary>
+    private static bool SpawnPoints(JsonDocument doc, out JsonElement points) =>
+        doc.RootElement.TryGetProperty("m_kMonsterSpawnPoints", out points) && points.ValueKind == JsonValueKind.Object;
+
     private string? SceneEditorFile(string editor) =>
         DataFiles.Find(Path.Combine(options.Value.GameDataDir ?? options.Value.DataDir, "sceneeditor"), editor + ".json");
 
@@ -249,7 +317,7 @@ public sealed class DungeonCatalog(GameData data, WorldData worldData, MonsterSe
         string editor = config.ResSceneEditorName;
         if (string.IsNullOrEmpty(editor) || SceneEditorFile(editor) is not { } path) return [];
         using var doc = JsonDocument.Parse(File.ReadAllBytes(path));
-        if (!doc.RootElement.TryGetProperty("m_kMonsterSpawnPoints", out var points) || points.ValueKind != JsonValueKind.Object) return [];
+        if (!SpawnPoints(doc, out var points)) return [];
         var serverPoints = points.EnumerateObject().Select(p => p.Value)
             .Where(p => GameData.Int(p, "monsterType") == 0 && p.TryGetProperty("position", out _))
             .OrderBy(p => GameData.Int(p, "Id")).ToArray();

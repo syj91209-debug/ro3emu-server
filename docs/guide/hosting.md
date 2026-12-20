@@ -94,12 +94,19 @@ Open TCP `5380`, `20000` and `33100`, and the voice port if you turn voice on wi
   server CPU than `Optimal` for about 16% more outbound traffic (measured with 60 fighters). On a host that
   pays for its traffic, `Ro3Emu__OutboundCompression=Optimal` (or `SmallestSize`) trades that CPU back for bandwidth.
   The setting takes the names `Fastest` (the default), `Optimal`, `SmallestSize` and `NoCompression`, not zlib's numbers.
+- **Map loops and GC:** the server splits its game loop into one map loop per core (2 to 8), each on a thread of its
+  own, besides the world loop. With 2000 bots on 8 cores that kept tick overruns at 0.06% and request p99 at 15 ms; 4
+  cores were CPU-bound at that load. `Ro3Emu__Loops__MapLoops=<n>` (0 to 64) sets the count, `Ro3Emu__Loops__Threads=false`
+  runs every loop on one thread again, and `MapLoops=0` turns the split off. The runtime uses Server GC with DATAS off,
+  so it keeps one GC heap per core: fewer and shorter pauses than DATAS's adaptive heaps in 12 h soaks (total pause
+  624 s to 109 s), for about 0.1 GB more working set. On a host with many cores `DOTNET_GCHeapCount=<n>` caps the heaps
+  and their memory. Per-loop numbers are on `/ro3emu/metrics/shards`.
 - **Backups:** the database is backed up to `data/backups/` at start and every 6 hours (newest 20 kept). All but the
   newest two are gzip-compressed (`.db.gz`, about a quarter of the size); `Ro3Emu.Server --restore-backup` takes either
   kind. `Ro3Emu__Backup__Keep`, `Ro3Emu__Backup__IntervalHours` and `Ro3Emu__Backup__Uncompressed` (or `Backup` under
   `Ro3Emu` in `appsettings.json`) change the three numbers; `Uncompressed` equal to `Keep` compresses nothing, and `0`
   compresses every scheduled copy right after its check (a copy made for an update or from the panel stays plain).
-  `Ro3Emu__Backup__AtHour` (0-23, local time; default `-1`) makes the scheduled copy once a day at that hour instead.
+  `Ro3Emu__Backup__AtHour` (0-23, the machine's local time; default `-1`) makes the scheduled copy once a day at that hour instead.
   A backup leaves 1 GB free for the live database (`Ro3Emu__Backup__ReserveMegabytes`): when the disk is short it removes
   the oldest copies (never the newest two), or skips the backup and logs it as critical. `Ro3Emu__Backup__MaxTotalMegabytes`
   (default `0`, unlimited) caps the total size of completed backups in `data/backups/` by pruning the oldest copies past
@@ -112,6 +119,12 @@ Open TCP `5380`, `20000` and `33100`, and the voice port if you turn voice on wi
 - **Writer cache:** the database writer keeps a 256 MB SQLite page cache (`Ro3Emu__WriterCacheMegabytes`). On a realm of
   several GB a smaller one misses on the receipt, ledger and item indexes, and every miss is a disk read inside a write
   that other saves wait behind. `/ro3emu/metrics` shows where the writer spends its time (`database.routedAccess.writerByLabel`).
+- **Time zone:** the 05:00 daily reset, the week and every event schedule run in the server machine's time zone. To run
+  them in another one without changing the machine's, set `Ro3Emu__TimeZone` to an IANA id (`Europe/Warsaw`,
+  `America/New_York`; on Linux the `tzdata` package must be installed); an unknown id stops the start. Pick your players'
+  zone: the client works out event windows itself in its PC's zone (`LC_TimeLimitHelper`, `os.date`), so a player in
+  another zone sees them open and close shifted by the difference. Set it before the realm opens: changing it on a live
+  realm moves the reset hour, and a day can reset twice. `Ro3Emu__Testing__LocalUtcOffsetMinutes`, when set, wins over it.
 - **Loop profile in the log:** every 10 minutes (`Ro3Emu__LoopProfileLogMinutes`, `0` off) the server logs where the game
   loop spent that interval: busy share, tick p50/p99, overruns, CPU, gen2 GC and memory, then the tickers, messages and
   work items (await continuations and posted work, by the method they run) that took the most loop time, and the loop's
