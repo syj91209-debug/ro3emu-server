@@ -2,8 +2,8 @@ namespace Ro3Emu.Panel;
 
 /// <summary>
 /// The admin area's tools (docs/guide/panel.md): in-game mail, gift codes, the GM console, the news editor,
-/// broadcasts and Kafra Points. Like <see cref="IPanelBackend"/>, every one goes through the running server, and every change it makes
-/// is written to the audit log.
+/// broadcasts and Kafra Points. Like <see cref="IPanelBackend"/>, every one goes through the running server, and every change staff
+/// make is written to the audit log. A player's own wallet and shop are here too, with the Kafra Points they share.
 /// </summary>
 public interface IPanelAdminTools
 {
@@ -55,6 +55,16 @@ public interface IPanelAdminTools
     /// <summary>Grants the account <paramref name="amount"/> points (negative: takes them back), audited; refuses with
     /// <see cref="PanelRefusalException"/> an unknown account or a take-back the balance cannot pay.</summary>
     Task<PanelKafraPoints> GrantKafraPointsAsync(string admin, string account, long amount, string note);
+
+    /// <summary>The player's Kafra shop (docs/systems/kafra-points.md): the packages on sale, what the account can spend
+    /// and its characters that can receive them, last played first; null when there is no such account.</summary>
+    Task<PanelKafraShop?> KafraShopAsync(string account);
+
+    /// <summary>Buys package <paramref name="offer"/> with the account's points and mails it to its character
+    /// <paramref name="character"/>, once under the page's <paramref name="order"/> id; refuses with
+    /// <see cref="PanelRefusalException"/> a closed shop, an unknown package or order id, a character of another account and a
+    /// balance too low. The ledger records it, not the audit log: the player buys for themself.</summary>
+    Task<PanelKafraOrder> BuyKafraShopAsync(string account, long character, long offer, string order);
 }
 
 /// <summary>A request the server refused for a reason the admin can fix (an unknown item, a character not online);
@@ -100,3 +110,20 @@ public sealed record PanelKafraPoints(bool Enabled, long Balance, long DailyStip
 /// AI operator) or purchase (a shop order; <see cref="Note"/> the goods).</param>
 /// <param name="Actor">Who granted it; null for the daily points and purchases, and on the player's own page.</param>
 public sealed record PanelKafraEntry(long Delta, long Balance, string Kind, string? Note, string? Actor, DateTimeOffset Time);
+
+/// <param name="Open">Whether the shop sells: only while purchases cost Kafra Points.</param>
+/// <param name="Balance">What the account can spend now.</param>
+public sealed record PanelKafraShop(bool Open, long Balance, IReadOnlyList<PanelKafraOffer> Offers, IReadOnlyList<PanelKafraRecipient> Characters);
+
+/// <param name="Id">The package's RechargeConfig row.</param>
+/// <param name="Points">Its price in Kafra Points, as the game's top-up panel charges it.</param>
+public sealed record PanelKafraOffer(long Id, long Points, IReadOnlyList<PanelKafraGood> Goods);
+
+public sealed record PanelKafraGood(long Item, string Name, string Icon, long Count);
+
+public sealed record PanelKafraRecipient(long Id, string Name);
+
+/// <param name="Spent">The package's price.</param>
+/// <param name="Balance">What the account can spend after the order.</param>
+/// <param name="Character">The name of the character the mail went to.</param>
+public sealed record PanelKafraOrder(long Spent, long Balance, string Character);

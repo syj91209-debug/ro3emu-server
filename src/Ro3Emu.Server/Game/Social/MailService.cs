@@ -371,9 +371,11 @@ public sealed partial class MailService(AccountStore accounts, RoleStore roles, 
     /// <see cref="SendRawAsync"/> delivered once per <paramref name="deliveryKey"/>, with the source's state saved by
     /// <paramref name="persist"/> in the same SQLite transaction (as <see cref="SendTemplateOnceAsync"/>). A plan that
     /// <paramref name="persist"/> adds may throw to refuse the delivery; nothing of it is then written.
+    /// <paramref name="expiresAt"/> as in <see cref="SendRawAsync"/>; <see cref="DateTimeOffset.MaxValue"/> never expires.
     /// </summary>
     public Task<string> SendRawOnceAsync(long role, string title, string content, IReadOnlyList<Attachment> attachments,
-        string deliveryKey, Action<RoleItemPlanBuilder> persist, Ownership.OwnerContext? ownerContext = null)
+        string deliveryKey, Action<RoleItemPlanBuilder> persist, Ownership.OwnerContext? ownerContext = null,
+        DateTimeOffset? expiresAt = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(deliveryKey);
         ArgumentNullException.ThrowIfNull(attachments);
@@ -381,7 +383,7 @@ public sealed partial class MailService(AccountStore accounts, RoleStore roles, 
         return DeliverAsync(role, new Letter
         {
             Title = title, Content = content, DeliveryKey = deliveryKey, Attachments = [.. attachments]
-        }, null, attachments.Count > 0 ? 30 : 7, persist, ownerContext);
+        }, expiresAt, attachments.Count > 0 ? 30 : 7, persist, ownerContext);
     }
 
     /// <summary>

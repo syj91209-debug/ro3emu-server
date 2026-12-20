@@ -34,7 +34,7 @@ public sealed partial class ActivityPassService
     private const long ChargeRecharge = 1, ChargeProduct = 2, ProductGiftPack = 1, ProductMonthCard = 2, ProductPass = 3;
 
     /// <summary>The PC rows: UI_Sys_TopUpPanelCtrl's m_kPlatformCode when neither UNITY_ANDROID nor UNITY_IOS.</summary>
-    private const long PcPlatform = 3;
+    internal const long PcPlatform = 3;
 
     private const long MonthCardActivity = 199;
     private const int MonthCardType = 21, PassType = 23;

@@ -1655,7 +1655,29 @@ I18N.add('zh-CN', {
   "in {t0}": "{0}后",
   "Banned. {#0} game sessions closed.": "已封禁。已关闭 {0} 个游戏会话。",
   "IDs {0}": "ID {0}",
-  "open": "已开放"
+  "open": "已开放",
+  // The Kafra shop (pages/kafra-shop.js)
+  "Kafra Shop": "卡普拉商城",
+  "Packages": "礼包档位",
+  "Your order": "下单",
+  "Mail to": "收件角色",
+  "Buy": "购买",
+  "Not enough points": "点数不足",
+  "Bonus": "额外赠送",
+  "Points history": "点数明细",
+  "Buy {0} for {#1} Kafra Points? The mail goes to {2}.": "花费 {1} 卡普拉点数购买 {0}？物品将邮寄给 {2}。",
+  "Mailed to {0}. {#1} points left.": "已邮寄给 {0}，剩余 {1} 点。",
+  "Spend Kafra Points on the game's top-up packages, at their in-game prices. What you buy arrives by mail in the game.": "用卡普拉点数购买游戏内的充值礼包，价格与游戏内相同。购买的物品通过游戏邮件发放。",
+  "The mail never expires: claim it in the game's mailbox. The first-purchase bonus stays with the in-game top-up.": "邮件永不过期，请到游戏邮箱领取。首充双倍奖励只在游戏内充值时发放。",
+  "The shop is closed": "商城已关闭",
+  "Purchases do not take Kafra Points on this server now.": "本服务器目前不能用卡普拉点数购买。",
+  "Create one in the game first: what you buy is mailed to a character.": "请先在游戏中创建角色：购买的物品会邮寄给角色。",
+  "The shop is closed: purchases do not take Kafra Points now.": "商城已关闭：目前不能用卡普拉点数购买。",
+  "That package is not on sale.": "该礼包未在售。",
+  "Reload the page and try again.": "请刷新页面后重试。",
+  "Choose one of your own characters.": "请选择你自己账号下的角色。",
+  "Not enough Kafra Points: the package costs {#0}, you hold {#1}.": "卡普拉点数不足：该礼包需要 {0} 点，你持有 {1} 点。",
+  "Choose a package and a character.": "请选择礼包和收件角色。"
 }, {
   // The same English word in another sense, chosen by where it stands.
   '.card-head h2': { "Staff": "管理人员" },

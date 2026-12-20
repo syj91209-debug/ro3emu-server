@@ -96,6 +96,20 @@ The prices are read from the client's tables at each order, so the table follows
 | The points are taken in the order's own transaction, with its goods and the purchase count (key `kafra/purchase/<order>`). If another role of the account spent them first, the order is refused the same way. | `ActivityPassService.PurchaseAsync` |
 | A top-up has no daily cap (`FreeTopUpsPerDay` applies only to free orders): the points are the limit. The other caps (gift pack once, month card day limit, one premium pass) stay. | `ActivityPassService.Recharge` |
 
+## The web shop
+
+The panel's *Kafra Shop* page (`/shop`) sells the top-up packages outside the game, also to a player whose client has
+no working top-up panel (the Android client). It is a fork addition: the original game had no web shop, so every rule
+below is the server's own (inferred).
+
+| Rule | Where |
+|---|---|
+| On sale are the PC rows of `RechargeConfig` (`_iPlatform` 3) with a price and an `_kAward` item that `ItemConfig` holds, cheapest first. A package costs what the game charges for it (`_iPrice` times `PointsPerDollar`, rounded up). | `KafraShopService.Offers` |
+| A package holds `_kAward` and `_kAwardBonus`, what a repeat top-up in the game gives. The first-purchase bonus (`_kFirstChargeAward`) stays with the game's top-up panel: the shop neither gives it nor writes the role's purchase record. | `KafraShopService.Offer` |
+| The player picks one of their account's characters. The goods arrive as a mail ("Kafra Shop" / "卡普拉商城") that never expires. | `KafraShopService.DeliverAsync` |
+| The page makes up an order id (8 to 64 letters, digits or dashes) when the player confirms. The mail (delivery key `kafra/shop/<package>/<order>`) and the debit (ledger key `kafra/purchase/web/<role>/<package>/<order>`, kind `purchase`) commit in one transaction once per character and order: an order sent again neither charges nor mails twice. | `MailService.SendRawOnceAsync` |
+| Refused: the feature off, a package not on sale, a malformed order id, a character of another account, too few points. A refusal changes nothing. | `KafraShopService.BuyAsync` |
+
 ## Giving points
 
 There is no cap on giving (owner decision). A single change is at most 100 000 000 points and a note at most 200
@@ -109,7 +123,8 @@ characters, bounds that only keep a balance far from overflow.
 
 ## Where players see them
 
-Players see their balance and latest changes under *My account* on the web panel. The game client has no place for
+Players see their balance and latest changes under *My account* on the web panel, and spend them there in the
+[web shop](#the-web-shop). The game client has no place for
 them; the refusal text and the draw's marquee name the balance.
 
 With the client hook `PointPrices` the game shows the shop's prices in points, as the server charges them (a listed
