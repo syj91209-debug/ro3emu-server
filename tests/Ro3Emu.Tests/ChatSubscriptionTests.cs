@@ -14,7 +14,8 @@ public sealed class ChatSubscriptionTests
         await alice.SendChatAsync(channel, 2, "before Bob joins");
         await alice.NextChatLineAsync();
         await bob.JoinChatAsync(channel);
-        Assert.Equal("before Bob joins", (await bob.NextChatLineAsync()).Content);
+        // The joiner reads earlier lines from its history request; none is pushed to it.
+        Assert.Equal(["before Bob joins"], (await bob.ChatHistoryAsync(channel, 2, 10)).MsgList.Select(m => m.Content));
 
         await alice.SendChatAsync(channel, 2, "already delivered live");
         await alice.NextChatLineAsync();

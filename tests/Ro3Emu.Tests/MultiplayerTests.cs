@@ -130,7 +130,7 @@ public sealed class MultiplayerTests : IAsyncLifetime
 
         await using var bob = await InWorld("Bob");
         await bob.JoinChatAsync("4_1");
-        Assert.Equal("first", (await bob.NextChatLineAsync()).Content);
+        Assert.Equal(["first"], (await bob.ChatHistoryAsync("4_1", 2, 10)).MsgList.Select(m => m.Content));
     }
 
     [Fact]
