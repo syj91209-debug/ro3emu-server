@@ -113,9 +113,10 @@ The prices are read from the client's tables at each order, so the table follows
 
 ## The web shop
 
-The panel's *Kafra Shop* page (`/shop`) sells the top-up packages outside the game, also to a player whose client has
-no working top-up panel (the Android client), and the realm's [packs](#packs). It is a fork addition: the original game had no web shop, so every rule
-below is the server's own (inferred).
+The panel's *Kafra Shop* sells the top-up packages outside the game, also to a player whose client has no working
+top-up panel (the Android client), and the realm's [packs](#packs). Its two tabs split them: *Sacred Crystals* (`/shop`)
+holds the top-up packages, *Special packs* (`/shop/packs`) the packs. It is a fork addition: the original game had no
+web shop, so every rule below is the server's own (inferred).
 
 | Rule | Where |
 |---|---|
