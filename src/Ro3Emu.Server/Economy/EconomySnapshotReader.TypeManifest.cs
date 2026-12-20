@@ -108,7 +108,11 @@ public static partial class EconomySnapshotReader
     // the marker).
     // Treasure hunt: role.activity_runtime AdventureTreasureCursor PendingMonsterScene/X/Y/Z name the map and place a pending
     // monster was dug up at, where one lost to a restart comes back (#782). A position, no balance and no asset.
-    public const string ExpectedFormatManifestHash = "10422F38F720C51897F1FC39C5B0A777A8391AE1BCA69F567AC0734920D2858F";
+    // Dodo's saved requests: role.daily DailyState RingBank counts the Dodo chains a role may still accept and RingSerial
+    // numbers the banked chains (DailyActivityService.RingBank). Counters, no balance and no asset.
+    // MVP reward banks: mvp_player join_remain/team_remain/first_remain/last_remain count the MVP rewards a role may still
+    // take (MvpService.Banks). Counters, no balance and no asset: the goods come with the kill's mvp settlement receipt.
+    public const string ExpectedFormatManifestHash = "584D5CB59BED450E6544B305FB18A70CED72D6C9060B7E98FFC011E42857D184";
     public static string FormatManifestHash => State.FormatManifestHash;
 
     private sealed partial class State

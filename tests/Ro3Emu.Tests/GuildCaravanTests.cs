@@ -355,7 +355,7 @@ public sealed class GuildCaravanTests : IAsyncLifetime
     }
 
     [ClientDataFact]
-    public async Task FiveConfiguredRoundsEndAtCapAndOnlyFirstRoyalCountsForDaily()
+    public async Task FiveConfiguredRoundsEndAtCapAndCountForTheToDoRowAsTheDataSays()
     {
         await using var alice = await InWorld("Alice");
         await Guild(alice);
@@ -364,6 +364,11 @@ public sealed class GuildCaravanTests : IAsyncLifetime
         var session = _app.Services.GetRequiredService<SessionRegistry>().All()
             .Single(x => x.Role?.Id == (long)alice.Self!.Uuid);
         long livenessBefore = _app.Services.GetRequiredService<CharacterService>().CountOf(session, 5);
+        // DailyActivityConfig 101 (quest 500080, one departure): daily data counts the day's first departure; weekly data
+        // (the Genesis client: _iCount 7, reset 105) counts each departure until the week's _iCount.
+        var row = Assert.NotNull(Ro3Emu.Server.Data.Config.DailyActivityConfig.Get(
+            _app.Services.GetRequiredService<Ro3Emu.Server.Data.GameData>(), 101));
+        int Counted(int departures) => ClientData.WeeklyData ? (int)Math.Min(departures, row.Count) : 1;
         int[][] mix = [[0, 2, 6], [0, 5, 3], [1, 5, 2], [2, 6, 0], [2, 6, 0]];
         for (int round = 0; round < 5; round++)
         {
@@ -372,13 +377,10 @@ public sealed class GuildCaravanTests : IAsyncLifetime
             for (int type = 1; type <= 3; type++)
                 Assert.Equal(mix[round][type - 1], show.SkuData.Count(x => Cargo(_app, x).Type == type));
             show = await LoadFiveAndDepart(alice, "Alice", show);
-            Assert.Equal(livenessBefore + 20,
+            Assert.Equal(livenessBefore + row.PerTaskPoint * Counted(round + 1),
                 _app.Services.GetRequiredService<CharacterService>().CountOf(session, 5));
-            if (round == 0)
-            {
-                Assert.True(session.Activities.DailyRows!.ActivityData[101].TaskCompleteTimes == 1,
-                    $"daily={session.Activities.DailyRows.ActivityData[101].TaskCompleteTimes}; task={session.Tasks!.Infos.GetValueOrDefault(500080)}; completed={session.Tasks.CompleteTaskNum.GetValueOrDefault(500080)}; function={_app.Services.GetRequiredService<FunctionService>().IsOpen(session, 1320)}");
-            }
+            Assert.True(session.Activities.DailyRows!.ActivityData[101].TaskCompleteTimes == Counted(round + 1),
+                $"round={round}; daily={session.Activities.DailyRows.ActivityData[101].TaskCompleteTimes}; task={session.Tasks!.Infos.GetValueOrDefault(500080)}; completed={session.Tasks.CompleteTaskNum.GetValueOrDefault(500080)}; function={_app.Services.GetRequiredService<FunctionService>().IsOpen(session, 1320)}");
         }
         Assert.Equal(5, show.CurRound);
         Assert.Empty(show.SkuData);
@@ -386,7 +388,7 @@ public sealed class GuildCaravanTests : IAsyncLifetime
         await alice.SendGameAsync(GuildCaravanService.Depart, new GuildCatShopDepartReq());
         Assert.Equal(ErrorCodes.CaravanDeparted,
             (await Next(alice, GuildCaravanService.Depart, GuildCatShopDepartResp.Parser)).Result);
-        Assert.Equal(1, session.Activities.DailyRows!.ActivityData[101].TaskCompleteTimes);
+        Assert.Equal(Counted(5), session.Activities.DailyRows!.ActivityData[101].TaskCompleteTimes);
     }
 
     [ClientDataFact]
