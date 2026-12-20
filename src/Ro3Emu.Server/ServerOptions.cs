@@ -920,7 +920,7 @@ public sealed class KafraPointsOptions
     {
         if (DailyStipend is < 0 or > 1_000_000)
             throw new ArgumentOutOfRangeException(nameof(DailyStipend), DailyStipend, "Ro3Emu:KafraPoints:DailyStipend must be from 0 to 1000000.");
-        if (StartingPoints is < 0 or > KafraPointsService.MaxChange)
+        if (StartingPoints is < 0 or > Game.KafraPointsService.MaxChange)
             throw new ArgumentOutOfRangeException(nameof(StartingPoints), StartingPoints, "Ro3Emu:KafraPoints:StartingPoints must be from 0 to 100000000.");
         if (PointsPerDollar is < 0 or > 1_000_000)
             throw new ArgumentOutOfRangeException(nameof(PointsPerDollar), PointsPerDollar, "Ro3Emu:KafraPoints:PointsPerDollar must be from 0 to 1000000.");
