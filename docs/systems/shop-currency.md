@@ -40,8 +40,9 @@ whatever `FreeProducts` says. `NewActivityService.Purchases` then:
 - answers 2001 with result 0, an order id and `orderData` `{}` (so nothing is opened), and grants the goods in the
   order's own transaction, straight into the bag (inferred: the original paid after the store's callback);
 - for a top-up grants `_kAward`, plus `_kFirstChargeAward` the first time the role buys that package or `_kAwardBonus`
-  after (the panel shows "First Purchase Bonus" for the ids 2003 returns, else "Extra Bonus"), and sends 2004 with the
-  package id when the first-purchase bonus was paid;
+  after (the panel shows "First Purchase Bonus" for the ids 2003 returns, else "Extra Bonus"), a ServerBound bonus as
+  圣迹水晶 (see [ServerBound bonuses](#serverbound-bonuses)), and sends 2004 with the package id when the first-purchase
+  bonus was paid;
 - for a product grants its `_iAward` (a MultiverseGroupConfig id, or for the gift pack an AwardConfig id), plus the
   month card's `_iBuyAward`; the pass and the month cards then take their entitlement items 703 / 701 / 702 exactly as
   for a gift (see [battle pass and month card](activities-battlepass-monthcard.md));
@@ -59,6 +60,18 @@ purchase limit, so the caps are inferred, to keep a free shop from being an endl
 | pass gift token | while none is owned, once per game day |
 
 Purchases are counted per role in `activity_runtime` (`Purchases`, by `chargeType:chargeId`).
+
+### ServerBound bonuses
+
+`RechargeConfig` sells 圣迹水晶 (`_kAward` item 3) and pays both bonuses in item 16 (`_kAwardBonus`,
+`_kFirstChargeAward`). Lua_GameDefine names 16 `enum_CurrencyType.ServerBound` and lists it in
+`enum_ServerOnlyCurrencyType`, which `LC_DAL_Item` skips when it stores the currencies the server sends: the client
+never keeps, shows or spends a balance of 16, and no config table charges it. Its `ItemConfig` row carries 圣迹水晶's
+name, icon and type, and the panel shows the bonus as more crystals ("首充送" / "额外送"). So the bonus is credited
+as 圣迹水晶 (`ItemId.Credited`, inferred: how the original server turned ServerBound into crystals is not in the client),
+in the game's top-up and in the [Kafra shop](kafra-points.md). A role that still holds 16 from before (a bonus granted
+as 16) has it moved into 圣迹水晶 at login, one commit with the economy entry `newactivity/<role>/server-bound/<id>`
+(`ActivityPassService.FoldServerBoundAsync`, inferred).
 
 In the current client the shop's recharge button (`UI_Sys_ShopPanelCtrl`), the appearance cart, the "+" on a
 currency (`UI_Com_CoinItemWidgetCtrl`) and the month card buttons call `LC_ClientLinks.OpenRecharge`, which opens the

@@ -1,6 +1,8 @@
 {
   "1": { "_iID": 1, "_iType": 1, "_iBagTab": 1, "_iTrade": 0 },
   "2": { "_iID": 2, "_iType": 1, "_iBagTab": 1, "_iTrade": 0 },
+  "3": { "_iID": 3, "_iType": 1, "_iBagTab": 1, "_iTrade": 0 },
+  "16": { "_iID": 16, "_iType": 1, "_iBagTab": 1, "_iTrade": 0 },
   "100": { "_iID": 100, "_iType": 1, "_iBagTab": 1, "_iTrade": 0 },
   "101": { "_iID": 101, "_iType": 1, "_iBagTab": 1, "_iTrade": 0 },
   "102": { "_iID": 102, "_iType": 1, "_iBagTab": 1, "_iTrade": 0 },

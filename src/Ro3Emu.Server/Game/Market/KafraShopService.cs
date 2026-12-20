@@ -49,9 +49,11 @@ public sealed partial class KafraShopService(GameData data, RoleStore roles, Mai
         return new(row.Id, cost, Good(row.AwardBonus) is { } bonus ? [award, bonus] : [award]);
     }
 
-    /// <summary>An [item, count] pair of the row as a mail attachment; null when it is empty or names no ItemConfig row.</summary>
+    /// <summary>An [item, count] pair of the row as a mail attachment, ServerBound credited as 圣迹水晶 (ItemId.Credited);
+    /// null when it is empty or names no ItemConfig row.</summary>
     private MailService.Attachment? Good(long[] pair) => pair is [> 0 and <= int.MaxValue, > 0 and <= int.MaxValue, ..]
-        && ItemConfig.Get(data, pair[0]) != null ? new MailService.Attachment((int)pair[0], (int)pair[1]) : null;
+        && ItemId.Credited((int)pair[0]) is var entry && ItemConfig.Get(data, entry) != null
+            ? new MailService.Attachment(entry, (int)pair[1]) : null;
 
     /// <summary>
     /// Buys package <paramref name="offerId"/> with <paramref name="account"/>'s points and mails it to the account's

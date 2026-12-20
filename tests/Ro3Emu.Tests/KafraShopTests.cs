@@ -15,7 +15,8 @@ namespace Ro3Emu.Tests;
 public sealed class KafraShopTests : IAsyncLifetime
 {
     // The fixture's RechargeConfig (invented): 901 and 902 are PC packages listed at 1.23 and 4.56 dollars, 903 is an
-    // Android package, 904 a PC package whose item ItemConfig does not hold.
+    // Android package, 904 a PC package whose item ItemConfig does not hold. 902 pays its bonus in ServerBound (16), which
+    // arrives as 圣迹水晶 (ItemId.Credited).
     private const long Small = 901, Large = 902, Mobile = 903, NoSuchItem = 904;
     private const long SmallCost = 123, LargeCost = 456;
     private const string Password = "secret-pw";
@@ -67,7 +68,7 @@ public sealed class KafraShopTests : IAsyncLifetime
         var offers = Shop.Offers();
         Assert.Equal([(Small, SmallCost), (Large, LargeCost)], offers.Select(o => (o.Id, o.Cost)));
         Assert.Equal([new MailService.Attachment(2, 50)], offers[0].Goods);
-        Assert.Equal([new MailService.Attachment(2, 250), new MailService.Attachment(102, 25)], offers[1].Goods);
+        Assert.Equal([new MailService.Attachment(2, 250), new MailService.Attachment(ItemId.Crystal, 25)], offers[1].Goods);
     }
 
     [Fact]
@@ -82,7 +83,7 @@ public sealed class KafraShopTests : IAsyncLifetime
 
         var letter = Assert.Single(Letters(role));
         Assert.Equal(($"kafra/shop/{Large}/{order}", 0L, "Kafra Shop"), (letter.DeliveryKey, letter.RemoveTime, letter.Title));
-        Assert.Equal([new MailService.Attachment(2, 250), new MailService.Attachment(102, 25)], letter.Attachments);
+        Assert.Equal([new MailService.Attachment(2, 250), new MailService.Attachment(ItemId.Crystal, 25)], letter.Attachments);
         var purchase = Assert.Single(await LedgerAsync(account), e => e.Kind == KafraPointsService.Purchase);
         Assert.Equal((-LargeCost, 1000 - LargeCost, role), (purchase.Delta, purchase.Balance, purchase.RoleId));
 

@@ -95,15 +95,18 @@ public sealed class PaidProductsTests : IAsyncLifetime
         await using var bot = await InWorld("Spender");
         var package = RechargeConfig.All(Service<GameData>()).First(r => r.Platform == 3 && r.AwardBonus.Length >= 2);
         Assert.Contains(package.Id, await FirstAwards(bot));
-        long crystal = Count(bot, (int)package.Award[0]), bound = Count(bot, (int)package.FirstChargeAward[0]);
+        // The package sells 圣迹水晶 and pays both bonuses in ServerBound, which is credited as 圣迹水晶 (ItemId.Credited).
+        Assert.Equal((ItemId.Crystal, ItemId.ServerBoundCrystal, ItemId.ServerBoundCrystal),
+            ((int)package.Award[0], (int)package.FirstChargeAward[0], (int)package.AwardBonus[0]));
+        long crystal = Count(bot, ItemId.Crystal);
 
         var first = await Buy(bot, 1, package.Id);
         Assert.Equal(0, first.Result);
         Assert.Equal("{}", first.OrderData);
         Assert.NotEmpty(first.OrderId);
         Assert.Equal(package.Id, (await Next(bot, NewActivityService.FirstRechargeUpdate, UpdateRechargeFirstAwardResp.Parser)).RechargeId);
-        Assert.Equal(crystal + package.Award[1], Count(bot, (int)package.Award[0]));
-        Assert.Equal(bound + package.FirstChargeAward[1], Count(bot, (int)package.FirstChargeAward[0]));
+        Assert.Equal(crystal += package.Award[1] + package.FirstChargeAward[1], Count(bot, ItemId.Crystal));
+        Assert.Equal(0, Count(bot, ItemId.ServerBoundCrystal));
         Assert.DoesNotContain(package.Id, await FirstAwards(bot));
 
         var again = await Buy(bot, 1, package.Id);
@@ -111,10 +114,9 @@ public sealed class PaidProductsTests : IAsyncLifetime
         Assert.Equal("Purchase limit reached", again.ErrMsg);
 
         _clock.AdvanceDays(1);
-        bound = Count(bot, (int)package.AwardBonus[0]);
         Assert.Equal(0, (await Buy(bot, 1, package.Id)).Result);
-        Assert.Equal(crystal + 2 * package.Award[1], Count(bot, (int)package.Award[0]));
-        Assert.Equal(bound + package.AwardBonus[1], Count(bot, (int)package.AwardBonus[0]));
+        Assert.Equal(crystal + package.Award[1] + package.AwardBonus[1], Count(bot, ItemId.Crystal));
+        Assert.Equal(0, Count(bot, ItemId.ServerBoundCrystal));
 
         long mobile = RechargeConfig.All(Service<GameData>()).First(r => r.Platform != 3).Id;
         Assert.Equal(ErrorCodes.TopUpOption, (await Buy(bot, 1, mobile)).Result);
