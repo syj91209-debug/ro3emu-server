@@ -187,6 +187,7 @@ internal static partial class CoreComposition
         Diagnostics.MetricsEndpoints.Map(app);
         OpsEndpoints.Map(app);
         AccountEndpoints.Map(app);
+        AiOpsComposition.MapAiOps(app);
         // The web panel's public address for launchers that joined (Ro3Emu:Panel:PublicUrl); 404 without one.
         app.MapGet("/ro3emu/panel", (IOptions<ServerOptions> options) =>
             options.Value.Panel is { Enabled: true, PublicUrl: { Length: > 0 } url } && Uri.TryCreate(url, UriKind.Absolute, out var uri)

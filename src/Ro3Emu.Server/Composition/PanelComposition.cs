@@ -22,6 +22,7 @@ internal static class PanelComposition
         services.AddSingleton<Ro3Emu.Panel.IPanelUpdates>(sp => sp.GetRequiredService<Updates.UpdateManager>());
         services.AddHostedService(sp => sp.GetRequiredService<Updates.UpdateManager>());
         services.AddSingleton<Ro3Emu.Panel.PanelSite>();
+        AiOpsComposition.AddAiOps(services); // after the panel, before the bots, as ServerHost had it
     }
 
     public static void MapPanel(WebApplication app, ServerOptions options)
