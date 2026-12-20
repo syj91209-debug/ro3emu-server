@@ -7,7 +7,7 @@ the player at once, and the panel never writes the database behind the server's 
 | Who | Pages |
 |---|---|
 | everyone | Home (status, version, players online, uptime, accounts and characters; latest news, who's online, top 5 by level) · Who's online · Rankings · News · Items · Monsters · Maps · Guilds and the territory map · Market · every character's public profile |
-| a player, logged in with the game account | My account (created, last played, characters with class, level, map and guild) · the sheet of each own character · password change · own Kafra Points |
+| a player, logged in with the game account | My account (created, last played, characters with class, level, map and guild) · the sheet of each own character · password change · own Kafra Points · Kafra Shop |
 | a Moderator | Dashboard (the server's own metrics) · Accounts (search, detail, login history, deleted characters, ban and unban, Kafra Points) · every character's sheet and mailbox · Reports · Audit log |
 | a GM | the Moderator's pages and Mail & rewards · Gift codes · GM console · News editor · Broadcasts · Economy log · Character actions (kick, teleport, rename, items and currencies, restore) · Kafra Points grants · Item tracking |
 | an Admin | the GM's pages and Staff roles · Server control (restart, shutdown, maintenance, backups, updates) · 2FA resets |
@@ -137,6 +137,10 @@ Each tool is a page of the admin area's sidebar; each change is written to the a
 
 - *My account* shows a player the balance, the daily points and the latest 10 changes of their own account
   (`GET /api/account/points`), without the names of the staff who made them.
+- *Kafra Shop* (`/shop`) sells a player the game's PC top-up packages for their points, mailed to the character they
+  pick ([web shop](../systems/kafra-points.md#the-web-shop)). `GET /api/account/shop` lists the packages, the
+  balance and the account's characters; `POST /api/account/shop` `{offer, character, order}` buys one, and a refusal
+  answers 400 with its reason.
 - An account's page shows a Moderator the same with the latest 50 changes and who made each
   (`GET /api/admin/accounts/<name>/points`).
 - A GM gives points there, or takes them back with a negative amount, with an optional note

@@ -111,7 +111,7 @@ internal sealed class EscrowEconomyTransactionPlan(RoleItemPlan child, EscrowEco
                 "GuildMaterialContributionPlan" or "GuildCaravanRewardPlan" or "GuildEventAppendPlan" or
                 "FriendGiftWritePlan" or "FriendGiftGuardPlan" or "FriendGiftSourcePlan" or
                 "ActivityEveGlobalPlan" or "ActivityPreDonationPlan" or "ActivityInventoryGuardPlan" or
-                "CaravanMemberWritePlan" or "GiftCodeRedeemPlan"))
+                "CaravanMemberWritePlan" or "GiftCodeRedeemPlan" or "KafraPointsChangePlan"))
                 throw new InvalidOperationException("Unclassified E03 typed child: " + name);
         }
         foreach (var blob in child.Parts.OfType<RoleBlobWritePlan>())
@@ -487,7 +487,8 @@ internal static class EscrowEconomyReceiptCodec
         if (values.Length != child.Parts.Count) throw new InvalidDataException("E03 child receipt count mismatch.");
         for (int i = 0; i < values.Length; i++)
         {
-            if (values[i] is long[] ids && ids.Any(id => id <= 0))
+            // A Kafra Points change answers [balance, applied], not generated IDs: either may be 0.
+            if (values[i] is long[] ids && child.Parts[i] is not KafraPointsChangePlan && ids.Any(id => id <= 0))
                 throw new InvalidDataException("Invalid E03 generated IDs.");
             if (child.Parts[i] is AuctionItemWritePlan && values[i] is not AuctionItemWriteReceipt { Id: > 0 })
                 throw new InvalidDataException("Invalid E03 auction item receipt.");

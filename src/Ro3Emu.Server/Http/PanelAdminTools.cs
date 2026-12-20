@@ -16,8 +16,8 @@ namespace Ro3Emu.Server.Http;
 /// with their audit row in the same transaction, GM commands and broadcasts on the game loop to live sessions.
 /// </summary>
 public sealed partial class PanelAdminTools(AccountStore accounts, RoleStore roles, MailService mail, GameData data, GameLoop loop,
-    SessionRegistry sessions, GmCommands gm, Deadlines deadlines, PanelBackend panel, KafraPointsService points, TimeProvider clock,
-    ILogger<PanelAdminTools> log) : IPanelAdminTools
+    SessionRegistry sessions, GmCommands gm, Deadlines deadlines, PanelBackend panel, KafraPointsService points, KafraShopService shop,
+    TimeProvider clock, ILogger<PanelAdminTools> log) : IPanelAdminTools
 {
     private long Now => clock.GetUtcNow().ToUnixTimeSeconds();
 

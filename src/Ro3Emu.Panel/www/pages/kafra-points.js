@@ -31,7 +31,7 @@ function pointsFacts(wallet) {
       : 'Spent in the game shop: an item costs its listed price in points. Daily points arrive every day at 05:00.'));
 }
 
-accountCards.push(() => lazyCard('Kafra Points', null, async () => {
+accountCards.push(() => lazyCard('Kafra Points', link('/shop', { class: 'btn secondary sm' }, icon('gift'), 'Kafra Shop'), async () => {
   const wallet = await api('GET', '/api/account/points');
   return h('div', null, pointsFacts(wallet), pointsLedger(wallet.ledger.slice(0, 10), false));
 }));
