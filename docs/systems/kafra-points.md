@@ -16,7 +16,7 @@ short ([paid products](shop-currency.md#paid-products-without-payment-2001-2004)
 | `Enabled` | `false` | Turns the shop to points and starts the daily points. |
 | `DailyStipend` | 200 | Points each account receives per game day (05:00), 0 to 1 000 000. |
 | `PointsPerDollar` | 100 | Points per US dollar of an order's listed price, 0 to 1 000 000. |
-| `StartingPoints` | 0 | Points every account receives once, when it is registered; 0 to 100 000 000. See [starting points](#starting-points). |
+| `StartingPoints` | 0 | Points every account receives once, at its first game login; 0 to 100 000 000. See [starting points](#starting-points). |
 | `StipendFrom` | empty | The first game day (`yyyy-MM-dd`) daily points are owed for. Empty: each account's creation day. |
 | `DrawFrom` | empty | The first game day (`yyyy-MM-dd`) of the daily draw, which replaces the daily points from that day. Empty: no draw. |
 | `StipendUntil` | empty | The last game day (`yyyy-MM-dd`) daily points are owed for. Empty: the day before `DrawFrom` (no end without a draw). Set it to `DrawFrom` to start the draw on a day whose daily points are already owed. |
@@ -36,10 +36,11 @@ By owner decision (2026-12-20, 3000 on the live realm) every account starts with
 under its own ledger key `kafra/starting/<account>` (kind `starting`, "开局赠送" on the panel), so no path credits them
 twice (`KafraPointsService.GiveStartingPointsAsync`):
 
-- a new account when it is registered: at the game's first login (`SdkEndpoints`, result `Registered`) or at the
-  panel's sign-up (`PanelBackend.RegisterAsync`);
-- every other account at the server's start (`KafraStartingPoints`): one registered before the setting, or while
-  Kafra Points were off, or whose credit failed. So turning the setting on also pays the existing accounts.
+- an account at its first game login (`SdkEndpoints`), whether the login registered it or it was made on the panel.
+  Each login reads the key first, so only the first one writes;
+- every account without them at the server's start (`KafraStartingPoints.SweepAsync`): one registered before the
+  setting, or while Kafra Points were off, or whose credit failed. So turning the setting on also pays the existing
+  accounts.
 
 The server's own bot accounts (`bot-` names, `AccountStore.IsBotAccount`) get none.
 

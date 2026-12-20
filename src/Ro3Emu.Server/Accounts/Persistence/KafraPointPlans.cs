@@ -108,6 +108,19 @@ internal sealed class KafraLedgerRead(string account, int limit) : DbReadPlan
     }
 }
 
+/// <summary>Whether kafra_ledger has a row under <c>key</c>.</summary>
+internal sealed class KafraKeySeenRead(string key) : DbReadPlan
+{
+    internal override int Bytes => 64 + Encoding.UTF8.GetByteCount(key);
+    internal override string Label => "kafra/key-seen";
+    internal override object? Execute(SqliteConnection db, SqliteTransaction tx)
+    {
+        using var cmd = DbSql.Command(db, tx, "SELECT 1 FROM kafra_ledger WHERE source_key = $key");
+        cmd.Parameters.AddWithValue("$key", key);
+        return cmd.ExecuteScalar() != null;
+    }
+}
+
 /// <summary>The accounts with no kafra_ledger row under their own key (<c>prefix</c> followed by the account name), by name.</summary>
 internal sealed class KafraKeyMissingRead(string prefix) : DbReadPlan
 {

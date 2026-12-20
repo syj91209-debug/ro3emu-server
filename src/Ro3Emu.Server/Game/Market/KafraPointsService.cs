@@ -130,11 +130,12 @@ public sealed class KafraPointsService(AccountStore accounts, TimeProvider clock
 
     /// <summary>
     /// Credits the starting points of <paramref name="account"/> once under its key (<see cref="StartingKeyPrefix"/>). Null when there
-    /// are none (Kafra Points off, StartingPoints 0) or there is no such account.
+    /// are none (Kafra Points off, StartingPoints 0), the account has them already (read first, so a login writes nothing), or there
+    /// is no such account.
     /// </summary>
     public async Task<KafraChangeResult?> GiveStartingPointsAsync(string account)
     {
-        if (StartingPoints <= 0) return null;
+        if (StartingPoints <= 0 || await accounts.HasKafraKeyAsync(StartingKeyPrefix + account)) return null;
         var wallet = await accounts.ReadKafraWalletAsync(account);
         if (wallet.AccountCreatedUtc == null) return null;
         long[] result = await accounts.ChangeKafraPointsAsync(

@@ -5,19 +5,22 @@ namespace Ro3Emu.Server.Game;
 /// <summary>
 /// The starting Kafra Points (docs/systems/kafra-points.md; a fork addition and owner decision of 2026-12-20, not original
 /// behavior): every account is credited Ro3Emu:KafraPoints:StartingPoints once, under its own ledger key
-/// (KafraPointsService.GiveStartingPointsAsync). A new account gets them when it is registered: at the game's first login
-/// (SdkEndpoints) or the panel's sign-up (PanelBackend.RegisterAsync). An account made before, or while they were off or
-/// when its credit failed, gets them at the server's next start.
+/// (KafraPointsService.GiveStartingPointsAsync). An account gets them at its first game login (SdkEndpoints), so one
+/// registered there or on the panel; every account without them, such as one made before they were on or whose credit
+/// failed, gets them at the server's next start.
 /// </summary>
 public sealed partial class KafraStartingPoints(KafraPointsService points, AccountStore accounts, ILogger<KafraStartingPoints> log)
     : BackgroundService
 {
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    protected override Task ExecuteAsync(CancellationToken stoppingToken) => SweepAsync(stoppingToken);
+
+    /// <summary>Credits every account that has no starting points yet (the start's sweep).</summary>
+    public async Task SweepAsync(CancellationToken cancel)
     {
         if (points.StartingPoints <= 0) return;
         foreach (string account in await accounts.ReadKafraKeyMissingAsync(KafraPointsService.StartingKeyPrefix))
         {
-            stoppingToken.ThrowIfCancellationRequested();
+            cancel.ThrowIfCancellationRequested();
             await GiveAsync(account);
         }
     }

@@ -7,8 +7,8 @@ namespace Ro3Emu.Tests;
 
 /// <summary>
 /// The starting Kafra Points (KafraStartingPoints, docs/systems/kafra-points.md#starting-points; a fork addition, not
-/// original behavior): an account is credited them once, at its registration through the game or the panel, or at the
-/// next start when it was made before they were on.
+/// original behavior): an account is credited them once, at its first game login (whether that login registered it or
+/// the panel did), or at the next start when it was made before they were on.
 /// </summary>
 public sealed class KafraStartingPointsTests : IAsyncLifetime
 {
@@ -35,12 +35,7 @@ public sealed class KafraStartingPointsTests : IAsyncLifetime
     private async Task<List<KafraLedgerEntry>> StartingEntriesAsync(string account) =>
         [.. (await _host!.Service<AccountStore>().ReadKafraLedgerAsync(account, 50)).Where(e => e.Kind == KafraPointsService.Starting)];
 
-    private async Task<long?> SettledBalanceAsync(string account, long expected)
-    {
-        long? balance = null;
-        for (int i = 0; i < 100 && (balance = await Points.BalanceAsync(account)) != expected; i++) await Task.Delay(50);
-        return balance;
-    }
+    private Task SweepAsync() => _host!.Service<KafraStartingPoints>().SweepAsync(CancellationToken.None);
 
     [Fact]
     public async Task AnAccountRegisteredAtItsFirstGameLoginStartsWithThePointsOnce()
@@ -51,19 +46,21 @@ public sealed class KafraStartingPointsTests : IAsyncLifetime
         Assert.Equal(Starting, await Points.BalanceAsync("starter"));
         Assert.Equal(Starting, Assert.Single(await StartingEntriesAsync("starter")).Delta);
 
-        await _host.Service<KafraStartingPoints>().GiveAsync("starter");
         await _host.RestartAsync();
+        await SweepAsync();
         await (await _host.InWorldAsync("Starter", create: false)).DisposeAsync();
         Assert.Equal(Starting, await Points.BalanceAsync("starter"));
         Assert.Single(await StartingEntriesAsync("starter"));
     }
 
     [Fact]
-    public async Task AnAccountRegisteredOnThePanelStartsWithThePoints()
+    public async Task AnAccountRegisteredOnThePanelGetsThePointsAtItsFirstGameLogin()
     {
         await StartAsync();
         Assert.Equal(PanelRegistration.Created, await _host!.Service<IPanelBackend>().RegisterAsync("panelstarter", "secret-pw"));
+        Assert.Equal(0, await Points.BalanceAsync("panelstarter"));
 
+        await using (var bot = _host.NewBot()) await bot.LoginAsync("panelstarter", "secret-pw");
         Assert.Equal(Starting, await Points.BalanceAsync("panelstarter"));
         Assert.Single(await StartingEntriesAsync("panelstarter"));
     }
@@ -79,10 +76,11 @@ public sealed class KafraStartingPointsTests : IAsyncLifetime
 
         _starting = Starting;
         await _host.RestartAsync();
-        Assert.Equal(Starting, await SettledBalanceAsync("veteran", Starting));
+        await SweepAsync();
+        Assert.Equal(Starting, await Points.BalanceAsync("veteran"));
 
         await _host.RestartAsync();
-        await Task.Delay(200);
+        await SweepAsync();
         Assert.Equal(Starting, await Points.BalanceAsync("veteran"));
         Assert.Single(await StartingEntriesAsync("veteran"));
     }
