@@ -151,6 +151,8 @@ internal static partial class CoreComposition
         services.AddSingleton<KafraPointsService>();
         services.AddSingleton<KafraShopService>();
         services.AddSingleton<KafraDailyDraw>();
+        services.AddSingleton<KafraStartingPoints>();
+        services.AddHostedService(sp => sp.GetRequiredService<KafraStartingPoints>());
         services.AddSingleton<IRoleLifecycle>(sp => sp.GetRequiredService<KafraDailyDraw>());
     }
 

@@ -47,7 +47,7 @@ public static partial class SdkEndpoints
         app.MapGet(GateKeyPath, (Net.GateCrypto crypto) => Results.Text(crypto.PublicKeyPem, "application/x-pem-file"));
 
         app.MapPost(LoginPath, async (HttpRequest request, CredentialLimiter limiter, AccountStore accounts, Ro3Emu.Panel.IPanelOperations panel,
-            IOptions<ServerOptions> options, ILogger<AccountStore> log) =>
+            IOptions<ServerOptions> options, Game.KafraStartingPoints starting, ILogger<AccountStore> log) =>
         {
             if (!limiter.TryAcquire(request.HttpContext)) return Results.StatusCode(StatusCodes.Status429TooManyRequests);
             if (!request.HasFormContentType) return Results.StatusCode(StatusCodes.Status400BadRequest);
@@ -79,48 +79,53 @@ public static partial class SdkEndpoints
                 return Results.Json(new { code = 401 });
             }
             accounts.RecordTypedName(account, identity);
+            // The starting Kafra Points of an account that has none yet: one made here, or on the panel (a fork addition).
+            await starting.GiveAsync(account);
             // The account's login history on the web panel (the address only where the operator keeps addresses).
             await panel.RecordLoginAsync(account, "game", limiter.ClientAddress(request.HttpContext));
             return Results.Json(new { code = 0, data = new { token = await accounts.IssueSdkTokenAsync(account) } });
         });
 
-        app.MapGet(ServerListPath, (HttpContext context, IOptions<ServerOptions> options, TimeProvider clock) =>
+        app.MapGet(ServerListPath, ServerList);
+    }
+
+    /// <summary>The server list the client asks for after the SDK login: one cluster on this server's gates.</summary>
+    private static IResult ServerList(HttpContext context, IOptions<ServerOptions> options, TimeProvider clock)
+    {
+        var o = options.Value;
+        string host = GateHost(context.Request.Host.Host, o.PublicHost);
+        string microGate = $"{host}:{o.MicroGatePort}";
+        string gameGate = $"{host}:{o.GameGatePort}";
+        int utcOffsetSeconds = checked((int)clock.LocalTimeZone.GetUtcOffset(clock.GetUtcNow()).TotalSeconds);
+        // `ext` is a JSON string that Lua decodes and uses as the cluster entry (LC_LoginManager._GetAreaListCallback).
+        // playbook_id 0 = base pack (installed; other ids pop a download dialog), season 1 = "Beginner Season" tab,
+        // area numbers must stay numeric, big_area per area becomes regionID in role create (spec-login-flow §2, §11).
+        // Genesis clients use utc_offset_seconds for every displayed civil time; without it their fallback is UTC-3.
+        var ext = JsonSerializer.Serialize(new
         {
-            var o = options.Value;
-            string host = GateHost(context.Request.Host.Host, o.PublicHost);
-            string microGate = $"{host}:{o.MicroGatePort}";
-            string gameGate = $"{host}:{o.GameGatePort}";
-            int utcOffsetSeconds = checked((int)clock.LocalTimeZone.GetUtcOffset(clock.GetUtcNow()).TotalSeconds);
-            // `ext` is a JSON string that Lua decodes and uses as the cluster entry (LC_LoginManager._GetAreaListCallback).
-            // playbook_id 0 = base pack (installed; other ids pop a download dialog), season 1 = "Beginner Season" tab,
-            // area numbers must stay numeric, big_area per area becomes regionID in role create (spec-login-flow §2, §11).
-            // Genesis clients use utc_offset_seconds for every displayed civil time; without it their fallback is UTC-3.
-            var ext = JsonSerializer.Serialize(new
-            {
-                playbook_id = 0,
-                season = 1,
-                is_cross_area = false,
-                need_in_white = false,
-                utc_offset_seconds = utcOffsetSeconds,
-                tz = clock.LocalTimeZone.Id,
-                areas = new[] { new { area = AreaId, name = o.AreaName, big_area = BigArea } },
-            });
-            var body = new
-            {
-                code = 0,
-                data = new
-                {
-                    big_area = BigArea,
-                    gate_address = new[] { microGate },
-                    ms_gate = new[] { microGate },
-                    clusters = new[]
-                    {
-                        new { cluster_id = o.ClusterId, name = o.ClusterName, state = 1, game_gate = new[] { gameGate }, ext },
-                    },
-                },
-            };
-            return Results.Text(RecoveryJsonPrefix + JsonSerializer.Serialize(body), "text/plain");
+            playbook_id = 0,
+            season = 1,
+            is_cross_area = false,
+            need_in_white = false,
+            utc_offset_seconds = utcOffsetSeconds,
+            tz = clock.LocalTimeZone.Id,
+            areas = new[] { new { area = AreaId, name = o.AreaName, big_area = BigArea } },
         });
+        var body = new
+        {
+            code = 0,
+            data = new
+            {
+                big_area = BigArea,
+                gate_address = new[] { microGate },
+                ms_gate = new[] { microGate },
+                clusters = new[]
+                {
+                    new { cluster_id = o.ClusterId, name = o.ClusterName, state = 1, game_gate = new[] { gameGate }, ext },
+                },
+            },
+        };
+        return Results.Text(RecoveryJsonPrefix + JsonSerializer.Serialize(body), "text/plain");
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "SDK login {Identity}: refused, no such account (Ro3Emu:RefuseUnknownAccounts: accounts come from the panel's sign-up)")]
