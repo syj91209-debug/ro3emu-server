@@ -40,6 +40,10 @@ public sealed partial class SkillService
     /// <summary>A flying mount's take-off/landing pair; JoyStickSkillNormalMixin shows them from
     /// whellSkills[SkillWheelMount1/2] only, so without this the HUD never offers the buttons.</summary>
     internal Func<GameSession, (SkillWheelSlot Up, SkillWheelSlot Down)?>? MountFlyWheel { get; set; }
+    /// <summary>An event's interaction skill (Mock Battle's battlefield skill): UI_Sys_MainRoleSkillWidgetCtrl._onSkillSlotModify
+    /// shows only the whellSkills entries with isInteraction (via LC_System_Skill.m_kJoystickSkillList), so a skill sent
+    /// in SkillSlotModify alone never gets a button.</summary>
+    internal Func<GameSession, (int Slot, SkillWheelSlot Skill)?>? InteractionWheel { get; set; }
 
     public SkillService(GameData data, CharacterService character, RoleStore roles, TimeProvider clock, ILogger<SkillService> log)
     {
@@ -434,6 +438,10 @@ public sealed partial class SkillService
         var original = session.Progress!;
         var priorPlans = session.Combat.SkillPlans;
         var staged = CharacterService.GenreCloneProgress(original);
+        // Login reconciles the saved bar before the scene-loaded card effects run. Derive the grants now
+        // from the loaded sockets, so a valid card skill is not permanently pruned from the saved plan.
+        var granted = EquipmentStunts.GrantedCardSkills(session, _data);
+        EquipmentStunts.ApplyGrantedCardSkills(staged, granted);
         DBSkillData next;
         session.Progress = staged;
         try { StageLoad(session, saved); next = session.Combat.SkillPlans!; }
@@ -441,8 +449,13 @@ public sealed partial class SkillService
         bool changedProgress = !staged.Skills.OrderBy(x => x.Key).SequenceEqual(original.Skills.OrderBy(x => x.Key)) ||
             !staged.SkillBar.OrderBy(x => x.Key).SequenceEqual(original.SkillBar.OrderBy(x => x.Key));
         if (saved == null || !saved.AsSpan().SequenceEqual(next.ToByteArray()) || changedProgress)
-            await CommitAsync(session, next, changedProgress ? staged : null, "cd13c/skill-login-reconcile");
-        else session.Combat.SkillPlans = next;
+            await CommitAsync(session, next, changedProgress ? staged : null, "cd13c/skill-login-reconcile",
+                () => EquipmentStunts.ApplyGrantedCardSkills(original, granted));
+        else
+        {
+            session.Combat.SkillPlans = next;
+            EquipmentStunts.ApplyGrantedCardSkills(original, granted);
+        }
     }
 
     public DBSkillData Build(GameSession session)
@@ -677,6 +690,8 @@ public sealed partial class SkillService
         ApplyCurrentAttack(session, state);
         ApplyFollowUps(session, state);
         ApplyDungeonSkills(session, state);
+        // Sent, never saved: the held interaction skill lasts only as long as the event holds it.
+        if (state.SkillWheel != null && InteractionWheel?.Invoke(session) is { } held) state.SkillWheel.WhellSkills[held.Slot] = held.Skill;
         return state;
     }
 

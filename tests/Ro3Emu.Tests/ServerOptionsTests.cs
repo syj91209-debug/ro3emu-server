@@ -1,4 +1,5 @@
 using System.Net;
+using Microsoft.Extensions.Configuration;
 using Ro3Emu.Server;
 
 namespace Ro3Emu.Tests;
@@ -122,5 +123,25 @@ public sealed class ServerOptionsTests
         Assert.Equal(0, owner.ActivityLevel(102));
         Assert.Equal(0, owner.FunctionLevel(69));
         Assert.Equal(70, owner.ActivityLevel(110));
+    }
+
+    [Fact]
+    public void TheReleasedServerSplitsItsLoopUnlessTheOperatorSaysOtherwise()
+    {
+        static LoopOptions Loops(params string[] args)
+        {
+            var configuration = new ConfigurationManager();
+            configuration.AddCommandLine(args);
+            ShippedDefaults.AddTo(configuration);
+            return configuration.GetSection("Ro3Emu").Get<ServerOptions>()!.Loops;
+        }
+
+        var shipped = Loops();
+        Assert.InRange(shipped.MapLoops, 2, 8);
+        Assert.True(shipped.Threads);
+        var operatorChoice = Loops("--Ro3Emu:Loops:Threads=false", "--Ro3Emu:Loops:MapLoops=0");
+        Assert.Equal(0, operatorChoice.MapLoops);
+        Assert.False(operatorChoice.Threads);
+        Assert.Equal(0, new ServerOptions().Loops.MapLoops); // the tests' hosts keep one thread
     }
 }

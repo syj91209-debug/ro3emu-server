@@ -444,7 +444,7 @@ public sealed partial class MonsterService : IMonsterBrain, IShardTicker
     private void SendStop(MonsterUnit m, long now) => _loop.TrackRuntimeDetached("monster stop", () => _world.MoveUnitAsync(m, Stop(m, now)));
     private void SendSpeed(MonsterUnit m, long now) =>
         _loop.TrackRuntimeDetached("monster speed", () => _world.ToUnitViewersAsync(m, CombatService.AoiAttrChange, SpeedChange(m, now)));
-    private void SendHealth(MonsterUnit m) => _loop.TrackRuntimeDetached("monster health", () => _world.ToUnitViewersAsync(m, CombatService.AoiAttrChange, Hp(m)));
+    internal void SendHealth(MonsterUnit m) => _loop.TrackRuntimeDetached("monster health", () => _world.ToUnitViewersAsync(m, CombatService.AoiAttrChange, Hp(m)));
 
     private GameSession? NearestTarget(MonsterUnit m)
     {
@@ -640,6 +640,9 @@ public sealed partial class MonsterService : IMonsterBrain, IShardTicker
         m.Returning = false;
         if (entering && !called && m.Template.BattleCallRange > 0) CallIntoBattle(m, target);
     }
+
+    /// <summary>It may take <paramref name="target"/> and would not drop it on its next tick for the leash (Fight's lost test).</summary>
+    internal bool WouldKeep(MonsterUnit m, GameSession target) => MayEngage(m, target) && !OutOfLeash(m, target.Position.X, target.Position.Z);
 
     private bool MayEngage(MonsterUnit m, GameSession target) =>
         !m.Dead && !m.StaysOutOfBattle && m.WorldScene == target.WorldScene && !Bots.BotBrain.Sleeps(target) && TargetVisible?.Invoke(m, target) != false

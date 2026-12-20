@@ -34,7 +34,9 @@ public sealed partial class StallsService
     private readonly int _nameMaxLength;
     private readonly Dictionary<(string Key, int Line), StallActor> _actors = [];
     private long _nextProjectionId = StallActor.ProjectionIdBase;
-    private readonly HashSet<RuntimeMapKey> _activeLines = [];
+    /// <summary>The open public lines. Each map's loop opens and retires its own (SceneService.PublicLineOpened), several at
+    /// once with threaded loops (a HashSet here broke when two lines opened together in a soak, 17.12).</summary>
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<RuntimeMapKey, bool> _activeLines = new();
     private readonly Dictionary<RuntimeMapKey, int> _pendingProjections = [];
     private readonly Dictionary<RuntimeMapKey, int> _openingClaims = [];
     private readonly Dictionary<RuntimeMapKey, HashSet<string>> _pinnedPlayerStalls = [];
@@ -83,6 +85,9 @@ public sealed partial class StallsService
         public float X { get; set; }
         public float Y { get; set; }
         public float Z { get; set; }
+        /// <summary>The owner's facing when the stall opened (EntityBase.face): the stall stands as its owner did
+        /// (inferred: the client draws the stall from EntityBase.face like any unit; no capture shows the original's value).</summary>
+        public float Face { get; set; }
         public long OpenTime { get; set; }
         public long Timeout { get; set; }
         public long RestockTime { get; set; }
@@ -265,7 +270,7 @@ public sealed partial class StallsService
 
     public void ActivateLine(RuntimeMapKey runtime)
     {
-        if (runtime.Kind == RuntimeMapKind.PublicLine) _activeLines.Add(runtime);
+        if (runtime.Kind == RuntimeMapKind.PublicLine) _activeLines.TryAdd(runtime, true);
     }
 
     public bool HasPendingWork(RuntimeMapKey runtime) => _pendingProjections.GetValueOrDefault(runtime) > 0
@@ -300,7 +305,7 @@ public sealed partial class StallsService
     public async Task RetireLineAsync(RuntimeMapKey runtime)
     {
         if (HasPendingWork(runtime)) throw new InvalidOperationException($"Line {runtime} still owns a player stall or projection.");
-        _activeLines.Remove(runtime);
+        _activeLines.TryRemove(runtime, out _);
         foreach (var actor in _actors.Where(x => x.Key.Line == runtime.LineNumber && x.Value.Row.Scene == runtime.SceneEntry)
                      .Select(x => x.Value).ToArray())
         {
@@ -336,7 +341,7 @@ public sealed partial class StallsService
         {
             // Under a world request the scope already captures into the request's batch.
             using var capture = scope is not { Context.Notices: null } ? null : notices = new(scope.Context);
-            row = _market.ReadCurrent<StallRow>(Kind, row.Key)
+            row = await _market.ReadCurrentAsync<StallRow>(Kind, row.Key)
                 ?? throw new InvalidOperationException("Committed stall is missing before actor publication.");
             Pin(row);
             if (beforeProjection != null) await beforeProjection(row);
@@ -363,7 +368,7 @@ public sealed partial class StallsService
         try
         {
             var key = (row.Key, runtime.LineNumber);
-            if (row.Ended || !_activeLines.Contains(runtime))
+            if (row.Ended || !_activeLines.ContainsKey(runtime))
             {
                 if (_actors.Remove(key, out var old)) await _world.RemoveUnitAsync(old);
             }
@@ -373,7 +378,7 @@ public sealed partial class StallsService
                     () => Interlocked.Increment(ref _nextProjectionId));
                 _actors.Add(key, actor);
                 await _world.AddUnitAsync(actor);
-                if (!_activeLines.Contains(runtime) && _actors.Remove(key)) await _world.RemoveUnitAsync(actor);
+                if (!_activeLines.ContainsKey(runtime) && _actors.Remove(key)) await _world.RemoveUnitAsync(actor);
             }
             else
             {
@@ -387,7 +392,7 @@ public sealed partial class StallsService
     private async Task PublishCoreAsync(StallRow row, bool notify)
     {
         var lines = row.SystemId == 0 ? new[] { RuntimeMapKey.Public(row.Scene, row.LineNumber) }
-            : [.. _activeLines.Where(x => x.SceneEntry == row.Scene)];
+            : [.. _activeLines.Keys.Where(x => x.SceneEntry == row.Scene)];
         foreach (var runtime in lines)
             // An actor belongs to its line's map (E1.3); the projection runs on the world's loop.
             await _loop.OnMapAsync(runtime.WorldScene, () => ProjectAsync(row, runtime, notify));
@@ -433,7 +438,7 @@ public sealed partial class StallsService
             // Stable separate AOI IDs and StallsID=owner are (inferred); DAL compares StallsID with its role UUID.
             Uid = row.SystemId != 0 && runtime.LineNumber > 1 ? nextProjectionId()
                 : row.SystemId != 0 ? 7_100_000_000_000L + row.SystemId : 7_000_000_000_000L + row.Owner;
-            SceneEntry = row.Scene; RuntimeMap = runtime; X = row.X; Y = row.Y; Z = row.Z;
+            SceneEntry = row.Scene; RuntimeMap = runtime; X = row.X; Y = row.Y; Z = row.Z; Face = row.Face;
         }
         public override EntityBase Entity()
         {
@@ -442,8 +447,8 @@ public sealed partial class StallsService
             return new EntityBase
             {
                 Uuid = (ulong)Uid, EntityTemplateID = (ulong)_template, EntityType = 9, Name = Row.Title,
-                State = EntityState.Alive, StallsInfo = stall, NotifyType = EntityBase.Types.NotifyType.All,
-                MovementInfo = new MovementInfo { Pos = Pos, MoveType = MovementType.MoveTypeNone },
+                State = EntityState.Alive, StallsInfo = stall, NotifyType = EntityBase.Types.NotifyType.All, Face = Face,
+                MovementInfo = new MovementInfo { Pos = Pos, Face = Face, MoveType = MovementType.MoveTypeNone },
             };
         }
     }

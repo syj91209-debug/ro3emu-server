@@ -521,7 +521,7 @@ public sealed partial class SceneService(
 
         if (req.InteractionId == InteractPortal && npc!.Target is { } target)
         {
-            var arrival = worldData.Map(target.Map)?.Portal(target.TravelPoint)?.Arrival;
+            var arrival = PortalLanding(target.Map, target.TravelPoint);
             if (target.Map == s.SceneEntry && arrival is { } here) await TeleportInMapAsync(s, here);
             else await EnterSceneAsync(s, target.Map, arrival);
         }
@@ -531,6 +531,17 @@ public sealed partial class SceneService(
             if (req.TargetSceneEntry == s.SceneEntry && arrival is { } here) await TeleportInMapAsync(s, here);
             else await EnterSceneAsync(s, req.TargetSceneEntry, arrival);
         }
+    }
+
+    /// <summary>Keep the scene editor's portal plus foothold when it grounds on walkable terrain. Some linked portals
+    /// place that foothold in a blocked cell (10641 point 46 to 10640 point 81); use the nearby walkable layer only then
+    /// (inferred, the same NavGrid fallback as Kafra arrivals).</summary>
+    private MapPoint? PortalLanding(long scene, int travelPoint)
+    {
+        var map = worldData.Map(scene);
+        if (map?.Portal(travelPoint)?.Arrival is not { } authored) return null;
+        var grounded = map.Grounded(authored);
+        return map.IsWalkable(grounded.X, grounded.Y, grounded.Z) ? grounded : map.Standable(authored);
     }
 
     private static bool Near(GameSession s, WorldNpc npc)
@@ -657,6 +668,9 @@ public sealed partial class SceneService(
     /// <summary>Set by TerritoryWarsService: whether a walk from a point to another crosses an air wall its dungeon has
     /// switched on (dungeon var 133); the nav grid does not hold them.</summary>
     public Func<GameSession, Vec3, Vec3, bool>? WalkBlocked { get; set; }
+
+    /// <summary>Set by CasualBattleService: whether a walk crosses a standing preparation wall of the Mock Battle.</summary>
+    internal Func<GameSession, Vec3, Vec3, bool>? CampWalkBlocked { get; set; }
 
     /// <summary>Set by TerritoryWarsService: whether a walk crosses something the nav grid does not hold that carries it
     /// over blocked cells (a siege ladder against the city wall); such a walk is not held to the grid.</summary>

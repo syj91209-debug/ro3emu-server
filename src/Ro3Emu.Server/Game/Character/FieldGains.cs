@@ -18,7 +18,11 @@ internal sealed class FieldGainsJournal(GameSession session, long roleId)
 
     internal GameSession Session { get; } = session;
     internal long RoleId { get; } = roleId;
-    internal List<InvItem> BaseItems { get; private set; } = [];
+    /// <summary>A durable row as the journal opened, by its stack and <see cref="InvItem.PersistedFingerprint"/>; whether it
+    /// was plain (the only rows a deferred kill may grow). Copying every row of an aged bag per open was the largest gen0
+    /// survivor of a 300-player soak: the checkpoint rebuilds a grown row's base from the live row and this stack.</summary>
+    internal readonly record struct BaseRow(int Stack, ulong Fingerprint, bool Plain);
+    internal Dictionary<long, BaseRow> BaseItems { get; private set; } = [];
     internal RoleProgress? BaseProgress { get; private set; }
     /// <summary>Granted goods by item/currency entry (Base/Job EXP items excluded), summed over the deferred kills.</summary>
     internal Dictionary<int, long> Goods { get; } = [];
@@ -61,10 +65,13 @@ internal sealed class FieldGainsJournal(GameSession session, long roleId)
         PartsChanged?.Invoke(this);
     }
 
-    internal void Open(IReadOnlyList<InvItem> baseItems, RoleProgress baseProgress, long nowMs, int intervalMs)
+    internal void Open(IReadOnlyList<InvItem> baseItems, Func<InvItem, bool> plain, RoleProgress baseProgress, long nowMs, int intervalMs)
     {
         if (Dirty) throw new InvalidOperationException("The field gains journal is already open.");
-        BaseItems = [.. baseItems.Select(item => item.Clone())];
+        var rows = new Dictionary<long, BaseRow>(baseItems.Count);
+        foreach (var item in baseItems)
+            rows.Add(item.Guid, new(item.Stack, InvItem.PersistedFingerprint(item), plain(item)));
+        BaseItems = rows;
         BaseProgress = baseProgress;
         // Spread the roles' due times so a crowd that started together does not write in one burst.
         long interval = Math.Max(1, intervalMs);
