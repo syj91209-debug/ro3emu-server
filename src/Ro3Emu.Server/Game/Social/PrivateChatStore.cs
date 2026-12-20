@@ -7,8 +7,9 @@ namespace Ro3Emu.Server.Game;
 /// <summary>
 /// Private (friend) chat lines, kept for <see cref="Retention"/> (7 days) and then removed by the server. Whispers used
 /// to reach only a character that was online at that moment, so a friend who logged in later never saw one, the gift
-/// card the client sends as a whisper after a gift (ShopService gifting, FriendExtraService) included. A whisper the
-/// recipient missed is handed over once (ChatService, on its history request for that friend). The lines live in memory;
+/// card the client sends as a whisper after a gift (ShopService gifting, FriendExtraService) included. The client asks
+/// each friend's history after login and is answered from these lines (ChatService.HistoryReply), so a conversation
+/// survives a reconnect and a server restart. The lines live in memory;
 /// <c>DataDir/private-chat.jsonl</c> (one JSON object per line) is read at startup and rewritten off the game loop a
 /// few seconds after a change (a crash loses at most those seconds: inferred, server tuning).
 /// </summary>
