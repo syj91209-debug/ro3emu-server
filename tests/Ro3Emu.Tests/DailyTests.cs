@@ -939,9 +939,12 @@ public sealed class DailyTests : IAsyncLifetime
             _app.Services.GetRequiredService<TaskService>().RefreshAsync(
                 _app.Services.GetRequiredService<SessionRegistry>().All().Single(x => x.Role != null)));
         Assert.False(await State(s => TaskService.IsActive(s, hour))); // not again today
+        // Run on a Sunday, the next day is Monday: its 05:00 also starts a new week and clears the week's count.
+        long epoch = await State(s => s.Activities.Daily!.DailyEpoch);
+        bool newWeek = DateTimeOffset.FromUnixTimeSeconds(epoch).LocalDateTime.Date.AddDays(1).DayOfWeek == DayOfWeek.Monday;
         await NextDayAsync();
         Assert.True(await State(s => TaskService.IsActive(s, hour)));
-        Assert.Equal(1, await State(s => s.Activities.DailyRows!.ActivityData[106].TaskCompleteTimes)); // the week's count stays
+        Assert.Equal(newWeek ? 0 : 1, await State(s => s.Activities.DailyRows!.ActivityData[106].TaskCompleteTimes)); // the week's count stays
     }
 
     [WeeklyDataFact]

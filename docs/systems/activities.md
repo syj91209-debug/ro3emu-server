@@ -109,6 +109,13 @@ The Genesis client (release 140104, 2026-12) ships weekly To-Do data, and the se
   and a reward spends one. 43011 and the 43014 result carry `join_remain`, `team_remain`, `first_remain`,
   `last_remain` and `mvp_bank_initialized`, without which the client leaves the attempts blank
   (`NaWeeklyDisplay.MvpBanks`). (inferred) A new bank starts with what is left of today's counts.
+- To-Do rows: a weekly row's quest comes back at once until the row reaches the week's `_iCount`, so an event row counts
+  each completion: every Guild Caravan departure pays 101's 20 points until its seven, every MVP reward 105's until its
+  35. A row whose quest reads a counter of the game day (106, an hour of Bonus Time; 107, 100 vigor) completes once per
+  game day (`DailyActivityService.OncePerDay`); (inferred) re-issued at once it would find the day's counter already
+  past its target.
+- Not followed: the Soul Tower's saved sweeps (`TowerSweepBankCap`, `TowerSweepDailyGrant`, the client's "Saved
+  sweeps"); the server offers no sweep (`TowerService.Sweep` answers `FeatureUnavailable`).
 
 Data without these fields keeps the daily behaviour above.
 
