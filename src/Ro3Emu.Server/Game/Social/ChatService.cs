@@ -102,6 +102,9 @@ public sealed partial class ChatService
 
     private const uint ChatTypePrivate = 1;
 
+    /// <summary>enum_SendMsgType.ChannelChat: the chat_type LC_DAL_Chat.OnJoinChannelResponse asks a group's history with.</summary>
+    private const uint ChatTypeChannel = 2;
+
     private readonly object _sync = new();
     private readonly Dictionary<string, HashSet<GameSession>> _groups = [];
     private readonly Dictionary<long, GameSession> _online = [];
@@ -161,24 +164,46 @@ public sealed partial class ChatService
     /// <summary>
     /// GET_HISTORY_MESSAGE. LC_FriendHelper.GetAllFriendChatHistory (LC_FriendHelper.lua:79-98) asks it for every friend
     /// and recent contact once the friends load, with count PublicParamConfig.FriendsChatLogsSaveMaxNum, and
-    /// LC_DAL_Chat.OnGetHistoryMessageResponse (LC_DAL_Chat.lua:394-426) replaces that conversation with the reply's
-    /// lines, both directions, sorted by send_time. It iterates `msg_list or {}` and `audio_msg_list or {}`, so text lines
-    /// without an audio list are read as they are. A private chat answers from the seven-day store, so a conversation
-    /// (a gift card a friend sent included) survives a reconnect or a server restart; lines the friend sent count as
-    /// delivered once they are in a reply. Group channels keep no history here: both lists stay absent and the client
-    /// returns early (their recent lines are replayed on join).
+    /// LC_DAL_Chat.OnJoinChannelResponse and OnGetJoinedChannelResponse (LC_DAL_Chat.lua:94-104, 120-132) ask it for every
+    /// group channel they join, with chat_type 2 (ChannelChat) and count GetMessageLimit of the channel.
+    /// LC_DAL_Chat.OnGetHistoryMessageResponse (LC_DAL_Chat.lua:394-426) replaces that conversation or channel with the
+    /// reply's lines sorted by send_time, so asking again shows nothing twice. It iterates `msg_list or {}` and
+    /// `audio_msg_list or {}`, so text lines without an audio list are read as they are, and it returns early when both
+    /// are empty. A private chat answers from the seven-day store, so a conversation (a gift card a friend sent included)
+    /// survives a reconnect or a server restart; lines the friend sent count as delivered once they are in a reply. A
+    /// group channel answers from the lines kept since the server started (<see cref="ChannelHistory"/>).
     /// </summary>
     private GetHistoryMessageResponse HistoryReply(GameSession session, GetHistoryMessageRequest history)
     {
         var reply = new GetHistoryMessageResponse { ChatResult = true, TargetId = history.TargetId, ChatType = history.ChatType };
+        // A count of 0 asks for no particular number: everything kept (inferred).
+        int count = history.Count is > 0 and <= int.MaxValue ? (int)history.Count : int.MaxValue;
+        if (history.ChatType == ChatTypeChannel)
+        {
+            reply.MsgList.AddRange(ChannelHistory(session, history.TargetId, count));
+            return reply;
+        }
         if (history.ChatType != ChatTypePrivate || PrivateChats == null || session.Role is not { } role
             || !long.TryParse(history.TargetId, NumberStyles.Integer, CultureInfo.InvariantCulture, out long friendId))
             return reply;
-        // A count of 0 asks for no particular number: the whole seven days (inferred).
-        int count = history.Count is > 0 and <= int.MaxValue ? (int)history.Count : int.MaxValue;
         reply.MsgList.AddRange(PrivateChats.History(role.Id, friendId, count));
         foreach (var missed in PrivateChats.Undelivered(role.Id, friendId)) PrivateChats.MarkDelivered(role.Id, missed.MessageId);
         return reply;
+    }
+
+    /// <summary>
+    /// The last <paramref name="count"/> lines kept for a group channel (<see cref="RecentLines"/> at most), oldest first.
+    /// None for a channel the session has not joined (a guild's lines are its members'), and none for a map channel while
+    /// the session is between scenes: the lines of a map are those of the line it stands on (<see cref="HistoryKey"/>).
+    /// </summary>
+    private List<TextChatMessage> ChannelHistory(GameSession session, string group, int count)
+    {
+        if (MapChannel(group) && (session.SceneLoading || session.Handoff != null)) return [];
+        lock (_sync)
+        {
+            if (!session.Social.ChatGroups.Contains(group) || !_recent.TryGetValue(HistoryKey(group, session), out var lines)) return [];
+            return [.. lines.Skip(Math.Max(0, lines.Count - count))];
+        }
     }
 
     /// <summary>
@@ -223,8 +248,11 @@ public sealed partial class ChatService
         });
 
     /// <summary>
-    /// Join, then replay the group's recent lines as ordinary pushes (the client's history request must stay empty:
-    /// a non-empty text list without an audio list breaks its Lua).
+    /// Join. The client asks for the channel's history right after the ACK (LC_DAL_Chat.OnJoinChannelResponse,
+    /// LC_DAL_Chat.lua:94-104: GetHistoryMessageRequest(groupId, 2, 0, GetMessageLimit, 0)) and its reply replaces that
+    /// channel's lines (<see cref="HistoryReply"/>), so the recent lines are not pushed here: a pushed line is a new one to
+    /// the client, appended without a look at its message id (LC_ChatHelper.AddMessageInData), and every login or
+    /// reconnect showed the last lines of the guild once more.
     /// </summary>
     public async Task JoinAsync(GameSession session, JoinChatChannelReq req)
     {
@@ -234,20 +262,8 @@ public sealed partial class ChatService
             await session.SendGameAsync(JoinChannel, new JoinChatChannelRsp { Result = refusal, Req = req });
             return;
         }
-        bool newlyJoined = Join(session, req.GroupId);
+        Join(session, req.GroupId);
         await session.SendGameAsync(JoinChannel, new JoinChatChannelRsp { Result = 0, Req = req });
-        // Repeated subscriptions still need their ACK, but replaying history would duplicate
-        // lines already delivered to this session. Leaving/rejoining starts a fresh subscription.
-        if (!newlyJoined) return;
-        List<TextChatMessage> recent;
-        lock (_sync) recent = _recent.TryGetValue(HistoryKey(req.GroupId, session), out var lines) ? [.. lines] : [];
-        long runtime = session.WorldScene, generation = session.SceneGeneration;
-        foreach (var line in recent)
-        {
-            if (MapChannel(req.GroupId) && (session.SceneLoading || session.Handoff != null
-                || session.WorldScene != runtime || session.SceneGeneration != generation)) break;
-            await DownAsync(session, Cmd.NotifyNewText, new NotifyNewTextChatMessage { Msg = line });
-        }
     }
 
     private const int RecentLines = 20;
@@ -596,14 +612,13 @@ public sealed partial class ChatService
             catch (Exception e) when (e is IOException or System.Net.Sockets.SocketException or ObjectDisposedException) { }
     }
 
-    private bool Join(GameSession session, string group)
+    private void Join(GameSession session, string group)
     {
         lock (_sync)
         {
             if (!_groups.TryGetValue(group, out var members)) _groups[group] = members = [];
-            bool added = members.Add(session);
+            members.Add(session);
             session.Social.ChatGroups.Add(group);
-            return added;
         }
     }
 
