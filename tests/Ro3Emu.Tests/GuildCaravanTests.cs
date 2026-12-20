@@ -636,6 +636,31 @@ public sealed class GuildCaravanTests : IAsyncLifetime
     }
 
     [ClientDataFact]
+    public async Task AMemberAsksForHelpBeforeLoadingAnyCargo()
+    {
+        await using var alice = await InWorld("Alice");
+        await using var bob = await InWorld("Bob");
+        long guild = await Guild(alice);
+        await Join(alice, bob, guild);
+        var show = await Show(alice);
+        Assert.DoesNotContain(show.SkuData, x => (int)x.Status != 0);
+
+        await alice.SendGameAsync(GuildCaravanService.WantHelp, new GuildCatShopItemWantHelpReq
+        { SkuIndex = show.SkuData[0].Index, DayVersion = show.DayVersion });
+        var asked = await Next(alice, GuildCaravanService.WantHelp, GuildCatShopItemWantHelpResp.Parser);
+        Assert.Equal(0, asked.Result);
+        Assert.Equal(1, asked.ReqHelperOtherCount);
+        await bob.SendGameAsync(GuildCaravanService.HelpList, new GuildCatShopItemHelpListReq());
+        var helpList = await Next(bob, GuildCaravanService.HelpList, GuildCatShopItemHelpListResp.Parser);
+        Assert.Contains(helpList.Skus, x => x.PlayerID == (long)alice.Self!.Uuid && x.Data.Index == show.SkuData[0].Index);
+
+        // The departure keeps its threshold of five loaded slots.
+        await alice.SendGameAsync(GuildCaravanService.Depart, new GuildCatShopDepartReq());
+        Assert.Equal(ErrorCodes.CaravanLoadShort,
+            (await Next(alice, GuildCaravanService.Depart, GuildCatShopDepartResp.Parser)).Result);
+    }
+
+    [ClientDataFact]
     public async Task FeatureGateRejectsUnderleveledGuildMember()
     {
         await using var alice = await InWorld("Alice");

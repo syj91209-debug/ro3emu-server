@@ -851,10 +851,9 @@ public sealed partial class GuildCaravanService(GameData data, GuildStore guilds
                 resp.Result = Check(state, req.DayVersion, sku);
                 if (resp.Result == 0 && req.IsCancle && sku!.Status != 2) resp.Result = ErrorCodes.CaravanNotAsking;
                 if (resp.Result == 0 && !req.IsCancle && sku!.Status != 0) resp.Result = ErrorCodes.CaravanCannotAsk;
-                // (inferred) The client labels five as the request threshold; count only this owner's
-                // loaded cargo. A helped slot cannot be submitted or requested again.
-                if (resp.Result == 0 && !req.IsCancle && state.Skus.Count(x => x.Status == 1)
-                    < (Data.Config.GuildSettings.Of(_data).GuildTransportRequestItemTypeNum ?? 5)) resp.Result = ErrorCodes.CaravanLoadShort;
+                // A request needs no loaded cargo: the client's help click (UI_Sys_CatShop_ContentWidgetCtrl,
+                // lines 307-327) checks only GuildTransportRequestCD and GuildTransportRequestDayNum.
+                // GuildTransportRequestItemTypeNum is its iNeedCount, the departure threshold (lines 270-293).
                 if (resp.Result == 0 && !req.IsCancle && state.ReqHelpOtherCount >= (Data.Config.GuildSettings.Of(_data).GuildTransportRequestDayNum ?? 3))
                     resp.Result = ErrorCodes.CaravanHelpLimit;
                 // (inferred) reqHelpTime is wire milliseconds; cancellation clears the timestamp but
