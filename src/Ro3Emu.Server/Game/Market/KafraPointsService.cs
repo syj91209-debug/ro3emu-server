@@ -92,6 +92,13 @@ public sealed class KafraPointsService(AccountStore accounts, TimeProvider clock
         return wallet.Balance + wallet.Owed(StipendUntil, StartDay(wallet), DailyStipend);
     }
 
+    /// <summary>What a wallet change of <paramref name="wallet"/>'s account credits first (KafraPointsChangePlan): the last
+    /// day owed, the first day owed and the points a day.</summary>
+    internal (long Until, long Start, long Stipend) Accrual(KafraWalletState wallet) => (StipendUntil, StartDay(wallet), DailyStipend);
+
+    /// <summary>Now in Unix seconds, as the ledger stores it.</summary>
+    internal long NowUtc => clock.GetUtcNow().ToUnixTimeSeconds();
+
     /// <summary>The stored wallet of <paramref name="account"/>, read fresh.</summary>
     public Task<KafraWalletState> WalletAsync(string account) => accounts.ReadKafraWalletAsync(account);
 
@@ -106,8 +113,7 @@ public sealed class KafraPointsService(AccountStore accounts, TimeProvider clock
     /// <paramref name="wallet"/> (for its start day).</summary>
     internal KafraPointsChangePlan Change(string account, KafraWalletState wallet, long delta, string kind, string sourceKey,
         long roleId, string? note, string? actor, bool audit = false) =>
-        new(account, StipendUntil, StartDay(wallet), DailyStipend, delta, kind, sourceKey, roleId, note, actor,
-            clock.GetUtcNow().ToUnixTimeSeconds(), audit);
+        new(account, StipendUntil, StartDay(wallet), DailyStipend, delta, kind, sourceKey, roleId, note, actor, NowUtc, audit);
 
     /// <summary>
     /// Grants <paramref name="amount"/> points (a negative amount takes them back, refused below zero) once under

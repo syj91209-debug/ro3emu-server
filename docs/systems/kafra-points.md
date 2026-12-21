@@ -3,7 +3,7 @@
 **Not original behavior.** The original game charged real money through the store's SDK. This server has no payment
 and charges nothing, so by owner decision (2026-12-19) the cash shop is paid in an account's own currency, the Kafra
 Points (卡普拉点数). Every account starts with some, receives more each day (a fixed amount, or from `DrawFrom` a draw
-at its first login), and operators give more. The client knows nothing of them:
+at its first login), may check in for more on the website, and operators give more. The client knows nothing of them:
 it sends the same order and, with the client hook `OrderRefusals`, shows the server's `ErrMsg` when the points are
 short ([paid products](shop-currency.md#paid-products-without-payment-2001-2004)). The feature is off by default.
 
@@ -72,6 +72,59 @@ tiers) from the game day 2026-12-20; a draw already credited keeps its points.
 | The tier is drawn when the change is written, with a secure random roll; the ledger row (`draw`) holds the points. | `KafraPointsService.Pick` |
 | The login step runs after every other one; a failed draw is logged and the next login that day tries again. | `KafraDailyDraw` |
 
+## The daily check-in
+
+By owner decision (2026-12-21) an account also checks in once a game day on the web panel (每日签到), besides the daily
+draw. A check-in pays the account's check-in value, rounded down, in Kafra Points. Then the value moves the way the
+player chose:
+
+- **steady** (稳定): +1%;
+- **floating** (浮动): by an amount drawn at the check-in, uniform in steps of 0.01% from -X% to +(X+1)%. X, 1 to 50, is
+  the account's own for the day and the page shows it before the player chooses.
+
+The value starts at 2000 and has no limit either way: steady days keep it growing, a run of bad floating days drains
+it. While it is below 2000 the player may set it back to 2000 for 1000 points (「我不玩了把钱换我」).
+
+`Ro3Emu:KafraPoints:CheckIn` (`KafraCheckInOptions`), checked at start. The check-in opens only with Kafra Points on.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `Enabled` | `false` | Turns the check-in on. |
+| `BaseValue` | 2000 | The value an account starts at and the reset sets back, 1 to 100 000 000 000 000. |
+| `StableBasisPoints` | 100 | The steady check-in's change in hundredths of a percent (100: +1%), 0 to 10 000. |
+| `FloatMinPercent`, `FloatMaxPercent` | 1, 50 | The bounds of X, 0 to 99, the first not above the second. |
+| `ResetCost` | 1000 | The reset's price in points, 0 to 100 000 000. |
+| `MaxValue` | 0 | The highest value a check-in leaves. 0: none (the owner's choice); otherwise from `BaseValue` to 100 000 000 000 000. |
+| `From` | empty | The first game day (`yyyy-MM-dd`) of the check-in. Empty: as soon as it is enabled. |
+
+The bound of 100 000 000 000 000 is the code's, not a rule: the value is kept in ten-thousandths of a point in a 64-bit
+integer.
+
+| Rule | Where |
+|---|---|
+| One check-in per account and game day (05:00, `GameCalendar`): the account's row keeps the day of its last one (`kafra_checkin.last_day`). A second check-in that day, in either mode, is refused. A missed day changes nothing. | `KafraCheckInPlan` |
+| Only an account that plays checks in: not a bot (`bot-`), with at least one character. | `KafraCheckInService.EligibleAsync` |
+| The value is kept to four decimals (ten-thousandths of a point). The check-in pays it rounded down, then moves it by the change, rounded down to a ten-thousandth, never below 0 nor above `MaxValue`. A value of 0 pays nothing until it is reset. | `KafraCheckInPlan.Next` |
+| The payment, the new value and the log row commit in one transaction. The points are a ledger row of kind `checkin` (note: the mode) under the key `kafra/checkin/<account>/<day>`, and the daily points owed are credited with it. | `KafraCheckInPlan` |
+| X is HMAC-SHA256 of `<account>/<day>` under the realm's secret (`kafra_checkin_key`, made at random by the migration): the same all day, different for each account, unknown before the day. | `KafraCheckInService.Range` |
+| The floating change is drawn with a secure generator when the player checks in. A second request the same day is refused inside the transaction, so nobody draws twice. | `KafraCheckInService.CheckInAsync` |
+| The reset is offered only while the value is below `BaseValue`, before or after the day's check-in, and does not use up the day. It charges `ResetCost` (ledger kind `checkin-reset`, key `kafra/checkin-reset/<account>/<n>` for the account's n-th reset) and sets the value in one transaction; a balance below the cost refuses it and changes nothing. | `KafraCheckInResetPlan` |
+| Every check-in and reset is a `kafra_checkin_log` row: the day, the mode (`stable`, `float`, `reset`), the points, the value before and after, the change and X. The page shows the last 30 days. | `KafraCheckInPlan.Log` |
+
+Checked in steadily every day, an account is paid:
+
+| Day | Points that day | Points in all |
+|---:|---:|---:|
+| 1 | 2 000 | 2 000 |
+| 30 | 2 669 | 69 558 |
+| 90 | 4 848 | 289 684 |
+| 180 | 11 872 | 999 071 |
+| 365 | 74 818 | 7 356 494 |
+
+From day 94 a steady check-in pays more than the draw's expected 5000. The floating change is +0.5% on average and
+swings widely: a simulation of 90 floating days, resetting whenever the value fell below the base, paid about 330 000
+points on average and 1 490 000 at the 99th percentile.
+
 ## The wallet
 
 One wallet per game account, shared by its roles (`kafra_wallet`). The balance never goes below zero: the change plan
@@ -86,8 +139,9 @@ refuses first, and the table's CHECK would refuse anyway.
 | Each change happens once under its source key (`kafra_ledger.source_key` is unique). The same key again changes nothing and answers the balance. | `KafraPointsChangePlan` |
 | A change the balance cannot pay is refused inside its transaction, so the day's credit and, in a purchase, the goods roll back with it. | `KafraPointsShortException` |
 
-Every change is a `kafra_ledger` row: the change, the balance after it, its kind (`stipend`, `draw`, `grant`, `purchase`),
-its source key, the role, a note and the actor (the staff member, `ai`, or none).
+Every change is a `kafra_ledger` row: the change, the balance after it, its kind (`stipend`, `starting`, `draw`,
+`checkin`, `checkin-reset`, `grant`, `purchase`), its source key, the role, a note and the actor (the staff member,
+`ai`, or none).
 
 ## The shop
 
@@ -158,8 +212,8 @@ characters, bounds that only keep a balance far from overflow.
 
 ## Where players see them
 
-Players see their balance and latest changes under *My account* on the web panel, and spend them there in the
-[web shop](#the-web-shop). The game client has no place for
+Players see their balance and latest changes under *My account* on the web panel, check in there
+([daily check-in](#the-daily-check-in)) and spend them in the [web shop](#the-web-shop). The game client has no place for
 them; the refusal text and the draw's marquee name the balance.
 
 With the client hook `PointPrices` the game shows the shop's prices in points, as the server charges them (a listed

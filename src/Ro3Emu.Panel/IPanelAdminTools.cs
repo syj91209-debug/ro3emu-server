@@ -65,6 +65,19 @@ public interface IPanelAdminTools
     /// <see cref="PanelRefusalException"/> a closed shop, an unknown package or order id, a character of another account and a
     /// balance too low. The ledger records it, not the audit log: the player buys for themself.</summary>
     Task<PanelKafraOrder> BuyKafraShopAsync(string account, long character, long offer, string order);
+
+    /// <summary>The account's daily check-in (docs/systems/kafra-points.md): its value, today's floating range, what each
+    /// check-in would leave and the last days' log; null when there is no such account.</summary>
+    Task<PanelKafraCheckIn?> KafraCheckInAsync(string account);
+
+    /// <summary>Checks the account in for today, <paramref name="mode"/> stable or float; refuses with
+    /// <see cref="PanelRefusalException"/> a closed check-in, an account without a character and a second check-in today.
+    /// The ledger records it: the player checks in for themself.</summary>
+    Task<PanelKafraCheckInResult> CheckInKafraAsync(string account, string mode);
+
+    /// <summary>Sets the account's check-in value back to the base for the reset's cost; refuses with
+    /// <see cref="PanelRefusalException"/> a value not below the base and a balance too low.</summary>
+    Task<PanelKafraCheckInResult> ResetKafraCheckInAsync(string account);
 }
 
 /// <summary>A request the server refused for a reason the admin can fix (an unknown item, a character not online);
@@ -129,3 +142,33 @@ public sealed record PanelKafraRecipient(long Id, string Name);
 /// <param name="Balance">What the account can spend after the order.</param>
 /// <param name="Character">The name of the character the mail went to.</param>
 public sealed record PanelKafraOrder(long Spent, long Balance, string Character);
+
+/// <param name="Open">Whether accounts check in today (Ro3Emu:KafraPoints:CheckIn:Enabled, with Kafra Points on).</param>
+/// <param name="Eligible">Whether this account may: one of its characters was made in the game.</param>
+/// <param name="Value">The check-in value rounded down: what the next check-in pays.</param>
+/// <param name="CheckedIn">Whether the account checked in today already.</param>
+/// <param name="StableChange">What the steady check-in adds, in hundredths of a percent.</param>
+/// <param name="StableNext">The value the steady check-in leaves, rounded down.</param>
+/// <param name="FloatLow">Today's floating range in percent: from <see cref="FloatLow"/> (negative) to
+/// <see cref="FloatHigh"/>.</param>
+/// <param name="FloatNextLow">The lowest and highest value the floating check-in leaves, rounded down.</param>
+/// <param name="CanReset">Whether the value is below <see cref="BaseValue"/>, so the reset is offered.</param>
+/// <param name="Balance">What the account can spend now.</param>
+/// <param name="History">The last days' check-ins and resets, newest first.</param>
+public sealed record PanelKafraCheckIn(bool Open, bool Eligible, long Value, bool CheckedIn, int StableChange, long StableNext,
+    int FloatLow, int FloatHigh, long FloatNextLow, long FloatNextHigh, long BaseValue, long ResetCost, bool CanReset, long Balance,
+    IReadOnlyList<PanelKafraCheckInDay> History);
+
+/// <param name="Day">The game day (from 05:00).</param>
+/// <param name="Kind">stable or float (a check-in), or reset.</param>
+/// <param name="Points">The points paid; a reset's cost, negative.</param>
+/// <param name="Change">The change of the value in hundredths of a percent; 0 for a reset.</param>
+/// <param name="FloatLow">A floating check-in's range in percent that day; 0 otherwise.</param>
+/// <param name="ValueAfter">The value it left, rounded down.</param>
+public sealed record PanelKafraCheckInDay(DateOnly Day, string Kind, long Points, int Change, int FloatLow, int FloatHigh, long ValueAfter,
+    DateTimeOffset Time);
+
+/// <param name="Points">The points paid; a reset's cost, negative.</param>
+/// <param name="Change">The change of the value in hundredths of a percent; 0 for a reset.</param>
+/// <param name="State">The check-in after it.</param>
+public sealed record PanelKafraCheckInResult(long Points, int Change, PanelKafraCheckIn State);

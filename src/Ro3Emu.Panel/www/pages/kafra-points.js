@@ -1,11 +1,13 @@
 // Kafra Points (docs/systems/kafra-points.md): the wallet on the player's own account page, and on an account's admin
 // page with the grant form (GMs and Admins). lazyCard comes from admin-characters.js.
 
-const pointsKinds = { stipend: 'Daily points', draw: 'Daily draw', grant: 'Grant', purchase: 'Shop order', starting: 'Starting points' };
+const pointsKinds = { stipend: 'Daily points', draw: 'Daily draw', grant: 'Grant', purchase: 'Shop order', starting: 'Starting points',
+  checkin: 'Daily check-in', 'checkin-reset': 'Check-in reset' };
 
 function pointsWhat(e) {
   const kind = pointsKinds[e.kind] || e.kind;
   if (e.kind === 'stipend') return `${kind} (${plural(Number(e.note) || 1, 'day')})`;
+  if (e.kind === 'checkin') return `${kind}: ${checkInKinds[e.note] || e.note}`;
   return e.note ? `${kind}: ${e.note}` : kind;
 }
 

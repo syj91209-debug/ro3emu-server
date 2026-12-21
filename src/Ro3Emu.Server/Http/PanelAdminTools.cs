@@ -17,7 +17,7 @@ namespace Ro3Emu.Server.Http;
 /// </summary>
 public sealed partial class PanelAdminTools(AccountStore accounts, RoleStore roles, MailService mail, GameData data, GameLoop loop,
     SessionRegistry sessions, GmCommands gm, Deadlines deadlines, PanelBackend panel, KafraPointsService points, KafraShopService shop,
-    TimeProvider clock, ILogger<PanelAdminTools> log) : IPanelAdminTools
+    KafraCheckInService checkIn, TimeProvider clock, ILogger<PanelAdminTools> log) : IPanelAdminTools
 {
     private long Now => clock.GetUtcNow().ToUnixTimeSeconds();
 
