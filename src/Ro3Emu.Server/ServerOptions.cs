@@ -934,7 +934,10 @@ public sealed class KafraPointsOptions
     /// <summary>The tiers in force: <see cref="DrawTiers"/>, or <see cref="DefaultDrawTiers"/> when none are set.</summary>
     public IReadOnlyList<KafraDrawTier> Tiers => DrawTiers.Count > 0 ? DrawTiers : DefaultDrawTiers;
 
-    private static long DayNumber(string text) =>
+    /// <summary>The daily check-in on the website (KafraCheckInService), off by default.</summary>
+    public KafraCheckInOptions CheckIn { get; set; } = new();
+
+    internal static long DayNumber(string text) =>
         DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) ? day.DayNumber : 0;
 
     /// <summary>Refuses the start on a value outside its range or a <see cref="StipendFrom"/> that is not yyyy-MM-dd.</summary>
@@ -957,6 +960,65 @@ public sealed class KafraPointsOptions
                 "Ro3Emu:KafraPoints:DrawTiers: every tier needs Points from 1 to 1000000 and a Weight from 1 to 1000000.");
         if (DrawTiers.Sum(t => (long)t.Weight) > int.MaxValue)
             throw new ArgumentOutOfRangeException(nameof(DrawTiers), DrawTiers.Count, "Ro3Emu:KafraPoints:DrawTiers: the weights add up past 2147483647.");
+        CheckIn.Validate();
+    }
+}
+
+/// <summary>
+/// The website's daily check-in (docs/systems/kafra-points.md): a fork addition and owner decision (2026-12-21), not
+/// original behavior. Each account holds a check-in value, <see cref="BaseValue"/> at first, kept to four decimals. Once a
+/// game day it is paid the value rounded down in Kafra Points, and then the value changes as the player chose: steady,
+/// <see cref="StableBasisPoints"/> up, or floating, by an amount drawn from the account's range for the day, from -X% to
+/// +(X+1)% with X from <see cref="FloatMinPercent"/> to <see cref="FloatMaxPercent"/>. A value below the base can be set
+/// back to it for <see cref="ResetCost"/> points. Needs Kafra Points on.
+/// </summary>
+public sealed class KafraCheckInOptions
+{
+    /// <summary>The largest value the options accept for <see cref="MaxValue"/> and <see cref="BaseValue"/>: past it the
+    /// value's ten-thousandths could overflow a 64-bit integer when they grow (a bound of the code, not a game rule).</summary>
+    public const long Ceiling = 100_000_000_000_000;
+
+    public bool Enabled { get; set; }
+
+    /// <summary>The value an account starts at, and the value the reset sets back.</summary>
+    public long BaseValue { get; set; } = 2000;
+
+    /// <summary>What the steady check-in adds to the value, in hundredths of a percent (100: +1%).</summary>
+    public int StableBasisPoints { get; set; } = 100;
+
+    /// <summary>The smallest and largest X of an account's floating range for a day (-X% to +(X+1)%).</summary>
+    public int FloatMinPercent { get; set; } = 1;
+    public int FloatMaxPercent { get; set; } = 50;
+
+    /// <summary>The points the reset costs.</summary>
+    public long ResetCost { get; set; } = 1000;
+
+    /// <summary>The highest value a check-in can leave; 0: none (owner decision 2026-12-21: no limit).</summary>
+    public long MaxValue { get; set; }
+
+    /// <summary>The first game day (yyyy-MM-dd) of the check-in; empty: as soon as it is enabled.</summary>
+    public string From { get; set; } = "";
+
+    /// <summary>The day number of <see cref="From"/>; 0 when it is empty.</summary>
+    public long FromDay => KafraPointsOptions.DayNumber(From);
+
+    /// <summary>Refuses the start on a value outside its range.</summary>
+    public void Validate()
+    {
+        if (BaseValue is < 1 or > Ceiling)
+            throw new ArgumentOutOfRangeException(nameof(BaseValue), BaseValue, "Ro3Emu:KafraPoints:CheckIn:BaseValue must be from 1 to 100000000000000.");
+        if (StableBasisPoints is < 0 or > 10_000)
+            throw new ArgumentOutOfRangeException(nameof(StableBasisPoints), StableBasisPoints, "Ro3Emu:KafraPoints:CheckIn:StableBasisPoints must be from 0 to 10000.");
+        if (FloatMinPercent < 0 || FloatMaxPercent > 99 || FloatMinPercent > FloatMaxPercent)
+            throw new ArgumentOutOfRangeException(nameof(FloatMaxPercent), FloatMaxPercent,
+                "Ro3Emu:KafraPoints:CheckIn: FloatMinPercent and FloatMaxPercent must be from 0 to 99, the first not above the second.");
+        if (ResetCost is < 0 or > Game.KafraPointsService.MaxChange)
+            throw new ArgumentOutOfRangeException(nameof(ResetCost), ResetCost, "Ro3Emu:KafraPoints:CheckIn:ResetCost must be from 0 to 100000000.");
+        if (MaxValue is < 0 or > Ceiling || (MaxValue != 0 && MaxValue < BaseValue))
+            throw new ArgumentOutOfRangeException(nameof(MaxValue), MaxValue,
+                "Ro3Emu:KafraPoints:CheckIn:MaxValue must be 0 (no limit) or from BaseValue to 100000000000000.");
+        if (From.Length != 0 && FromDay == 0)
+            throw new ArgumentOutOfRangeException(nameof(From), From, "Ro3Emu:KafraPoints:CheckIn:From must be empty or yyyy-MM-dd.");
     }
 }
 

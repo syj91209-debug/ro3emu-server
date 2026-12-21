@@ -1,0 +1,12 @@
+/* The daily check-in (pages/kafra-checkin.js): the two check-ins side by side, the reset under them, the value's chart. */
+.checkin-modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s3);margin-top:var(--s4)}
+.checkin-mode{display:flex;flex-direction:column;align-items:center;gap:var(--s1);padding:var(--s3);border:1px solid var(--line-soft);border-radius:var(--r2);text-align:center}
+.checkin-change{font-size:var(--t-lg);font-weight:700;color:var(--ink)}
+.checkin-mode .btn{width:100%;margin-top:var(--s2)}
+.checkin-modes+.hint{margin-top:var(--s2)}
+.checkin-reset{display:flex;flex-direction:column;align-items:flex-start;gap:var(--s2);margin-top:var(--s4)}
+.checkin-ask:has(*){margin-top:var(--s4)}
+.checkin-ask .confirm,.checkin-ask .form-error{margin-bottom:0}
+.checkin-chart{margin-top:var(--s4)}
+.chart .base-line{stroke:var(--line-strong);stroke-width:1;stroke-dasharray:4 4}
+.chart .hit{fill:transparent}

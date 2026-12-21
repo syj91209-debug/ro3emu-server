@@ -647,7 +647,7 @@ public sealed class ReceiptRetentionTests : IDisposable
             "dungeon_reward_obligation", "mvp_award_obligation", "mvp_settlement",
             "timed_battle_obligation", "casual_battle_obligation",
             "gift_code", "gift_code_redemption",
-            "kafra_wallet", "kafra_ledger",
+            "kafra_wallet", "kafra_ledger", "kafra_checkin", "kafra_checkin_log", "kafra_checkin_key",
             "activity_pre_progress", "activity_pre_donation_area", "activity_eve_global",
             "mvp_state", "mvp_line_cooldown", "mvp_player",
             "prontera_defense_world", "prontera_defense_station", "prontera_defense_guild_prep",

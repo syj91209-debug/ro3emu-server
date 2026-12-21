@@ -151,6 +151,7 @@ internal static partial class CoreComposition
         options.KafraShop.Validate();
         services.AddSingleton<KafraPointsService>();
         services.AddSingleton<KafraShopService>();
+        services.AddSingleton<KafraCheckInService>();
         services.AddSingleton<KafraDailyDraw>();
         services.AddSingleton<KafraStartingPoints>();
         services.AddHostedService(sp => sp.GetRequiredService<KafraStartingPoints>());

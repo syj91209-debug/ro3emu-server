@@ -21,4 +21,17 @@ public sealed partial class AccountStore
     /// <summary>Commits one wallet change on its own (a grant): [balance after, 1 when applied now]. A change the balance
     /// cannot pay throws <see cref="KafraPointsShortException"/>.</summary>
     internal Task<long[]> ChangeKafraPointsAsync(KafraPointsChangePlan plan) => WriteAsync<long[]>(plan);
+
+    /// <summary>The daily check-in row of <paramref name="account"/> and its log from game day <paramref name="sinceDay"/>
+    /// (KafraCheckInService), read fresh.</summary>
+    public Task<KafraCheckInHistory> ReadKafraCheckInAsync(string account, long sinceDay, int limit) =>
+        ReadAsync<KafraCheckInHistory>(new KafraCheckInRead(account, sinceDay, limit));
+
+    /// <summary>The realm's check-in secret, made with its table.</summary>
+    public Task<byte[]> ReadKafraCheckInKeyAsync() => ReadAsync<byte[]>(new KafraCheckInKeyRead());
+
+    /// <summary>Commits a check-in or a reset with its wallet change. A reset the balance cannot pay throws
+    /// <see cref="KafraPointsShortException"/>.</summary>
+    internal Task<KafraCheckInOutcome> CheckInKafraAsync(KafraCheckInPlan plan) => WriteAsync<KafraCheckInOutcome>(plan);
+    internal Task<KafraCheckInOutcome> ResetKafraCheckInAsync(KafraCheckInResetPlan plan) => WriteAsync<KafraCheckInOutcome>(plan);
 }
