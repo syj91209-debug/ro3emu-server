@@ -1,6 +1,6 @@
-// The daily check-in (docs/systems/kafra-points.md): on the player's own account page they check in once a game day,
-// steady or floating, and may set a value below the base back to it for points; an account's admin page shows the same
-// card without the buttons. lazyCard comes from admin-characters.js, svg from territory.js, busy from admin-tools.js.
+// The daily check-in (docs/systems/kafra-points.md): on its page in the player's account area (/account/checkin) they
+// check in once a game day, steady or floating, and may set a value below the base back to it for points; the overview
+// shows what today's check-in pays, and an account's admin page shows the check-in without the buttons. lazyCard comes from admin-characters.js, svg from territory.js, busy from admin-tools.js.
 'use strict';
 
 const checkInKinds = { stable: 'Steady', float: 'Floating', reset: 'Reset' };
@@ -40,14 +40,14 @@ function checkInChart(s) {
     grid, base, line, dots, axis);
 }
 
-function checkInLog(history) {
+function checkInLog(history, rows = 10) {
   if (!history.length) return body(h('p', { class: 'hint' }, 'No check-ins yet.'));
   return table([
     { label: 'Day', value: e => mono(e.day) },
     { label: 'Check-in', grow: true, value: e => [checkInKinds[e.kind] || e.kind, e.kind === 'reset' ? null : h('span', { class: 'sub num' }, checkInPercent(e.change))] },
     { label: 'Points', num: true, value: e => (e.points > 0 ? '+' : '') + num(e.points) },
     { label: 'Value', num: true, opt: true, value: e => num(e.valueAfter) },
-  ], history.slice(0, 10), { short: true });
+  ], history.slice(0, rows), { short: true });
 }
 
 function checkInFacts(s) {
@@ -108,21 +108,40 @@ function checkInActions(s, redraw) {
   return [ask, modes, reset];
 }
 
-/** The card's content for state <s>; <own> adds the buttons (the player's own page). */
-function checkInBody(s, own) {
-  const host = h('div');
-  const draw = state => {
-    const open = state.open && state.eligible;
-    const note = !state.open ? 'The daily check-in is not open on this server now.'
-      : !state.eligible ? 'Create a character in the game first: the check-in is for accounts that play.' : null;
-    host.replaceChildren(body(checkInFacts(state), note && h('p', { class: 'hint' }, note), own && open ? checkInActions(state, draw) : null,
-      checkInChart(state)), checkInLog(state.history));
-  };
-  draw(s);
-  return host;
+/** Today's check-in for state <s>: what it pays, why it is closed, and (with <draw>, the player's own page) its buttons. */
+function checkInToday(s, draw) {
+  const open = s.open && s.eligible;
+  const note = !s.open ? 'The daily check-in is not open on this server now.'
+    : !s.eligible ? 'Create a character in the game first: the check-in is for accounts that play.' : null;
+  return [checkInFacts(s), note && h('p', { class: 'hint' }, note), draw && open ? checkInActions(s, draw) : null];
 }
 
-accountCards.push(() => lazyCard('Daily check-in', null, async () => checkInBody(await api('GET', '/api/account/checkin'), true)));
+/** The admin page's card content for state <s>: today's check-in, the chart and the latest log, without buttons. */
+function checkInBody(s) {
+  return h('div', null, body(checkInToday(s), checkInChart(s)), checkInLog(s.history));
+}
+
+registerAccountPage({ id: 'checkin', label: 'Daily check-in', icon: 'calendar', path: '/account/checkin', pattern: /^\/account\/checkin$/, page: checkInPage, order: 10 });
+
+/** The player's check-in page: today's check-in beside the value's chart, every check-in under them; drawn again after one. */
+async function checkInPage() {
+  const host = h('div', { class: 'grid' });
+  const draw = s => host.replaceChildren(
+    h('div', { class: 'span-5' }, card('Today', null, body(checkInToday(s, draw)))),
+    h('div', { class: 'span-7' }, card('Last 30 days', null, body(checkInChart(s)))),
+    h('div', { class: 'span-12' }, card('Check-ins', null, checkInLog(s.history, s.history.length))));
+  draw(await api('GET', '/api/account/checkin'));
+  return accountLayout('checkin', accountHead('Daily check-in', { actions: densityToggle() }), host);
+}
+
+/** The overview's figure: what today's check-in pays and the way to it; none while the check-in is closed. */
+accountTiles.push([20, () => lazyTile(async () => {
+  const s = await api('GET', '/api/account/checkin');
+  if (!s.open) return null;
+  return kpi(s.checkedIn ? 'Tomorrow\'s check-in pays' : 'Today\'s check-in pays', 'calendar', num(s.value), 'points',
+    !s.eligible ? 'Create a character in the game first'
+      : s.checkedIn ? 'Checked in today' : link('/account/checkin', { class: 'btn accent sm' }, 'Go to check-in'));
+})]);
 
 adminAccountCards.push(account => lazyCard('Daily check-in', null, async () =>
-  checkInBody(await api('GET', `/api/admin/accounts/${encodeURIComponent(account.name)}/checkin`), false)));
+  checkInBody(await api('GET', `/api/admin/accounts/${encodeURIComponent(account.name)}/checkin`))));

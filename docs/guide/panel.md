@@ -6,8 +6,8 @@ the player at once, and the panel never writes the database behind the server's 
 
 | Who | Pages |
 |---|---|
-| everyone | Home (status, version, players online, uptime, accounts and characters; latest news, who's online, top 5 by level) · Who's online · Rankings · News · Items · Monsters · Maps · Guilds and the territory map · Market · every character's public profile |
-| a player, logged in with the game account | My account (created, last played, characters with class, level, map and guild) · the sheet of each own character · password change · own Kafra Points · daily check-in · Kafra Shop |
+| everyone | Home (status, version, players online, uptime, accounts and characters; latest news, who's online, top 5 by level) · Database (its overview, Items, Monsters, Maps) · Community (Who's online, Rankings, Guilds and the territory map, News) · Market · Kafra Shop · every character's public profile |
+| a player, logged in with the game account | My account, a sidebar of pages: Overview (key figures, characters with class, level, map and guild, the latest points, created and last played) · Daily check-in · Kafra Points · Custom avatars · Security (password, 2FA, browsers, logins) · the sheet of each own character · buying in the Kafra Shop |
 | a Moderator | Dashboard (the server's own metrics) · Accounts (search, detail, login history, deleted characters, ban and unban, Kafra Points) · every character's sheet and mailbox · Reports · Audit log |
 | a GM | the Moderator's pages and Mail & rewards · Gift codes · GM console · News editor · Broadcasts · Economy log · Character actions (kick, teleport, rename, items and currencies, restore) · Kafra Points grants · Item tracking |
 | an Admin | the GM's pages and Staff roles · Server control (restart, shutdown, maintenance, backups, updates) · 2FA resets |
@@ -135,9 +135,9 @@ Each tool is a page of the admin area's sidebar; each change is written to the a
 
 [Custom avatars](../systems/custom-avatars.md) are heads players give their characters (a fork addition).
 
-- *Custom avatar* (`/avatar`) holds three named picture slots per account: a player uploads a picture into one (the
-  page crops it to 128x128), renames or empties it, and picks for each character a slot, a monster head it earned or
-  its own head. Nobody reviews an upload.
+- *My account → Custom avatars* (`/account/avatar`; `/avatar` leads there) holds three named picture slots per
+  account: a player uploads a picture into one (the page crops it to 128x128), renames or empties it; characters wear
+  one through the game's avatar list. Nobody reviews an upload. The overview shows how many slots hold a picture.
 - *Admin → Custom avatars* lists what every character wears for a Moderator, who can take a picture down; a GM gives
   a character nobody plays an NPC's head. Both are audited.
 
@@ -145,14 +145,16 @@ Each tool is a page of the admin area's sidebar; each change is written to the a
 
 [Kafra Points](../systems/kafra-points.md) are an account's shop currency (a fork addition).
 
-- *My account* shows a player the balance, the daily points and the latest 10 changes of their own account
-  (`GET /api/account/points`), without the names of the staff who made them.
+- *My account → Kafra Points* (`/account/points`) shows a player the balance, the daily points and the latest 50
+  changes of their own account (`GET /api/account/points`), without the names of the staff who made them; the
+  overview shows the balance and the latest 5.
 - *Kafra Shop* (`/shop`) sells a player the game's PC top-up packages for their points, mailed to the character they
   pick ([web shop](../systems/kafra-points.md#the-web-shop)). `GET /api/account/shop` lists the packages, the
   balance and the account's characters; `POST /api/account/shop` `{offer, character, order}` buys one, and a refusal
   answers 400 with its reason.
-- *Daily check-in* on *My account* shows the check-in value, what each check-in would leave, the last 10 days and a
-  chart of the value over 30 days ([daily check-in](../systems/kafra-points.md#the-daily-check-in)).
+- *My account → Daily check-in* (`/account/checkin`) shows the check-in value, what each check-in would leave, a
+  chart of the value over 30 days and every check-in the server returns; the overview shows what today's check-in
+  pays and leads there ([daily check-in](../systems/kafra-points.md#the-daily-check-in)).
   `GET /api/account/checkin` reads it, `POST /api/account/checkin` `{mode}` (`stable` or `float`) checks in and
   `POST /api/account/checkin/reset` sets a value below the base back to it; a refusal answers 400 with its reason. A
   Moderator sees an account's card, without its buttons (`GET /api/admin/accounts/<name>/checkin`).

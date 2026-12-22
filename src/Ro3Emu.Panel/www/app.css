@@ -154,7 +154,7 @@ svg.i{width:1em;height:1em;flex:none}
 .wrap{width:100%;max-width:calc(var(--page) + 2 * var(--pad));margin:0 auto;padding:0 var(--pad)}
 .view{position:relative;z-index:1;flex:1;padding-top:var(--s5);padding-bottom:var(--s7)}
 .grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:var(--gutter)}
-.grid+.grid,.grid+.card,.card+.grid,.kpis+.grid,.kpis+.kpis,.stack>*+*{margin-top:var(--gutter)}
+.grid+.grid,.grid+.card,.card+.grid,.kpis+.grid,.kpis+.card,.kpis+.kpis,.stack>*+*{margin-top:var(--gutter)}
 .span-12{grid-column:span 12}.span-8{grid-column:span 8}.span-7{grid-column:span 7}
 .span-6{grid-column:span 6}.span-5{grid-column:span 5}.span-4{grid-column:span 4}
 .view:focus,.view:focus-visible{outline:none}
@@ -182,9 +182,27 @@ svg.i{width:1em;height:1em;flex:none}
    (.top.bare, app.js fitNav) */
 .nav-links .link{padding:0 var(--s2);gap:var(--s1)}
 .top.bare .nav-links .link svg{display:none}
+/* the menu's groups (index.html) and the account's menu (app.js authControls): a button that opens its links under it */
+.nav-group{position:relative}
+.link .caret{font-size:14px;margin-left:-2px;transition:transform .15s}
+.nav-group.open>.link .caret{transform:rotate(180deg)}
+.nav-group.current>.link{background:var(--tint-2);color:var(--ink);font-weight:700}
+.nav-group.current>.link svg{color:var(--ink)}
+.nav-menu{position:absolute;top:calc(100% + var(--s2));left:0;z-index:30;display:none;flex-direction:column;gap:2px;min-width:180px;
+  padding:var(--s2);border:1px solid var(--line);border-radius:var(--r3);background:var(--surface);box-shadow:var(--shadow-2)}
+.nav-menu.end{left:auto;right:0}
+.nav-group.open>.nav-menu{display:flex}
+.nav-menu .link{height:36px;padding:0 var(--s3);gap:var(--s2);width:100%}
+.top.bare .nav-links .nav-menu .link svg,.top.bare .nav-links .link .caret{display:block}
+/* in the phone's menu a group is its name over its links, always open */
+.top.compact .nav-links .nav-group>.link{height:28px;pointer-events:none;font-size:var(--t-xs);color:var(--muted);background:none}
+.top.compact .nav-links .nav-group>.link svg{display:none}
+.top.compact .nav-links .nav-menu{position:static;display:flex;min-width:0;padding:0;border:0;box-shadow:none;background:none}
 .auth{display:flex;align-items:center;gap:var(--s2);margin-left:auto}
-.me{display:inline-flex;align-items:center;gap:var(--s2);height:32px;padding:0 var(--s3) 0 var(--s1);border-radius:var(--r2);
-  border:1px solid var(--line);background:var(--surface);font-weight:700;max-width:220px}
+.me{display:inline-flex;align-items:center;gap:var(--s2);height:32px;padding:0 var(--s2) 0 var(--s1);border-radius:var(--r2);
+  border:1px solid var(--line);background:var(--surface);font-weight:700;max-width:240px}
+.me>svg{flex:none;font-size:14px;color:var(--muted);transition:transform .15s}
+.nav-group.open>.me>svg{transform:rotate(180deg)}
 .me:hover{border-color:var(--line-strong)}
 .me .avatar{display:grid;place-items:center;width:24px;height:24px;border-radius:var(--r1);background:var(--ink);color:var(--on-ink);font-size:13px;flex:none}
 .me span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -240,6 +258,8 @@ svg.i{width:1em;height:1em;flex:none}
 .kpi .value small{font-size:var(--t-sm);color:var(--muted);font-weight:500}
 .kpi .detail{margin-top:var(--s1);font-size:var(--t-xs);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kpi.warn .value b{color:var(--red-ink)}
+.kpi .detail .btn{margin-top:var(--s1)}
+.kpi .detail a:not(.btn){color:var(--blue-ink);font-weight:600}
 
 /* definition lists for facts */
 .facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0}
@@ -356,7 +376,8 @@ select.input{padding-right:var(--s6)}
 .auth-card .foot a{font-weight:700;color:var(--blue-ink)}
 
 /* ---------- admin: sidebar beside the content ---------- */
-.admin{display:grid;grid-template-columns:224px minmax(0,1fr);gap:var(--gutter);align-items:start}
+/* the admin area and the account area: a sidebar beside the page (app.js adminLayout, accountLayout) */
+.admin,.sided{display:grid;grid-template-columns:224px minmax(0,1fr);gap:var(--gutter);align-items:start}
 .side{position:sticky;top:calc(var(--bar) + var(--s5));padding:var(--s2)}
 .side .label{display:block;padding:var(--s3) var(--s3) var(--s2)}
 .side a,.side .later{position:relative;display:flex;align-items:center;gap:var(--s3);height:36px;padding:0 var(--s3);border-radius:var(--r2);font-weight:500;color:var(--ink-2)}
@@ -396,9 +417,12 @@ select.input{padding-right:var(--s6)}
   .nav.open{opacity:1;transform:none;pointer-events:auto}
   .nav-links{flex-direction:column}
   .nav .link{height:40px}
+  .nav-links .nav-group>.link{height:28px;pointer-events:none;font-size:var(--t-xs);color:var(--muted);background:none}
+  .nav-links .nav-group>.link svg{display:none}
+  .nav-links .nav-menu{position:static;display:flex;min-width:0;padding:0;border:0;box-shadow:none;background:none}
   .nav .menu-auth{display:flex;gap:var(--s2);padding:var(--s2) 0 0;border-top:1px solid var(--line-soft)}
   .nav .menu-auth .btn{flex:1}
-  .admin{grid-template-columns:minmax(0,1fr)}
+  .admin,.sided{grid-template-columns:minmax(0,1fr)}
   .side{position:static;display:flex;flex-wrap:wrap;gap:var(--s1);padding:var(--s1)}
   .side .label,.side hr,.side .later{display:none}
   .side a{flex:none}

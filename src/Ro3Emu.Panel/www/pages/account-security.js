@@ -1,9 +1,9 @@
-// Account security (/account/security): two-factor authentication with an authenticator app and recovery codes, the
+// Account security (/account/security, in the account area): the password, two-factor authentication with an authenticator app and recovery codes, the
 // browsers signed in to this panel with "log out everywhere", and the account's latest logins. Also the code step of
 // a login with 2FA (twoFactorStep, called by app.js's login page) and the notice for staff who must turn 2FA on.
 'use strict';
 
-routes.push([/^\/account\/security$/, securityPage, null]);
+registerAccountPage({ id: 'security', label: 'Security', icon: 'key', path: '/account/security', pattern: /^\/account\/security$/, page: securityPage, order: 40 });
 
 /** A 6-digit code field (or a recovery code): one-time-code autofill on phones. */
 function codeField(label, name = 'code') {
@@ -140,15 +140,31 @@ function loginsTable(logins, addresses) {
     : emptyState('clock', 'No logins recorded yet', null);
 }
 
+/** The password the account plays with, which also signs in here. */
+function passwordCard() {
+  const password = form([
+    field('Current password', 'current', 'password', { autocomplete: 'current-password' }),
+    field('New password', 'next', 'password', { autocomplete: 'new-password', minlength: '6', maxlength: '128' }),
+    field('New password again', 'again', 'password', { autocomplete: 'new-password' })],
+  'Change password', async (values, node) => {
+    if (values.next !== values.again) throw new Error('The two new passwords are not the same.');
+    await api('POST', '/api/account/password', { current: values.current, next: values.next });
+    node.reset();
+    toast('Password changed. Use the new one in the game too.');
+  });
+  return card('Change password', null, body(h('p', { class: 'hint' }, 'Other browsers signed in to this panel are signed out when you change it.'), password));
+}
+
 async function securityPage() {
   if (!state.session?.account) throw new ApiError('Please log in.', 401);
   const s = await api('GET', '/api/account/security');
-  return [pageHead({ crumbs: [{ href: '/', label: 'Home' }, { href: '/account', label: 'Account' }, { label: 'Security' }], title: 'Security',
-    subtitle: 'Two-factor authentication, the browsers signed in to this panel and your latest logins.', actions: densityToggle() }),
-  s.twoFactor.required && !s.twoFactor.enabled && twoFactorBanner(),
+  // accountLayout shows the two-factor banner itself while the session owes a code
+  return accountLayout('security', accountHead('Security', {
+    subtitle: 'Your password, two-factor authentication, the browsers signed in to this panel and your latest logins.', actions: densityToggle() }),
+  s.twoFactor.required && !s.twoFactor.enabled && !state.session?.twoFactorRequired && twoFactorBanner(),
   h('div', { class: 'grid' },
-    h('div', { class: 'span-5' }, twoFactorCard(s.twoFactor)),
+    h('div', { class: 'span-5 stack' }, twoFactorCard(s.twoFactor), passwordCard()),
     h('div', { class: 'span-7 stack' }, sessionsCard(s.sessions, s.addresses),
       card('Latest logins', null, loginsTable(s.logins, s.addresses),
-        s.addresses ? null : 'This server keeps no addresses of logins.')))];
+        s.addresses ? null : 'This server keeps no addresses of logins.'))));
 }

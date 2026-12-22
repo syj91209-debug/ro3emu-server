@@ -8,5 +8,6 @@
 .checkin-ask:has(*){margin-top:var(--s4)}
 .checkin-ask .confirm,.checkin-ask .form-error{margin-bottom:0}
 .checkin-chart{margin-top:var(--s4)}
+.card-body>.checkin-chart:first-child{margin-top:0}
 .chart .base-line{stroke:var(--line-strong);stroke-width:1;stroke-dasharray:4 4}
 .chart .hit{fill:transparent}
