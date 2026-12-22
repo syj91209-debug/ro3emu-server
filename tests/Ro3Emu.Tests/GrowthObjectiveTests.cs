@@ -336,6 +336,7 @@ public sealed class GrowthObjectiveTests : IAsyncLifetime
         await Gm("!quest accept 1700132"); // [302003,0,3]
         await Gm("!quest accept 1700141"); // [302003,4,3]
 
+        Service<EnchantService>().OpenRoll = _ => 0; // every free slot opens
         long gear = await Give(2030540); // purple body armour, four enchant slots
         Assert.Equal(0, await Enchant(bot, gear, await Give(1011201)));
         Assert.Equal(0, await Progress(1700130)); // not worn

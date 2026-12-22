@@ -107,6 +107,7 @@ public readonly partial record struct PublicParams(IReadOnlyDictionary<string, J
     [ConfigConstant("EatChickenPoisonBuffId")] public partial long? EatChickenPoisonBuffId { get; }
     [ConfigConstant("EmblemCurrencyExp")] public partial long[][]? EmblemCurrencyExp { get; }
     [ConfigConstant("EmblemLvExpRate")] public partial long[][]? EmblemLvExpRate { get; }
+    [ConfigConstant("EnchantOpenSlot")] public partial long[][]? EnchantOpenSlot { get; }
     [ConfigConstant("EnchantStarsLevel")] public partial long[][]? EnchantStarsLevel { get; }
     [ConfigConstant("EtchantPlanMax")] public partial long? EtchantPlanMax { get; }
     [ConfigConstant("EtchantRefreshItemCount")] public partial long? EtchantRefreshItemCount { get; }

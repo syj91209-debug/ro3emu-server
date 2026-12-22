@@ -18,6 +18,10 @@ public sealed class EnchantService(GameData data, CharacterService character, Fu
     private readonly ItemStore _items = items;
     public const uint Enchant = 31415;
     public const int Function = 83; // FunctionConfig: equipment enchant
+    private const int ChanceScale = 10000; // EnchantOpenSlot chances are ten-thousandths
+
+    /// <summary>Roll of the slot-opening chance, exclusive bound; tests replace it.</summary>
+    internal Func<int, int> OpenRoll { get; set; } = bound => Random.Shared.Next(bound);
 
     /// <summary>
     /// function 7/83, appraisal, slots, scroll type, equipment position and star/level checks.
@@ -105,8 +109,10 @@ public sealed class EnchantService(GameData data, CharacterService character, Fu
     }
 
     /// <summary>
-    /// (inferred) Replace the same group (or an existing unique for a unique scroll); otherwise append, or uniformly
-    /// evict one entry if full. UI intent: UI_Sys_Strengthen_EnchantmentsWidgetCtrl.lua:1113-1174,1281-1348,1454-1558.
+    /// (inferred) Replace the same group (or an existing unique for a unique scroll); otherwise open a free slot at
+    /// the <see cref="OpenChance"/>, and uniformly evict one entry when that fails or no slot is left.
+    /// UI intent: UI_Sys_Strengthen_EnchantmentsWidgetCtrl.lua:1113-1174,1281-1348,1454-1558; Localization 121006
+    /// "a chance to open a new slot or replace an existing enchant", 121007 "randomly replaces an existing enchant".
     /// A contradictory saved map or unknown row is refused; 0 means a free slot, null an invalid map.
     /// </summary>
     private int? Replacement(InvItem item, JsonElement row, int slots)
@@ -121,7 +127,24 @@ public sealed class EnchantService(GameData data, CharacterService character, Fu
         }
         if (conflicts.Count > 1) return null;
         if (conflicts.Count == 1) return conflicts[0];
-        return item.Enchantments.Count < slots ? 0 : item.Enchantments.Keys.Order().ElementAt(Random.Shared.Next(item.Enchantments.Count));
+        int installed = item.Enchantments.Count;
+        if (installed < slots)
+        {
+            if (OpenChance(installed) is not { } chance) return null;
+            if (installed == 0 || OpenRoll(ChanceScale) < chance) return 0;
+        }
+        return item.Enchantments.Keys.Order().ElementAt(Random.Shared.Next(installed));
+    }
+
+    /// <summary>
+    /// PublicParamConfig.EnchantOpenSlot rows [installed enchants, chance]: the first slot is certain, each later one
+    /// 20%. (inferred) No client Lua reads the constant; its name, its rows and text 121006 give the meaning.
+    /// </summary>
+    private long? OpenChance(int installed)
+    {
+        foreach (var pair in Data.Config.PublicParams.Of(data).EnchantOpenSlot ?? [])
+            if (pair.Length == 2 && pair[0] == installed) return pair[1];
+        return null;
     }
 
     /// <summary>
