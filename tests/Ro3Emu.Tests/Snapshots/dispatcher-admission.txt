@@ -712,6 +712,8 @@
 77017	session role:WholeRole dispatcher/77017	refused
 77018	session role:WholeRole dispatcher/77018	refused
 77019	session role:WholeRole dispatcher/77019	refused
+77090	session role:WholeRole dispatcher/77090	refused
+77092	session role:WholeRole dispatcher/77092	refused
 82000	economic dispatcher/economic request	refused
 82001	economic dispatcher/economic request	refused
 82002	economic dispatcher/economic request	refused

@@ -50,6 +50,8 @@ internal static class AdminAudit
         PanelLogout = "panel-logout", Update = "update";
     /// <summary>A Kafra Points grant or take-back (KafraPointsChangePlan, in the transaction that changes the wallet).</summary>
     internal const string KafraPoints = "kafra-points";
+    /// <summary>Custom avatars: a picture taken down, a staff NPC head given to a role (CustomAvatarService).</summary>
+    internal const string AvatarTakeDown = "avatar-take-down", AvatarStaff = "avatar-staff";
 
     /// <summary>A character action's target: "Name (id)" (Ro3Emu.Panel.PanelAuditTarget reads it back for the link).</summary>
     internal static string Character(string? name, long id) =>

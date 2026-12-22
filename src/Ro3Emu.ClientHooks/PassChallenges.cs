@@ -123,7 +123,7 @@ namespace Ro3Emu.ClientHooks
         }
 
         /// <summary>Lua_DBManager:GetInstance(): the configs' owner, whose lazy proxies the client's own code reads.</summary>
-        private static Obf_R.Obf_ff Configs()
+        internal static Obf_R.Obf_ff Configs()
         {
             var db = _global.Obf_RuA<Obf_R.Obf_ff>("Lua_DBManager");
             var manager = db?.Obf_RuA<Obf_R.Obf_Ef>("GetInstance")?.Obf_HuA(db);
@@ -150,6 +150,8 @@ namespace Ro3Emu.ClientHooks
             // First and on its own, so a missing pass challenge table does not also hide the market's Buy tabs.
             try { TradeTabs.Inject(dbm); }
             catch (Exception e) { Debug.LogWarning("[Ro3Emu.TradeTabs] " + e.GetType().Name + ": " + e.Message); }
+            try { CustomAvatars.Inject(dbm, _global.Obf_RuA<Obf_R.Obf_ff>("LanguageKV")); }
+            catch (Exception e) { Debug.LogWarning("[Ro3Emu.Avatars] " + e.GetType().Name + ": " + e.Message); }
             var tasks = Values(dbm, "m_kCFG_TaskConfig");
             var activities = Values(dbm, "m_kCFG_NewActivityConfig");
             var types = Values(dbm, "m_kCFG_TypeConfig");

@@ -34,6 +34,7 @@ namespace Ro3Emu.ClientHooks
     /// <item>A 5006 while the emote widget is closed no longer raises a Lua error (EmoteWidget).</item>
     /// <item>The party auction panel keeps its close buttons when its _init raises a Lua error (AuctionPanel).</item>
     /// <item>The market gets Buy tabs for totem skill books, Divine Totems and materials (TradeTabs, injected with PassChallenges).</item>
+    /// <item>Custom avatars: the head outfit 990001 and the pictures drawn for it (CustomAvatars, its row injected with PassChallenges).</item>
     /// <item>The Lua info logs that cost frames in Auto-Battle are off (LuaLogs).</item>
     /// <item>Skill displacements keep m_kMovement's position in sync with LC_PerformEffect_Agent so the next skill does not snap back (SkillMoveSync).</item>
     /// <item>LC_TriggerAreaManager_AreaData compares areaId, reason and callback object in addition to mapId so multi-area maps do not drop cutscene triggers (TriggerAreaFix).</item>
@@ -149,6 +150,7 @@ namespace Ro3Emu.ClientHooks
                     ?? Module(manager, global, "lc_unit_npc"), Module(manager, global, "lua_unitactconfig"));
                 GraphicsEnhancer.Install(global);
                 PreheatPanel.Install(manager, global);
+                CustomAvatars.Install(manager, global);
                 // Last: requiring the panel's module pulls in lc_auctionserver and friends, and a throw there must not skip
                 // the installs above.
                 AuctionPanel.Install(Module(manager, global, "ui_sys_dungeon_auctionpanelctrl"));

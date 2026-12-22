@@ -55,6 +55,9 @@ public sealed class Ro3EmuController : ILauncherController, IUiSink
     /// <summary>launcher.json "updates": the feed of such a launcher's own updates (<see cref="UpdateFromServerAsync"/>), read once a start.</summary>
     readonly ServerUpdates? _serverUpdates;
     bool _serverUpdateChecked;
+    /// <summary>The joined server's custom avatar pictures (<see cref="SyncAvatarsAsync"/>), brought up to date once a start.</summary>
+    readonly AvatarLibrary? _avatars;
+    bool _avatarsSynced;
     /// <summary>The joined server's web panel once found; <see cref="_joinProbing"/> while looking; <see cref="_joinProbe"/> drops an older join's answer.</summary>
     string? _joinedPanel;
     bool _joinProbing;
@@ -76,6 +79,7 @@ public sealed class Ro3EmuController : ILauncherController, IUiSink
         _gameRunningChanged = gameRunningChanged;
         _github = new GitHubReleases(_http, Path.Combine(SetupHome.Root, "launcher-releases.json"));
         _serverUpdates = config.UpdateFeed is { } feed ? new ServerUpdates(_http, feed) : null;
+        _avatars = _playServer != null ? new AvatarLibrary(_http, _playServer) : null;
         Ui.Interactive = false;
         Ui.Sink = this;
         GitHubReleases.DeleteLeftovers(SetupHome.AppDir);
@@ -272,7 +276,28 @@ public sealed class Ro3EmuController : ILauncherController, IUiSink
                 new { text = "Pick another folder", cmd = "changeDir" });
             return;
         }
+        _ = SyncAvatarsAsync(client);
         PostReady(client);
+    }
+
+    /// <summary>
+    /// The joined server's custom avatar pictures into the game folder (AvatarLibrary; fork addition, the owner's
+    /// decision of 2026-12-21), in the background: Play does not wait for it, and a picture still missing is fetched in
+    /// game. A server that cannot be reached or has no library changes nothing.
+    /// </summary>
+    async Task SyncAvatarsAsync(string client)
+    {
+        if (_avatars is not { } avatars || _avatarsSynced) return;
+        _avatarsSynced = true;
+        try
+        {
+            if (await Task.Run(() => avatars.SyncAsync(client, _life.Token)) is { } result && result.Added + result.Removed > 0)
+                SetupLog.Write($"launcher: avatar pictures: {result.Added} added, {result.Removed} removed");
+        }
+        catch (Exception e) when (e is HttpRequestException or OperationCanceledException or IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            SetupLog.Write("launcher: avatar pictures not updated: " + e.Message);
+        }
     }
 
     /// <summary>

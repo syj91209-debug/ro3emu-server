@@ -76,6 +76,8 @@ public static partial class EconomySnapshotReader
         ["kafra_ledger"] = "entry_id account delta balance kind source_key role_id note actor created_utc",
         ["kafra_checkin"] = "account value last_day resets", ["kafra_checkin_key"] = "id secret",
         ["kafra_checkin_log"] = "entry_id account day kind points value_before change_bp value_after range_x created_utc",
+        ["custom_avatar_image"] = "id png created_utc", ["custom_avatar_slot"] = "account slot image_id name updated_utc",
+        ["custom_avatar_upload"] = "account day_utc uploads", ["custom_avatar"] = "role_id account slot npc_id updated_utc",
         ["activity_pre_progress"] = "activity_id cycle_start area score",
         ["activity_pre_donation_area"] = "activity_id cycle_start area day role_id amount",
         ["activity_eve_global"] = "activity_id cycle_start blob",

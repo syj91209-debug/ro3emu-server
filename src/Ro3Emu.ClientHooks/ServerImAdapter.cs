@@ -15,7 +15,8 @@ namespace Ro3Emu.ClientHooks
     /// Tencent's cloud. Frames both ways: uint32 LE cmd ‖ int32 LE errorCode ‖ protobuf.
     /// Up: game message 77010; down: game message 77011.
     /// Its per-frame pump and receive hook also carry the voice relay ticket (77016) and pump (VoiceClient), and chat voice
-    /// messages: cmd 5-9 are answered by VoicePtt once the server has said it takes them (77017, 77019).
+    /// messages: cmd 5-9 are answered by VoicePtt once the server has said it takes them (77017, 77019), and the custom
+    /// avatar messages 77090-77093 (CustomAvatars).
     /// </summary>
     public sealed class ServerImAdapter : Obf_ci
     {
@@ -49,6 +50,7 @@ namespace Ro3Emu.ClientHooks
             Debug.Log("[Ro3Emu.Chat] login as " + userId);
             _status.Enqueue(StatusLoginSucc);
             _imLoggedIn = true;
+            CustomAvatars.LoggedIn();
         }
 
         /// <summary>Send: remember Lua's reply callback (all replies and pushes go through it), forward the command.</summary>
@@ -75,6 +77,7 @@ namespace Ro3Emu.ClientHooks
         {
             AttachHook();
             if (_imLoggedIn && _hooked != null) VoicePtt.AskServer();
+            CustomAvatars.Pump();
             int n = 0;
             while (n++ < MaxPerFrame && _status.TryDequeue(out uint status))
             {
@@ -100,6 +103,7 @@ namespace Ro3Emu.ClientHooks
             ChatCooldown.ResetSession();
             PetCampBonus.ResetSession();
             GuildOverhead.ResetSession();
+            CustomAvatars.LoggedOut();
         }
 
         public void Obf_mkD()
@@ -115,6 +119,7 @@ namespace Ro3Emu.ClientHooks
             GuildOverhead.ResetSession();
             ChatCooldown.ResetSession();
             PetCampBonus.ResetSession();
+            CustomAvatars.LoggedOut();
         }
 
         /// <summary>Same hand-off as the Tencent adapter: cmd, length, pinned pointer, error code in the shared array.</summary>
@@ -148,6 +153,7 @@ namespace Ro3Emu.ClientHooks
             client.OnMsgReceived = (OnGameMsgReceived)Delegate.Combine(client.OnMsgReceived, _hook);
             _hooked = client;
             VoicePtt.Reset(); // a new connection: its server is asked again
+            CustomAvatars.ResetConnection();
             Debug.Log("[Ro3Emu.Chat] hooked HappyEngineClient.OnMsgReceived");
         }
 
@@ -159,6 +165,7 @@ namespace Ro3Emu.ClientHooks
 
         private void OnMessage(uint msgId, ReadOnlyMemory<byte> memory)
         {
+            if (CustomAvatars.OnMessage(msgId, memory)) return;
             if (msgId == Diagnostics.MsgId)
             {
                 _diagnostics.Enqueue(System.Text.Encoding.UTF8.GetString(memory.ToArray()));

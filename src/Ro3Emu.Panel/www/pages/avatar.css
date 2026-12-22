@@ -1,0 +1,30 @@
+/* Custom avatars (pages/avatar.js): the picture slots, a card per character with its heads as tiles, and the crop square. */
+.avatar-face{display:inline-grid;place-items:center;width:64px;height:64px;flex:none;border-radius:var(--r3);object-fit:cover;background:var(--surface-sub)}
+.thumb.avatar-face,.glyph.avatar-face{width:64px;height:64px;margin:0}
+.avatar-face.empty{border:1px dashed var(--line-strong);color:var(--muted)}
+.avatar-face.empty .i{width:28px;height:28px}
+.avatar-who{display:flex;align-items:center;gap:var(--s3);margin-bottom:var(--s3)}
+.avatar-who>div:nth-child(2){display:flex;flex-direction:column;flex:1;min-width:0}
+.avatar-who .hint{margin:0}
+.avatar-who .actions{display:flex;gap:var(--s2)}
+.avatar-slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:var(--s3)}
+.avatar-slot{display:flex;flex-direction:column;align-items:center;gap:var(--s2);padding:var(--s3);border:1px solid var(--line);border-radius:var(--r2);text-align:center}
+.avatar-slot-name{max-width:100%;min-height:2em;display:flex;align-items:center}
+.avatar-slot-name b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.avatar-slot .row{flex-wrap:wrap;justify-content:center;gap:var(--s1)}
+.avatar-rename{display:flex;flex-wrap:wrap;gap:var(--s1);justify-content:center}
+.avatar-rename .input{width:10em}
+.avatar-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:var(--s2)}
+.avatar-tile{display:flex;flex-direction:column;align-items:center;gap:var(--s1);padding:var(--s2);border:1px solid var(--line);border-radius:var(--r2);background:none;color:var(--ink);font:inherit;font-size:var(--t-xs);cursor:pointer}
+.avatar-tile span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.avatar-tile:hover{border-color:var(--line-strong)}
+.avatar-tile[aria-pressed="true"]{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber);cursor:default}
+.avatar-tile.busy{opacity:.6}
+.avatar-ask:has(*){margin-bottom:var(--s3)}
+.avatar-ask .form-error{margin-bottom:0}
+.avatar-cropper{display:flex;flex-wrap:wrap;gap:var(--s4);align-items:flex-start;padding:var(--s3);border:1px solid var(--line-strong);border-radius:var(--r2);background:var(--surface-sub)}
+.avatar-canvas{width:192px;height:192px;border-radius:var(--r2);background:repeating-conic-gradient(var(--line) 0 25%,transparent 0 50%) 0 0/16px 16px;cursor:grab;touch-action:none}
+.avatar-canvas:active{cursor:grabbing}
+.avatar-crop-side{display:flex;flex-direction:column;gap:var(--s2);flex:1;min-width:180px}
+.avatar-zoom{display:block;width:100%;margin-top:var(--s1)}
+td .avatar-face{width:40px;height:40px}

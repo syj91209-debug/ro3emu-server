@@ -14,6 +14,7 @@ internal static class PanelComposition
         services.AddSingleton<PanelBackend>();
         services.AddSingleton<Ro3Emu.Panel.IPanelBackend>(sp => sp.GetRequiredService<PanelBackend>());
         services.AddSingleton<Ro3Emu.Panel.IPanelAdminTools, PanelAdminTools>();
+        services.AddSingleton<Ro3Emu.Panel.IPanelAvatars, PanelAvatars>();
         services.AddSingleton<StaffRoles>();
         services.AddSingleton<MaintenanceMode>();
         services.AddSingleton<PanelOperations>();

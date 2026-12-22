@@ -25,6 +25,7 @@ internal static partial class DatabaseMigrations
         new(9, "kafra_points", ApplyKafraPoints),
         new(10, "mvp_reward_banks", ApplyMvpRewardBanks), // upstream's 9; this fork's 9 is the Kafra Points wallet
         new(11, "kafra_checkin", ApplyKafraCheckIn),
+        new(12, "custom_avatars", ApplyCustomAvatars), // a fork addition (docs/systems/custom-avatars.md)
     ];
 
     internal static int CurrentVersion => All[^1].Version;
@@ -191,6 +192,8 @@ internal static partial class DatabaseMigrations
 
     /// <summary>The daily check-in's values, log and secret (KafraCheckInSchemaPlan, docs/systems/kafra-points.md).</summary>
     private static void ApplyKafraCheckIn(SqliteConnection db, SqliteTransaction tx) => new KafraCheckInSchemaPlan().Execute(db, tx);
+    /// <summary>The custom avatar library and choices (CustomAvatarSchemaPlan, docs/systems/custom-avatars.md).</summary>
+    private static void ApplyCustomAvatars(SqliteConnection db, SqliteTransaction tx) => new CustomAvatarSchemaPlan().Execute(db, tx);
 
     /// <summary>The MVP reward banks of weekly client data (MvpService.Banks); NULL until a role's bank starts.</summary>
     private static void ApplyMvpRewardBanks(SqliteConnection db, SqliteTransaction tx)

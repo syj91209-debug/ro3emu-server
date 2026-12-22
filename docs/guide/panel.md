@@ -131,6 +131,16 @@ Each tool is a page of the admin area's sidebar; each change is written to the a
   the message GM replies use). It can repeat every few minutes, up to 100 more times; repeats are kept in the
   server's memory (a restart ends them) and can be cancelled.
 
+## Custom avatars
+
+[Custom avatars](../systems/custom-avatars.md) are heads players give their characters (a fork addition).
+
+- *Custom avatar* (`/avatar`) holds three named picture slots per account: a player uploads a picture into one (the
+  page crops it to 128x128), renames or empties it, and picks for each character a slot, a monster head it earned or
+  its own head. Nobody reviews an upload.
+- *Admin → Custom avatars* lists what every character wears for a Moderator, who can take a picture down; a GM gives
+  a character nobody plays an NPC's head. Both are audited.
+
 ## Kafra Points
 
 [Kafra Points](../systems/kafra-points.md) are an account's shop currency (a fork addition).

@@ -1,4 +1,4 @@
-user_version=11
+user_version=12
 table account
   col created_utc TEXT nn=1 pk=0 def=
   col name TEXT nn=0 pk=1 def=
@@ -113,6 +113,26 @@ table casual_battle_obligation
   col payout BLOB nn=1 pk=0 def=
   col role_id INTEGER nn=1 pk=0 def=
   col source_key TEXT nn=0 pk=1 def=
+table custom_avatar
+  col account TEXT nn=1 pk=0 def=
+  col npc_id INTEGER nn=1 pk=0 def=0
+  col role_id INTEGER nn=0 pk=1 def=
+  col slot INTEGER nn=1 pk=0 def=0
+  col updated_utc INTEGER nn=1 pk=0 def=
+table custom_avatar_image
+  col created_utc INTEGER nn=1 pk=0 def=
+  col id INTEGER nn=0 pk=1 def=
+  col png BLOB nn=1 pk=0 def=
+table custom_avatar_slot
+  col account TEXT nn=1 pk=1 def=
+  col image_id INTEGER nn=1 pk=0 def=
+  col name TEXT nn=1 pk=0 def=''
+  col slot INTEGER nn=1 pk=2 def=
+  col updated_utc INTEGER nn=1 pk=0 def=
+table custom_avatar_upload
+  col account TEXT nn=0 pk=1 def=
+  col day_utc INTEGER nn=1 pk=0 def=
+  col uploads INTEGER nn=1 pk=0 def=
 table dungeon_reward_obligation
   col activated INTEGER nn=1 pk=0 def=
   col completed INTEGER nn=1 pk=0 def=
@@ -591,6 +611,8 @@ index auction_prebuy_role on auction_prebuy: CREATE INDEX auction_prebuy_role ON
 index casual_battle_pending_role on casual_battle_obligation: CREATE INDEX casual_battle_pending_role ON casual_battle_obligation(role_id,delivered)
 index challenge_clear_occurrence on guild_challenge_clear: CREATE INDEX challenge_clear_occurrence ON guild_challenge_clear(guild_id,season,cycle,difficulty)
 index challenge_clear_pending on guild_challenge_clear: CREATE INDEX challenge_clear_pending ON guild_challenge_clear(pending) WHERE pending=1
+index custom_avatar_account on custom_avatar: CREATE INDEX custom_avatar_account ON custom_avatar(account, slot)
+index custom_avatar_slot_image on custom_avatar_slot: CREATE INDEX custom_avatar_slot_image ON custom_avatar_slot(image_id)
 index dungeon_obligation_pending_role on dungeon_reward_obligation: CREATE INDEX dungeon_obligation_pending_role ON dungeon_reward_obligation(role_id) WHERE completed=0 AND activated=1
 index dungeon_obligation_pending_room on dungeon_reward_obligation: CREATE INDEX dungeon_obligation_pending_room ON dungeon_reward_obligation(room_id) WHERE completed=0 AND activated=1
 index economy_entry_cut on economy_entry: CREATE INDEX economy_entry_cut ON economy_entry(commit_seq,entry_id)
