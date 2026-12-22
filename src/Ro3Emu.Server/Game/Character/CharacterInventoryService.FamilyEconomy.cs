@@ -7,10 +7,10 @@ namespace Ro3Emu.Server.Game;
 
 public sealed partial class CharacterInventoryService
 {
-    /// <summary>Family economy: capture the resolved payment/result before writer admission. The original wire
-    /// has no retry token; each server-admitted intent gets one source, retained across receipt recovery.</summary>
+    /// <summary>Family economy: capture the resolved payment/result before writer admission. The original wire has no retry
+    /// token; each admitted intent gets one source, retained across receipt recovery: the caller's once-only <paramref name="sourceKey"/>, else a new one.</summary>
     internal EconomyMutation FamilyEconomy(GameSession session, string kind,
-        IReadOnlyList<(int Entry, long Count)> costs, IReadOnlyList<(int Entry, int Count)> goods, object outcome)
+        IReadOnlyList<(int Entry, long Count)> costs, IReadOnlyList<(int Entry, int Count)> goods, object outcome, string? sourceKey = null)
     {
         if (!EconomyMutation.IsFamilyKind(kind))
             throw new ArgumentException("Expected a converted C/D family command.", nameof(kind));
@@ -24,7 +24,7 @@ public sealed partial class CharacterInventoryService
             : JsonSerializer.SerializeToUtf8Bytes(new { Version = 1, ResultHash = fingerprint, ResultBytes = resolved.Length });
         string operation = Guid.NewGuid().ToString("N");
         return new EconomyMutation(operation, session.Account!, session.Role!.Id, kind, fingerprint,
-            kind + "/" + session.Role.Id + "/" + operation, session.NowMs,
+            sourceKey ?? kind + "/" + session.Role.Id + "/" + operation, session.NowMs,
             [.. costs.Where(x => x.Count > 0).GroupBy(x => x.Entry).Select(g => new EconomyQuantity(Asset(g.Key), g.Sum(x => x.Count)))],
             [.. goods.Where(x => x.Count > 0).GroupBy(x => x.Entry).Select(g => new EconomyQuantity(Asset(g.Key), g.Sum(x => (long)x.Count)))], receipt);
     }

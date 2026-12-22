@@ -9,9 +9,9 @@ using Ro3Emu.Server.Micro;
 namespace Ro3Emu.Server.Game.AiOps;
 
 /// <summary>
-/// The AI operator's persona (Ro3Emu:AiOps, docs/systems/ai-ops.md; a fork addition, not original behavior): one Novice
-/// role of the reserved account <see cref="Account"/>, created at the first start with the feature on and never logged
-/// in (/sdk/login refuses the bot prefix). Every role becomes its friend at login, so the client lists it, whispers to it
+/// The AI operator's persona (Ro3Emu:AiOps, docs/systems/ai-ops.md; a fork addition, not original behavior): one female
+/// Novice role of the reserved account <see cref="Account"/>, created at the first start with the feature on and never
+/// logged in (/sdk/login refuses the bot prefix). Every role becomes its friend at login, so the client lists it, whispers to it
 /// and asks for the whispers it missed (ChatService's history request). A role that blacklisted it, or that it
 /// blacklisted, is left alone, as is one with a full friend list. It stands at the level the client's friend chat asks of
 /// the friend it writes to (<see cref="WhisperLevel"/>), so a player can whisper it.
@@ -27,7 +27,11 @@ public sealed partial class AiPersona(IOptions<ServerOptions> options, GameData 
     internal const int LoginOrder = 650;
 
     /// <summary>The client's AreaId 1 and Novice (JobConfig 1000), as a new character.</summary>
-    private const int Area = 1, NoviceCareer = 1000, Sex = 1;
+    private const int Area = 1, NoviceCareer = 1000;
+
+    /// <summary>Female (role.sex 2; 1 is male, PanelBackend.Characters): the client draws the female Novice head
+    /// (GetJobHeadPicByCareerAndGenderNew) for the Kafra clerk the persona plays.</summary>
+    internal const int Sex = 2;
     private const int LinkAttempts = 3;
 
     /// <summary>enum_FunctionType.FriendChat (Lua_GameDefine): the friend chat, FunctionConfig 4501.</summary>
@@ -63,7 +67,8 @@ public sealed partial class AiPersona(IOptions<ServerOptions> options, GameData 
         {
             if (!await accounts.EnsureBotAccountAsync(Account)) return;
             var existing = await roles.ForAccountAsync(Account);
-            var role = existing.Count > 0 ? existing[0] : await CreateAsync(Options.PersonaName.Trim());
+            string name = Options.PersonaName.Trim();
+            var role = existing.Count > 0 ? await ConformAsync(existing[0], name) : await CreateAsync(name);
             if (role == null) return;
             role = await RaiseAsync(role);
             Volatile.Write(ref _roleId, role.Id);
@@ -81,6 +86,19 @@ public sealed partial class AiPersona(IOptions<ServerOptions> options, GameData 
             born == null ? 0 : RoleStore.SpawnSceneEntry, born?.X ?? 0, born?.Y ?? 0, born?.Z ?? 0, born?.Face ?? 0);
         if (role == null) LogNameTaken(log, name);
         return role;
+    }
+
+    /// <summary>Gives a persona created before (a male one, or one under an older name) <see cref="Sex"/> and
+    /// <paramref name="name"/>; a name another role holds is left as it is (logged). Before <see cref="RoleId"/> is
+    /// published, as <see cref="RaiseAsync"/>.</summary>
+    private async Task<Role> ConformAsync(Role role, string name)
+    {
+        bool rename = name.Length is >= 2 and <= 16 && !string.Equals(role.Name, name, StringComparison.Ordinal);
+        if (role.Sex == Sex && !rename) return role;
+        bool renamed = await accounts.WriteLegacyAsync<bool>(new AiPersonaIdentityPlan(role.Id, rename ? name : role.Name, Sex));
+        if (rename && !renamed) LogNameTaken(log, name);
+        LogConformed(log, role.Id, renamed ? name : role.Name);
+        return role with { Sex = Sex, Name = renamed ? name : role.Name };
     }
 
     /// <summary>
@@ -178,6 +196,9 @@ public sealed partial class AiPersona(IOptions<ServerOptions> options, GameData 
 
     [LoggerMessage(Level = LogLevel.Error, Message = "AI persona name '{Name}' is taken; set Ro3Emu:AiOps:PersonaName to a free one")]
     private static partial void LogNameTaken(ILogger logger, string name);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "AI persona {Role} is now the female {Name}")]
+    private static partial void LogConformed(ILogger logger, long role, string name);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "AI persona {Role} raised to level {Level}, so players can whisper it")]
     private static partial void LogRaised(ILogger logger, long role, int level);

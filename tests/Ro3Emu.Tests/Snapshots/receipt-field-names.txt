@@ -111,6 +111,9 @@ Ro3Emu.Server.Accounts.Persistence.AdventureGroupSavePlan/_id
 Ro3Emu.Server.Accounts.Persistence.AdventureGroupSavePlan/_members
 Ro3Emu.Server.Accounts.Persistence.AdventureGroupSavePlan/_name
 Ro3Emu.Server.Accounts.Persistence.AdventureGroupSavePlan/_state
+Ro3Emu.Server.Accounts.Persistence.AiPersonaIdentityPlan/<name>P
+Ro3Emu.Server.Accounts.Persistence.AiPersonaIdentityPlan/<role>P
+Ro3Emu.Server.Accounts.Persistence.AiPersonaIdentityPlan/<sex>P
 Ro3Emu.Server.Accounts.Persistence.AntiCheatExpCount#Account
 Ro3Emu.Server.Accounts.Persistence.AntiCheatExpCount#BaseExp
 Ro3Emu.Server.Accounts.Persistence.AntiCheatExpCount#Hour

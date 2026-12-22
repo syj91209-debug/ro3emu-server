@@ -337,7 +337,8 @@ public sealed partial class CharacterService(RoleStore roles, ItemStore itemStor
     internal Task<List<InvItem>?> ExchangeAsync(GameSession session, IReadOnlyList<(int Entry, long Count)> cost,
         IReadOnlyList<(int Entry, int Count)> goods, DBPetInfo nextPets) => _inventory.ExchangeAsync(session, cost, goods, nextPets);
     internal EconomyMutation FamilyEconomy(GameSession session, string kind, IReadOnlyList<(int Entry, long Count)> costs,
-        IReadOnlyList<(int Entry, int Count)> goods, object outcome) => _inventory.FamilyEconomy(session, kind, costs, goods, outcome);
+        IReadOnlyList<(int Entry, int Count)> goods, object outcome, string? sourceKey = null) =>
+        _inventory.FamilyEconomy(session, kind, costs, goods, outcome, sourceKey);
     internal Task GenreAppearanceChangedAsync(GameSession session) => _inventory.GenreAppearanceChangedAsync(session);
     internal int StageStatPlan(BaseAttrInfo state, RoleProgress progress, int index) => _inventory.StageStatPlan(state, progress, index);
     internal Task SyncStatPlansAsync(GameSession session) => _inventory.SyncStatPlansAsync(session);
