@@ -113,7 +113,7 @@ public sealed partial class LotteryActivityTests
         Assert.True(source.Legs >= 1); // ticket sink; pet-only draws carry the resolved pet in the outcome
         await buyer.SendGameAsync(LotteryService.DrawRequest,
             new LotteryReq { PoolId = 201, Type = ELotteryPoolType.GachaCountMin });
-        Assert.Equal(ErrorCodes.ItemsShort, (await Next(buyer, LotteryService.DrawRequest, LotteryResp.Parser)).Result);
+        Assert.Equal(ErrorCodes.CurrencyShort, (await Next(buyer, LotteryService.DrawRequest, LotteryResp.Parser)).Result);
         Assert.Equal(receiptsBefore + 1, LotteryReceipts());
     }
 }

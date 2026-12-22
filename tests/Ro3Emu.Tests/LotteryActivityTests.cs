@@ -179,7 +179,7 @@ public sealed partial class LotteryActivityTests : IAsyncLifetime
 
         await bot.SendGameAsync(LotteryService.DrawRequest, new LotteryReq { PoolId = 201, Type = ELotteryPoolType.GachaCountMin });
         var shortTickets = await Next(bot, LotteryService.DrawRequest, LotteryResp.Parser, r => r.Result != 0);
-        Assert.Equal(ErrorCodes.ItemsShort, shortTickets.Result);
+        Assert.Equal(ErrorCodes.CurrencyShort, shortTickets.Result); // no ticket and not the 100 crystals of one
         Assert.Equal(2, shortTickets.PoolData.DailyCount);
 
         await bot.DisposeAsync();
@@ -191,6 +191,49 @@ public sealed partial class LotteryActivityTests : IAsyncLifetime
         await using var nextDay = await InWorld(create: false);
         var reset = await Next(nextDay, LotteryService.LotterySync, DBLotteryDataIncrement.Parser);
         Assert.Equal(0, reset.LotteryPool[201].All.DailyCount);
+    }
+
+    /// <summary>DrawConfig 201 _kRollItem [3, 100]: a draw buys the tickets the role lacks, all or nothing.</summary>
+    [ClientDataFact]
+    public async Task AnAppearanceDrawBuysTheTicketsItLacksForCrystals()
+    {
+        await using var bot = await InWorld(create: true);
+        await Gm("!lvl 99");
+        await Gm("!quest done 10105010");
+        var session = _app.Services.GetRequiredService<SessionRegistry>().All().Single(s => s.Role?.Name == "Lottery");
+        long Crystals() => session.Progress!.Currency.GetValueOrDefault(ItemId.Crystal);
+        int Tickets() => session.Items.Where(i => i.Entry == 1250717).Sum(i => i.Stack);
+        async Task<LotteryResp> Draw(int pool, ELotteryPoolType type)
+        {
+            await bot.SendGameAsync(LotteryService.DrawRequest, new LotteryReq { PoolId = pool, Type = type });
+            return await Next(bot, LotteryService.DrawRequest, LotteryResp.Parser, r => r.PoolData.PoolId == pool);
+        }
+
+        await Gm("!item 1250717 3");
+        await Gm($"!item 3 {799 - Crystals()}");
+        Assert.Equal((3, 799L), (Tickets(), Crystals()));
+        // Ten draws with three tickets want 700 crystals.
+        var bought = await Draw(201, ELotteryPoolType.GachaCountMid);
+        Assert.Equal(0, bought.Result);
+        Assert.Equal(10, bought.ItemList.Count);
+        Assert.Equal((0, 99L), (Tickets(), Crystals()));
+
+        var refused = await Draw(201, ELotteryPoolType.GachaCountMin);
+        Assert.Equal(ErrorCodes.CurrencyShort, refused.Result);
+        Assert.Empty(refused.ItemList);
+        Assert.Equal(10, refused.PoolData.DailyCount);
+        Assert.Equal(99, Crystals());
+
+        await Gm("!item 3 1");
+        Assert.Equal(0, (await Draw(201, ELotteryPoolType.GachaCountMin)).Result);
+        Assert.Equal(0, Crystals());
+
+        // A pet banner carries the same price but does not sell its eggs through a draw.
+        await Gm("!item 3 5000");
+        int eggs = session.Items.Where(i => i.Entry == 1250709).Sum(i => i.Stack);
+        Assert.True(eggs < 10);
+        Assert.Equal(ErrorCodes.ItemsShort, (await Draw(200, ELotteryPoolType.GachaCountMid)).Result);
+        Assert.Equal(5000, Crystals());
     }
 
     [ClientDataFact]
