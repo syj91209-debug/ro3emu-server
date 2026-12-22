@@ -11,11 +11,15 @@ namespace Ro3Emu.Server.Game;
 
 /// <summary>
 /// 83410/5011 appearance lottery: DrawConfig, DrawPoolConfig and LC_DAL_AppearanceLottery.
-/// Ticket-only settlement is one award transaction with the lottery counters and pet roster.
+/// A draw settles its tickets (owned or bought) in one award transaction with the lottery counters and pet roster.
 /// </summary>
 public sealed partial class LotteryService
 {
     public const uint DrawRequest = 83410, LotterySync = 5011;
+
+    /// <summary>DrawConfig._iType of the appearance banner (row 201, 矿星宝藏).</summary>
+    private const int AppearanceBanner = 4;
+
     private readonly GameData _data;
     private readonly CharacterService _character;
     private readonly PetService _pets;
@@ -276,7 +280,7 @@ public sealed partial class LotteryService
                 Type = request.Type,
                 PoolData = next.LotteryPool.GetValueOrDefault(request.PoolId)?.Clone() ?? new LotteryPoolData { PoolId = request.PoolId }
             };
-            int code = ValidateDraw(session, request, row, response.PoolData, out int ticket, out int count);
+            int code = ValidateDraw(session, request, row, response.PoolData, out int ticket, out int count, out var costs);
             if (code == 0)
             {
                 var petState = session.Pets!.Clone();
@@ -284,7 +288,7 @@ public sealed partial class LotteryService
                 code = RollDrawOutcomes(row!.Value, request, count, next, petState, goods, response, out int pityKey, out var pity);
                 if (code == 0)
                     code = await CommitDrawAsync(new DrawCommit(session, role, request, row.Value, day, next, petState,
-                        goods, ticket, count, pityKey, pity, response));
+                        goods, ticket, count, costs, pityKey, pity, response));
             }
             if (code != 0) response.ItemList.Clear();
             response.Result = code;
@@ -294,13 +298,14 @@ public sealed partial class LotteryService
     }
 
     private sealed record DrawCommit(GameSession Session, Role Role, LotteryReq Request, JsonElement Row, long Day,
-        DBLotteryData Next, DBPetInfo PetState, List<AwardGrant> Goods, int Ticket, int Count, int PityKey,
-        LotteryPityRecord Pity, LotteryResp Response);
+        DBLotteryData Next, DBPetInfo PetState, List<AwardGrant> Goods, int Ticket, int Count,
+        List<(int Entry, int Count)> Costs, int PityKey, LotteryPityRecord Pity, LotteryResp Response);
 
     private int ValidateDraw(GameSession session, LotteryReq request, JsonElement? row, LotteryPoolData pool,
-        out int ticket, out int count)
+        out int ticket, out int count, out List<(int Entry, int Count)> costs)
     {
         ticket = count = 0;
+        costs = [];
         if (row == null || request.PoolId <= 0) return ErrorCodes.Parameter;
         if (!pool.IsOpen) return ErrorCodes.ActivityClosed;
         string field = request.Type switch
@@ -317,8 +322,28 @@ public sealed partial class LotteryService
         long[] limit = Flat(row.Value, "_kMaxCnt");
         if (limit.Length != 2 || limit[0] is not (1 or 2) || limit[1] <= 0 || (long)pool.DailyCount + count > limit[1])
             return ErrorCodes.AttemptsExhausted;
-        if (_character.CountOf(session, ticket) < count) return ErrorCodes.ItemsShort;
+        int code = PriceDraw(session, new DrawConfig(row.Value), ticket, count, costs);
+        if (code != 0) return code;
         return session.Pets == null ? ErrorCodes.FeatureUnavailable : 0;
+    }
+
+    /// <summary>
+    /// What a draw costs: its tickets, and for each ticket the role lacks the banner's DrawConfig._kRollItem (currency, price).
+    /// LC_DAL_AppearanceLottery.OnDrawByType shows that total ("自动购买" skips the question), checks the balance and then sends
+    /// the ordinary LOTTERY_REQ, so the request itself does not say that tickets are bought. Only the appearance banner sells
+    /// its ticket here; a pet banner still wants the eggs in the bag (fork decision, 2026-12-22).
+    /// </summary>
+    private int PriceDraw(GameSession session, DrawConfig draw, int ticket, int count, List<(int Entry, int Count)> costs)
+    {
+        int owned = (int)Math.Min(count, _character.CountOf(session, ticket));
+        if (owned > 0) costs.Add((ticket, owned));
+        int missing = count - owned;
+        if (missing == 0) return 0;
+        if (draw.Type != AppearanceBanner || draw.RollItem is not [> 0, > 0] price) return ErrorCodes.ItemsShort;
+        int currency = checked((int)price[0]), total = checked((int)(price[1] * missing));
+        if (_character.CountOf(session, currency) < total) return ErrorCodes.CurrencyShort;
+        costs.Add((currency, total));
+        return 0;
     }
 
     /// <summary>
@@ -380,7 +405,7 @@ public sealed partial class LotteryService
 
     private async Task<int> CommitDrawAsync(DrawCommit draw)
     {
-        var (session, role, request, row, day, next, petState, goods, ticket, count, pityKey, pity, response) = draw;
+        var (session, role, request, row, day, next, petState, goods, ticket, count, costs, pityKey, pity, response) = draw;
         long[] bonus = Flat(row, "_kRollNum");
         if (bonus is [> 0, > 0] && _data.Row("ItemConfig", bonus[0]) != null)
             goods.Add(new AwardGrant(checked((int)bonus[0]), checked((int)(bonus[1] * count))));
@@ -392,7 +417,7 @@ public sealed partial class LotteryService
         // 13f event envelope. One builder carries one envelope.
         bool petDraw = response.ItemList.Any(result => result.IsPet);
         var familyEconomy = petDraw
-            ? _pets.LotteryEconomy(session, request.PoolId, ticket, count, petState, saved,
+            ? _pets.LotteryEconomy(session, request.PoolId, ticket, count, costs, petState, saved,
                 [.. goods.Select(grant => (grant.Entry, grant.Count))], response.ItemList)
             : null;
         // The client sends no request ID. The source is the server-admitted draw sequence;
@@ -403,14 +428,14 @@ public sealed partial class LotteryService
             item.ItemId, item.ItemCount, item.IsPet, item.IsBroken, item.PoolId
         }).ToArray();
         var economy = petDraw ? null : EventEconomy.ForRole(_data, session, "lottery-draw", sourceKey,
-            [(ticket, (long)count)], goods,
+            costs.Select(cost => (cost.Entry, (long)cost.Count)), goods,
             new
             {
                 request.PoolId, Type = (int)request.Type, Day = day, Results = resolved,
                 Lottery = Convert.ToBase64String(saved), Pets = Convert.ToBase64String(petBytes)
             });
         if (!await _character.ApplyAwardAsync(session, new AwardPlan(0, 0, goods),
-                costs: [(ticket, count)], persist: transaction =>
+                costs: costs, persist: transaction =>
                 {
                     transaction.RoleBlob(role.Id, "lottery", saved);
                     transaction.RoleBlob(role.Id, "pets", petBytes);

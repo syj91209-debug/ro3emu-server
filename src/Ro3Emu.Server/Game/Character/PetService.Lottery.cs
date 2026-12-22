@@ -30,9 +30,9 @@ public sealed partial class PetService
 
     /// <summary>Bind resolved pet results, ticket debit, duplicate conversion and both blobs to one family economy source.</summary>
     internal EconomyMutation LotteryEconomy(GameSession session, int pool, int ticket, int count,
-        DBPetInfo next, byte[] lottery, IReadOnlyList<(int Entry, int Count)> goods,
+        IReadOnlyList<(int Entry, int Count)> costs, DBPetInfo next, byte[] lottery, IReadOnlyList<(int Entry, int Count)> goods,
         IReadOnlyList<LotteryItemData> outcomes) => _character.FamilyEconomy(session, "cd13b/pet-lottery",
-        [(ticket, (long)count)], goods, new
+        [.. costs.Select(cost => (cost.Entry, (long)cost.Count))], goods, new
         {
             Pool = pool, Ticket = ticket, Count = count,
             Results = outcomes.Select(x => new { x.ItemId, x.ItemCount, x.IsPet, x.IsBroken }).ToArray(),

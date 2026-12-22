@@ -16,6 +16,7 @@ public readonly partial record struct DrawConfig(JsonElement Row)
     [ConfigField("_kMaxRoll")] public partial long[] MaxRoll { get; }
     [ConfigField("_kMidRoll")] public partial long[] MidRoll { get; }
     [ConfigField("_kMinRoll")] public partial long[] MinRoll { get; }
+    [ConfigField("_kRollItem")] public partial long[] RollItem { get; }
     [ConfigField("_kRollNum")] public partial long[] RollNum { get; }
     [ConfigField("_kSubBanner")] public partial long[] SubBanner { get; }
 }
