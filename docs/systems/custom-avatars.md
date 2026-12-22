@@ -3,7 +3,7 @@
 **Not original behavior.** The original game has no player pictures: a role's head is its class head or a head outfit
 from `SocialOutfitConfig`. By owner decision (2026-12-21, a server for friends) each account keeps up to three pictures it
 uploads on the web panel, each named and seen by that account only, and each role wears one of them or the head of a
-Monster Codex monster it has killed often enough, chosen on the panel or in the game's head picker. Nobody reviews an upload: the server checks the file, keeps it and sends it to every patched client at
+Monster Codex monster it has killed often enough, chosen in the game's head picker (the panel only manages the pictures: the owner, 2026-12-22). Nobody reviews an upload: the server checks the file, keeps it and sends it to every patched client at
 once. Staff can take a picture down afterwards, and give a role nobody plays (the AI ops persona) an NPC's head.
 
 The original client cannot draw any of it. The client hooks (`CustomAvatars`) add these as head outfits of their own to
@@ -40,7 +40,7 @@ count in `custom_avatar_upload`, and choices in `custom_avatar` (one row per rol
 | Rule | Where |
 |---|---|
 | A player changes only the roles of their own account. | `CustomAvatarService.RefuseAsync` |
-| A role wears a slot of its account, an earned monster head, or neither; the panel and the head picker make the same choice. | `ChooseAsync`, `WearAsync` |
+| A role wears a slot of its account, an earned monster head, or neither, chosen in the head picker. | `ChooseAsync`, `WearAsync` |
 | A monster head is earned by `MonsterKills` kills of a Codex monster (`NPCConfig._iWildMonsters` 1) with a head (`_kHeadIcon`), counted in the Codex's own kills (`DBLibraryInfo.monsters`, `CardService.CountMonsterKill`). An online role's live library counts, else the saved one. | `EarnedMonstersAsync` |
 | Staff (GM) give a role, by name, any NPC's head (`_kHeadIcon`); it is audited (`avatar-staff`). 0 takes it off. | `SetStaffAvatarAsync` |
 | Staff (Moderator) take a picture down: it leaves every slot that held it, is deleted, and every role wearing it goes back to its own head, audited (`avatar-take-down`). | `TakeDownAsync` |
@@ -101,9 +101,9 @@ immutable). Both answer 404 while the feature is off (`CustomAvatarEndpoints`).
 
 ## The panel
 
-*Custom avatar* (`/avatar`) shows a player their characters, their pictures and the monster heads each character
-earned: `GET /api/account/avatar`; `POST /api/account/avatar` `{character, picture, monster}` chooses (both empty takes
-it off); `POST /api/account/avatar/upload` `{character, png}` uploads a base64 PNG; `GET
+*Custom avatar* (`/avatar`) shows a player their three picture slots and the upload rules: `GET /api/account/avatar`;
+`POST /api/account/avatar` `{character, picture, monster}` chooses (both empty takes it off; the page no longer
+offers it, the game's head picker does); `POST /api/account/avatar/upload` `{character, png}` uploads a base64 PNG; `GET
 /api/account/avatar/picture/<id>` serves one of the account's own pictures. A refusal answers 400 with its reason.
 
 *Admin → Custom avatars* lists every character's avatar for a Moderator (`GET /api/admin/avatars`, pictures from

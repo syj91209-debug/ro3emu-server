@@ -1,8 +1,8 @@
 // Custom avatars (docs/systems/custom-avatars.md, a fork addition): an account keeps up to three pictures it uploads
-// (cropped here to the client's 128x128 head), each with a name of its own, and each character wears one of them, the
-// head of a Codex monster it killed often enough, or its own head (/avatar). The game's avatar list offers the same
-// heads, and a choice made there or here is the same. Nobody reviews an upload: it shows at once, and replacing a picture
-// changes it for every character wearing it. Staff see what is worn, take a picture down and give a character nobody
+// (cropped here to the client's 128x128 head), each with a name of its own (/avatar). Characters choose what they wear
+// in the game's avatar list, which also holds the monster heads they earned (the owner, 2026-12-22: the panel only
+// manages the pictures). Nobody reviews an upload: it shows at once, and replacing a picture changes it for every
+// character wearing it. Staff see what is worn, take a picture down and give a character nobody
 // plays an NPC's head (/admin/avatars).
 // busy() and confirmBox() come from admin-tools.js, thumb() from database.js.
 'use strict';
@@ -11,8 +11,8 @@ routes.push([/^\/avatar$/, avatarPage, 'avatar']);
 titles.avatar = 'Custom avatars';
 registerAdminPage({ id: 'avatars', label: 'Custom avatars', icon: 'user', path: '/admin/avatars', pattern: /^\/admin\/avatars$/, page: adminAvatarsPage, role: 'moderator' });
 accountCards.push(() => card('Custom avatars', null, body(
-  h('p', { class: 'hint' }, 'Give each character a head of its own: a picture you upload, or a monster it hunted.'),
-  link('/avatar', { class: 'btn secondary sm' }, icon('user'), 'Choose avatars'))));
+  h('p', { class: 'hint' }, 'Upload up to three pictures; your characters wear them through the avatar list in the game.'),
+  link('/avatar', { class: 'btn secondary sm' }, icon('user'), 'Your pictures'))));
 
 /** The game's head size (AvatarProtocol.Size): what an upload is cropped to. */
 const avatarSize = 128;
@@ -93,13 +93,6 @@ function avatarDrag(canvas, move) {
 /** A slot's name: the player's, or the one the game shows for it. */
 const avatarSlotName = s => s.name || `Custom avatar ${s.slot}`;
 
-/** One choice: a button with the head and a line under it, pressed when the character wears it. */
-function avatarTile(worn, face, label, onchoose) {
-  const button = h('button', { type: 'button', class: 'avatar-tile', 'aria-pressed': String(worn) }, face, h('span', null, label));
-  button.addEventListener('click', () => { if (!worn) onchoose(button); });
-  return button;
-}
-
 /** Posts to the avatar API from a button, shows the page it answers with, and puts a refusal in the ask area. */
 function avatarPoster(ask, show) {
   const fail = e => ask.replaceChildren(h('p', { class: 'form-error', role: 'alert' }, e.message));
@@ -164,37 +157,12 @@ function avatarRename(s, io, cancel) {
   return h('div', { class: 'avatar-rename' }, input, save, h('button', { type: 'button', class: 'btn secondary sm', onclick: cancel }, 'Cancel'));
 }
 
-/** What the character wears now, in words. */
-function avatarWorn(page, c) {
-  const slot = page.slots.find(s => s.slot === c.slot);
-  if (slot?.picture) return `Wears ${avatarSlotName(slot)}.`;
-  if (c.monster) return `Wears the head of ${c.monsterName}.`;
-  return 'Wears its own head.';
-}
-
-/** A character's card: what it wears and every head it may wear. */
-function avatarCharacter(page, c, show) {
-  const ask = h('div', { class: 'avatar-ask' });
-  const io = avatarPoster(ask, show);
-  const choose = (slot, monster) => button => io.post(button, '/api/account/avatar', { character: c.id, slot, monster }, 'Saved.');
-  const filled = page.slots.filter(s => s.picture);
-  const tiles = [avatarTile(!c.slot && !c.monster, avatarEmpty(), 'Own head', choose(0, 0)),
-    filled.map(s => avatarTile(c.slot === s.slot, avatarImage(s.picture), avatarSlotName(s), choose(s.slot, 0))),
-    c.monsters.map(m => avatarTile(c.monster === m.id, thumb(m.icon, m.name, 'avatar-face'), m.name, choose(0, m.id)))];
-  const worn = filled.find(s => s.slot === c.slot);
-  return card(null, null, body(
-    h('div', { class: 'avatar-who' }, avatarFace(worn?.picture, c.monsterIcon, c.monster && c.monsterName),
-      h('div', null, h('b', { translate: 'no' }, c.name), h('span', { class: 'sub' }, `Level ${num(c.level)}`), h('p', { class: 'hint' }, avatarWorn(page, c)))),
-    ask, h('div', { class: 'avatar-tiles' }, tiles),
-    c.monsters.length === 0 && h('p', { class: 'hint' }, `A monster's head unlocks at ${num(page.monsterKills)} kills of it (the Monster Codex counts them).`)));
-}
-
-/** The rules beside the characters: uploads left today and the kills a monster head needs. */
+/** The rules beside the pictures: uploads left today and the kills a monster head needs. */
 function avatarRules(page) {
   return card('How it works', null, body(
     facts([['Uploads left today', h('span', { class: 'num' }, `${num(page.uploadsLeft)} / ${num(page.uploadsPerDay)}`)],
       ['Monster heads', h('span', { class: 'num' }, `${num(page.monsterKills)} kills`)]]),
-    h('p', { class: 'hint' }, 'In the game, each picture is a head of its own in the avatar list, after the heads you already have, and the monster heads come last. Choosing one there or here is the same.'),
+    h('p', { class: 'hint' }, 'In the game, each picture is a head of its own in the avatar list, after the heads you already have, and the monster heads come last. Choose what to wear there.'),
     h('p', { class: 'hint' }, 'Other players see it once their game is up to date: the launcher updates it.'),
     h('p', { class: 'hint' }, 'Upload only pictures you may share: everyone on the server sees them, and staff can take one down.')));
 }
@@ -202,12 +170,11 @@ function avatarRules(page) {
 async function avatarPage() {
   const host = h('div', { class: 'grid' });
   const show = page => host.replaceChildren(
-    h('div', { class: 'span-8 stack' }, avatarSlots(page, show), page.characters.length ? page.characters.map(c => avatarCharacter(page, c, show))
-      : card(null, null, emptyState('user', 'No characters yet', 'Create one in the game; it shows up here.'))),
+    h('div', { class: 'span-8 stack' }, avatarSlots(page, show)),
     h('div', { class: 'span-4 stack' }, avatarRules(page)));
   show(await api('GET', '/api/account/avatar'));
   return [pageHead({ crumbs: [{ href: '/', label: 'Home' }, { href: '/account', label: 'Account' }, { label: 'Custom avatars' }], title: 'Custom avatars',
-    subtitle: 'Each character wears its own head in the game: a picture you upload, or the head of a monster it hunted.' }), host];
+    subtitle: 'Upload pictures here; each character wears one, or a monster head it earned, through the avatar list in the game.' }), host];
 }
 
 // ---------------------------------------------------------------- staff
