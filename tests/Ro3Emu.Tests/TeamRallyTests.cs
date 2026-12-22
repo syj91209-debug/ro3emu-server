@@ -7,10 +7,14 @@ using Ro3Emu.Server.Game;
 namespace Ro3Emu.Tests;
 
 /// <summary>The leader's rally: a member who agrees follows the leader without sending 42031, because the client's
-/// rally answer handler (LC_DAL_Team._processRallyResp) only shows the tip.</summary>
+/// rally answer handler (LC_DAL_Team._processRallyResp) only shows the tip. With RallyAutoAgree so does one whose popup ran
+/// out, which the client reports as a refusal.</summary>
 public sealed class TeamRallyTests
 {
     private static readonly TimeSpan Wait = TimeSpan.FromSeconds(15);
+
+    /// <summary>The fixture's TeamGatheringTime and TeamGatheringCD.</summary>
+    private static readonly TimeSpan Popup = TimeSpan.FromSeconds(20), Cooldown = TimeSpan.FromSeconds(40);
 
     private static async Task<T> Next<T>(BotClient bot, uint id, MessageParser<T> parser, Func<T, bool>? match = null)
         where T : IMessage<T> =>
@@ -36,10 +40,10 @@ public sealed class TeamRallyTests
         Assert.Equal((long)leader.Self!.Uuid, (await Next(member, TeamService.TeamRallyBroadcast, RallyTeamNotify.Parser)).OperGuid);
     }
 
-    private static async Task<int> Answer(BotClient member, bool agree)
+    private static async Task<RallyTeamMemberResponseResp> Answer(BotClient member, bool agree)
     {
         await member.SendGameAsync(TeamService.TeamRallyResponse, new RallyTeamMemberResponse { RallyType = RallyTeamType.Team, IsAgree = agree });
-        return (await Next(member, TeamService.TeamRallyResponse, RallyTeamMemberResponseResp.Parser, m => m.IsAgree == agree)).Result;
+        return await Next(member, TeamService.TeamRallyResponse, RallyTeamMemberResponseResp.Parser);
     }
 
     private static bool Follows(TeamMemberChangeResp update, long role) =>
@@ -59,7 +63,7 @@ public sealed class TeamRallyTests
         await Join(alice, bob);
 
         await Rally(alice, bob);
-        Assert.Equal(0, await Answer(bob, agree: true));
+        Assert.Equal(0, (await Answer(bob, agree: true)).Result);
         await Next(bob, TeamService.TeamMemberUpdate, TeamMemberChangeResp.Parser, u => Follows(u, b));
         await Next(alice, TeamService.TeamMemberUpdate, TeamMemberChangeResp.Parser, u => Follows(u, b));
 
@@ -76,20 +80,103 @@ public sealed class TeamRallyTests
         await using var server = await TestServer.StartSyntheticAsync(clock: TestServer.CreateFakeClock());
         await using var alice = await server.InWorldAsync("Alice");
         await using var bob = await server.InWorldAsync("Bob");
+        await Join(alice, bob);
+
+        await Rally(alice, bob);
+        Assert.Equal(0, (await Answer(bob, agree: false)).Result);
+        Assert.False((await Next(alice, TeamService.TeamRallyResponseNotify, RallyTeamMemberResponse.Parser)).IsAgree);
+
+        await server.AdvanceAsync(Cooldown);
+        await Rally(alice, bob);
+        await server.AdvanceAsync(Popup);
+        Assert.Equal(ErrorCodes.Parameter, (await Answer(bob, agree: false)).Result);
+        Assert.Equal(ErrorCodes.Parameter, (await Answer(bob, agree: true)).Result);
+
+        await AssertNeverFollowed(server, alice, bob);
+    }
+
+    [Fact]
+    public async Task WithAutoAgreeARallyLeftUnansweredTurnsTheFollowOn()
+    {
+        await using var server = await TestServer.StartSyntheticAsync(o => o.RallyAutoAgree = true, TestServer.CreateFakeClock());
+        await using var alice = await server.InWorldAsync("Alice");
+        await using var bob = await server.InWorldAsync("Bob");
         long b = (long)bob.Self!.Uuid;
         await Join(alice, bob);
 
         await Rally(alice, bob);
-        Assert.Equal(0, await Answer(bob, agree: false));
+        await server.AdvanceAsync(Popup);
+        var answer = await Answer(bob, agree: false); // what the client sends when its popup runs out
+        Assert.Equal(0, answer.Result);
+        Assert.True(answer.IsAgree);
+        Assert.True((await Next(alice, TeamService.TeamRallyResponseNotify, RallyTeamMemberResponse.Parser)).IsAgree);
+        await Next(bob, TeamService.TeamMemberUpdate, TeamMemberChangeResp.Parser, u => Follows(u, b));
+        await Next(alice, TeamService.TeamMemberUpdate, TeamMemberChangeResp.Parser, u => Follows(u, b));
+    }
+
+    [Fact]
+    public async Task WithAutoAgreeARefusalInTimeOrAnAnswerMuchTooLateLeavesTheFollowOff()
+    {
+        await using var server = await TestServer.StartSyntheticAsync(o => o.RallyAutoAgree = true, TestServer.CreateFakeClock());
+        await using var alice = await server.InWorldAsync("Alice");
+        await using var bob = await server.InWorldAsync("Bob");
+        await Join(alice, bob);
+
+        await Rally(alice, bob);
+        await server.AdvanceAsync(Popup - TimeSpan.FromSeconds(1));
+        var refusal = await Answer(bob, agree: false);
+        Assert.Equal(0, refusal.Result);
+        Assert.False(refusal.IsAgree);
         Assert.False((await Next(alice, TeamService.TeamRallyResponseNotify, RallyTeamMemberResponse.Parser)).IsAgree);
 
+        await server.AdvanceAsync(Cooldown);
         await Rally(alice, bob);
-        await server.AdvanceAsync(TimeSpan.FromSeconds(16)); // past TeamGatheringTime
-        Assert.Equal(ErrorCodes.Parameter, await Answer(bob, agree: true));
+        await server.AdvanceAsync(Popup + TimeSpan.FromSeconds(5));
+        Assert.Equal(ErrorCodes.Parameter, (await Answer(bob, agree: false)).Result);
 
-        // A card of either answer would have come before this rally's messages.
+        await AssertNeverFollowed(server, alice, bob);
+    }
+
+    [Fact]
+    public async Task WithAutoAgreeAMemberMadeLeaderDoesNotFollow()
+    {
+        await using var server = await TestServer.StartSyntheticAsync(o => o.RallyAutoAgree = true, TestServer.CreateFakeClock());
+        await using var alice = await server.InWorldAsync("Alice");
+        await using var bob = await server.InWorldAsync("Bob");
+        await Join(alice, bob);
+
         await Rally(alice, bob);
-        Assert.False(SawFollow(alice, b));
-        Assert.False(SawFollow(bob, b));
+        await alice.SendGameAsync(TeamService.TeamLeave, new LeaveTeamReq());
+        await Next(bob, TeamService.TeamBroadcastLeave, BroadCastMemberLeave.Parser);
+        await server.AdvanceAsync(Popup);
+        Assert.Equal(ErrorCodes.Parameter, (await Answer(bob, agree: false)).Result);
+        Assert.False(SawFollow(bob, (long)bob.Self!.Uuid));
+    }
+
+    [Fact]
+    public async Task TheLeaderCannotRallyAgainDuringTheCooldown()
+    {
+        await using var server = await TestServer.StartSyntheticAsync(clock: TestServer.CreateFakeClock());
+        await using var alice = await server.InWorldAsync("Alice");
+        await using var bob = await server.InWorldAsync("Bob");
+        await Join(alice, bob);
+
+        await Rally(alice, bob);
+        await server.AdvanceAsync(Cooldown - TimeSpan.FromSeconds(2));
+        await alice.SendGameAsync(TeamService.TeamRally, new RallyTeamReq { RallyType = RallyTeamType.Team });
+        Assert.Equal(ErrorCodes.Cooldown, (await Next(alice, TeamService.TeamRally, RallyTeamResp.Parser)).Result);
+
+        await server.AdvanceAsync(TimeSpan.FromSeconds(2));
+        await Rally(alice, bob);
+    }
+
+    /// <summary>A card with the follow on would have come before the messages of one more rally.</summary>
+    private static async Task AssertNeverFollowed(TestServer server, BotClient leader, BotClient member)
+    {
+        long role = (long)member.Self!.Uuid;
+        await server.AdvanceAsync(Cooldown);
+        await Rally(leader, member);
+        Assert.False(SawFollow(leader, role));
+        Assert.False(SawFollow(member, role));
     }
 }

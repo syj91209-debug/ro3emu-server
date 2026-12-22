@@ -212,47 +212,6 @@ public sealed partial class TeamService
         await PublishMemberAsync(team!, req.MemberGuid);
     }
 
-    /// <summary>42009: the leader calls the party to follow. It opens the members' popup (42010) and moves nobody.</summary>
-    public Task RallyAsync(GameSession s, RallyTeamReq req) =>
-        RunTeamAsync(s, "team/rally", () => RallyCoreAsync(s, req));
-
-    private async Task RallyCoreAsync(GameSession s, RallyTeamReq req)
-    {
-        int code = !TryLeader(s, out var team) ? ErrorCodes.NoPermission
-            : req.RallyType is not (RallyTeamType.Team or RallyTeamType.Group) ? ErrorCodes.FeatureUnavailable : 0;
-        await s.SendGameAsync(TeamRally, new RallyTeamResp { Result = code, RallyType = req.RallyType });
-        if (code != 0) return;
-        foreach (long member in team!.Members.Where(m => m != s.Role!.Id))
-        {
-            team.Rallies[member] = (req.RallyType, _loop.Time.GetUtcNow().AddSeconds(15)); // TeamGatheringTime; inferred server expiry.
-            if (Session(member) is { } target) await target.SendGameAsync(TeamRallyBroadcast, new RallyTeamNotify { RallyType = req.RallyType, OperGuid = s.Role!.Id });
-        }
-    }
-
-    /// <summary>
-    /// 42011: a member answers the rally popup. Agreeing turns the member's follow on here: on isAgree,
-    /// LC_DAL_Team._processRallyResp only shows "following the leader" (UIWords 24166, 24165 in a group) and, unlike
-    /// LC_DAL_VirtualTeam's handler, sends no 42031. The follow button and LC_System_Team_Follow read isFollow
-    /// of the member's card, so the server has to set it (inferred from those two). Refusing changes nothing (inferred).
-    /// </summary>
-    public Task RallyResponseAsync(GameSession s, RallyTeamMemberResponse req) =>
-        RunTeamAsync(s, "team/rally-response", () => RallyResponseCoreAsync(s, req));
-
-    private async Task RallyResponseCoreAsync(GameSession s, RallyTeamMemberResponse req)
-    {
-        long self = s.Role!.Id;
-        int code = !_byMember.TryGetValue(self, out var team) || !team!.Rallies.TryGetValue(self, out var pending)
-            || pending.Type != req.RallyType || pending.Expires <= _loop.Time.GetUtcNow() ? ErrorCodes.Parameter : 0;
-        await s.SendGameAsync(TeamRallyResponse, new RallyTeamMemberResponseResp { Result = code, RallyType = req.RallyType, IsAgree = req.IsAgree });
-        if (code != 0) return;
-        team!.Rallies.Remove(self);
-        if (Session(team.Leader) is { } leader)
-            await leader.SendGameAsync(TeamRallyResponseNotify, new RallyTeamMemberResponse { RallyType = req.RallyType, IsAgree = req.IsAgree, OperGuid = self, InviteGuid = team.Leader });
-        if (!req.IsAgree) return;
-        team.Following.Add(self);
-        await PublishMemberAsync(team, self);
-    }
-
     /// <summary>42034: leader posts a special recruitment link to joined IM recruit channels (LC_DAL_Team:2874-2904).</summary>
     public async Task RecruitAsync(GameSession s, TeamRecruitReq req)
     {
