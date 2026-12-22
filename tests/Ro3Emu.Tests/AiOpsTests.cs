@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Romsg;
 using Ro3Emu.Bot;
 using Ro3Emu.Server.Accounts;
 using Ro3Emu.Server.Game;
@@ -36,6 +37,19 @@ public sealed class AiOpsTests
         Assert.False(await host.Service<GameLoop>().InvokeAsync(() => host.Service<AiPersona>().BefriendAsync(role)));
         var made = Assert.Single(await host.Service<RoleStore>().ForAccountAsync(AiPersona.Account));
         Assert.Equal((AiPersona.Sex, "卡普拉·米娅"), (made.Sex, made.Name));
+    }
+
+    [Fact]
+    public async Task ThePersonaIsShownOnlineThoughNobodyPlaysIt()
+    {
+        await using var host = await StartAsync();
+        long persona = await PersonaAsync(host);
+        await using var player = await host.InWorldAsync("Watcher");
+        var entry = (Dictionary<object, object?>)((object?[])(await player.GetRoleAttributesAsync(persona))["Results"]!).Single()!;
+        var fields = (Dictionary<object, object?>)entry["Data"]!;
+        Assert.True(Convert.ToBoolean(fields["Online"], CultureInfo.InvariantCulture));
+        Assert.Equal(-1, Convert.ToInt64(fields["OfflineTime"], CultureInfo.InvariantCulture));
+        Assert.Equal(-1, RoleAdditionBaseInfo.Parser.ParseFrom((byte[])fields["Base"]!).Offlinetime);
     }
 
     [Fact]

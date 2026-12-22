@@ -4,6 +4,7 @@ using Romsg;
 using Ro3Emu.Server.Accounts;
 using Ro3Emu.Server.Data;
 using Ro3Emu.Server.Game;
+using Ro3Emu.Server.Game.AiOps;
 using Ro3Emu.Server.Game.Ownership;
 
 namespace Ro3Emu.Server.Micro;
@@ -15,7 +16,7 @@ namespace Ro3Emu.Server.Micro;
 /// </summary>
 public sealed class UserDataService(SocialOwnerCache cache, OwnerRegistry owners, GameLoop loop, SessionRegistry sessions, GuildService guilds,
     TeamService teams, PersonalService personalCards, GuildStore guildStore, GameData data, TimeProvider clock, IOptions<ServerOptions> options,
-    CustomAvatarService avatars, ILogger<UserDataService> log) : IMicroService
+    CustomAvatarService avatars, AiPersona persona, ILogger<UserDataService> log) : IMicroService
 {
     // (inferred) Full profile replies use increasing versions, so a previous guild/online snapshot is replaceable.
     // The original per-field version allocation is not exported; this service already returns all requested roles.
@@ -123,8 +124,11 @@ public sealed class UserDataService(SocialOwnerCache cache, OwnerRegistry owners
         var guild = profile.Guild;
         var member = guild?.Members.GetValueOrDefault(role.Id);
         var personal = profile.PersonalGuild is { } blob ? DBRoleGuildInfo.Parser.ParseFrom(blob) : null;
+        // The AI persona is shown online while the channel is open (docs/systems/ai-ops.md, a fork addition): nobody plays
+        // it, and its head would always be greyed as offline (UI_Com_AvatarWidgetCtrl.SetOfflineState). (owner choice)
+        bool online = live != null || role.Id == persona.RoleId;
         // (inferred) After an unclean stop, use last login if no positive guild logout timestamp was persisted.
-        long offline = live != null ? -1L : (member?.OfflineTime is > 0 ? member.OfflineTime : role.LastLoginTime) * 1000;
+        long offline = online ? -1L : (member?.OfflineTime is > 0 ? member.OfflineTime : role.LastLoginTime) * 1000;
         var additional = new RoleAdditionBaseInfo
         {
             Career = live?.Career ?? role.Career, Gender = role.Sex, JobLevel = live?.JobLevel ?? 1, BornArea = role.Area,
@@ -152,7 +156,7 @@ public sealed class UserDataService(SocialOwnerCache cache, OwnerRegistry owners
             ["Base"] = additional.ToByteArray(),
             ["Name"] = role.Name,
             ["Level"] = live?.Level ?? role.Level,
-            ["Online"] = live != null,
+            ["Online"] = online,
             ["OfflineTime"] = offline,
             ["ClusterId"] = options.Value.ClusterId,
             ["GuildSnap"] = (guild == null ? new GuildSnapInfo() : guilds.Snapshot(guild)).ToByteArray(),
