@@ -35,6 +35,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Custom avatars: the picture names and limits the hooks and the server share (AvatarLibrary). -->
+    <Compile Include="..\Ro3Emu.ClientHooks\AvatarProtocol.cs" Link="AvatarProtocol.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- The shipped settings live in the exe; a launcher.json beside it still wins. -->
     <EmbeddedResource Include="$(LauncherConfigFile)" LogicalName="launcher.json" />
     <!-- The page (ui/index.html + app.css/js + assets), served to WebView2 from the exe. -->

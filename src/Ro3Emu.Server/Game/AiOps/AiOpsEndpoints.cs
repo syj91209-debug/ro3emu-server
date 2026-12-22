@@ -42,14 +42,17 @@ public static partial class AiOpsEndpoints
             Guarded(persona, () => ReplyAsync(context, persona, chat, roles, loop, log))).RequireOperator();
         // Grants items by mail, once per key:
         // POST /ro3emu/ai/mail {"role":123,"key":"ticket-42","title":"...","content":"...","items":[{"entry":1,"count":1}]}
-        app.MapPost("/ro3emu/ai/mail", (HttpContext context, AiPersona persona, MailService mail, ILogger<AiPersona> log) =>
-            Guarded(persona, () => MailAsync(context, persona, mail, log))).RequireOperator();
+        app.MapPost("/ro3emu/ai/mail", (HttpContext context, AiPersona persona, MailService mail, RoleStore roles,
+            SessionRegistry sessions, GameLoop loop, CharacterService character, ILogger<AiPersona> log) =>
+            Guarded(persona, () => MailAsync(context, persona, mail, roles, new LiveRoles(sessions, loop, character), log)))
+            .RequireOperator();
         // Grants Kafra Points to the role's account, once per key: POST /ro3emu/ai/points {"role":123,"key":"event-7","amount":500,"note":"..."}
         app.MapPost("/ro3emu/ai/points", (HttpContext context, AiPersona persona, RoleStore roles, KafraPointsService points,
             ILogger<AiPersona> log) => Guarded(persona, () => GrantPointsAsync(context, roles, points, log))).RequireOperator();
         // The Kafra Points of the role's account: GET /ro3emu/ai/points?role=123
         app.MapGet("/ro3emu/ai/points", (HttpContext context, AiPersona persona, RoleStore roles, KafraPointsService points) =>
             Guarded(persona, () => PointsAsync(context, roles, points))).RequireOperator();
+        MapBag(app);
     }
 
     private static Task<IResult> Guarded(AiPersona persona, Func<Task<IResult>> handle) =>
@@ -96,11 +99,13 @@ public static partial class AiOpsEndpoints
         return Results.Json(new { pushed });
     }
 
-    private static async Task<IResult> MailAsync(HttpContext context, AiPersona persona, MailService mail, ILogger log)
+    private static async Task<IResult> MailAsync(HttpContext context, AiPersona persona, MailService mail, RoleStore roles,
+        LiveRoles live, ILogger log)
     {
         var body = await ReadJsonAsync<MailRequest>(context);
         if (body == null) return Results.BadRequest("expected a JSON mail request");
         if (Refusal(body, persona.Options) is { } refusal) return Results.BadRequest(refusal);
+        if (await ExpRefusalAsync(body, persona.Options, roles, live) is { } overCap) return Results.BadRequest(overCap);
         var items = (body.Items ?? []).Select(i => new MailService.Attachment(i.Entry, i.Count)).ToList();
         try
         {
@@ -128,9 +133,21 @@ public static partial class AiOpsEndpoints
                 ? $"title must be 1 to {MaxTitleLength} characters"
             : body.Content?.Trim().Length > MaxMailTextLength ? $"content must be at most {MaxMailTextLength} characters"
             : items.Length > options.MaxMailItems ? $"at most {options.MaxMailItems} items"
-            : items.Any(i => i.Entry <= 0 || i.Count <= 0 || i.Count > options.MaxItemCount)
+            : items.Any(i => i.Entry <= 0 || i.Count <= 0 || i.Entry != ItemId.BaseExp && i.Count > options.MaxItemCount)
                 ? $"each item needs an entry and a count of 1 to {options.MaxItemCount}"
             : null;
+    }
+
+    /// <summary>Why the Base EXP of a grant (item 100) is over <see cref="AiOpsOptions.MaxExpPercent"/> of the role's
+    /// current level, or null: the live level while it is in the game, else the saved one.</summary>
+    private static async Task<string?> ExpRefusalAsync(MailRequest body, AiOpsOptions options, RoleStore roles, LiveRoles live)
+    {
+        long exp = (body.Items ?? []).Where(i => i.Entry == ItemId.BaseExp).Sum(i => (long)i.Count);
+        if (exp == 0) return null;
+        if (await roles.GetAsync(body.Role) is not { } role) return "unknown role";
+        int level = (await live.ReadAsync(role.Id, []))?.Level ?? role.Level;
+        long cap = ExpCap(live.Character.BaseExpNeed(level), options);
+        return exp <= cap ? null : $"at most {cap} Base EXP at level {level} ({options.MaxExpPercent}% of the level)";
     }
 
     private static async Task<IResult> GrantPointsAsync(HttpContext context, RoleStore roles, KafraPointsService points, ILogger log)

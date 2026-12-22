@@ -284,6 +284,9 @@ public sealed class ServerOptions
     /// <summary>The AI operator's in-game persona (Game/AiOps, docs/systems/ai-ops.md; a fork addition). Off by default.</summary>
     public Game.AiOps.AiOpsOptions AiOps { get; set; } = new();
 
+    /// <summary>Heads players give their roles on the web panel (docs/systems/custom-avatars.md; a fork addition). Off by default.</summary>
+    public Game.CustomAvatarOptions CustomAvatars { get; set; } = new();
+
     /// <summary>Database copies in DataDir/backups (DatabaseBackup).</summary>
     public BackupOptions Backup { get; set; } = new();
 

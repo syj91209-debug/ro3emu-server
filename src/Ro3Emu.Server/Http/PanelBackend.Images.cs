@@ -42,6 +42,9 @@ public sealed partial class PanelBackend
 
     private string ItemIcon(ItemConfig item) => Image("items", item.Icon);
 
+    /// <summary>A monster's or NPC's head (NPCConfig._kHeadIcon) when the export has it, for the custom avatar page.</summary>
+    internal string HeadIcon(string? file) => Image("monsters", file);
+
     /// <summary>An item's bag icon by id, for the admin tools' item search.</summary>
     internal string ItemIconOf(long item) => ItemConfig.Get(data, item) is { } row ? ItemIcon(row) : "";
 

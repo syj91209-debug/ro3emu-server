@@ -17,7 +17,8 @@ public sealed class SocialMessages(
     GuildHomeService guildHome,
     GuildHuntingService hunting,
     PersonalService personal,
-    SocialOutfitService socialOutfit) : IMessageModule
+    SocialOutfitService socialOutfit,
+    CustomAvatarService avatars) : IMessageModule
 {
     public void Map(MessageRoutes routes)
     {
@@ -180,5 +181,7 @@ public sealed class SocialMessages(
         routes.Map(ChatService.VoiceCapability, "chat", RouteAdmission.Role, chat.VoiceCapabilityAsync);
         routes.Map(ChatService.VoiceUpload, "chat", RouteAdmission.Role, chat.VoiceUploadAsync);
         routes.Map(ChatService.VoiceFetch, "chat", RouteAdmission.Role, chat.VoiceFetchAsync);
+        routes.Map(CustomAvatarService.State, "avatars", RouteAdmission.Role, avatars.HelloAsync);
+        routes.Map(CustomAvatarService.Fetch, "avatars", RouteAdmission.Role, avatars.FetchAsync);
     }
 }

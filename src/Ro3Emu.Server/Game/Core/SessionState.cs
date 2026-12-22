@@ -245,6 +245,13 @@ public sealed class SessionSocialState
     /// <summary>Voice clips and clip fetches this player may still send now (ChatService.Voice).</summary>
     internal RateBucket? VoiceClips { get; set; }
     internal RateBucket? VoiceFetches { get; set; }
+    /// <summary>The client hook said hello on 77090: it draws custom avatars (CustomAvatarService), so it is sent them.</summary>
+    public bool CustomAvatars { get; set; }
+    /// <summary>Custom avatar picture fetches (77092) this player may still make now.</summary>
+    internal RateBucket? AvatarFetches { get; set; }
+    /// <summary>The custom avatar entries the last state (77090) offered this client: its hooks add their config rows from
+    /// that state, so 5044 names no others (CustomAvatarService.StateOf).</summary>
+    internal IReadOnlyList<long> AvatarEntries { get; set; } = [];
     /// <summary>Emote favourites, unlocks and idle emote (5006, role blob "emoji_play"); EmojiService.</summary>
     public Romsg.DBEmojiPlayInfo? EmojiPlay { get; set; }
     /// <summary>Chat emoticons unlocked by items (5041, role blob "emoji_info"); EmojiService.</summary>

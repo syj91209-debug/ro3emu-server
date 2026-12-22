@@ -16,6 +16,9 @@ internal static class SocialComposition
         services.AddSingleton<EmojiService>();
         services.AddSingleton<PersonalService>();
         services.AddSingleton<SocialOutfitService>();
+        options.CustomAvatars.Validate(); // a bad value refuses the start
+        services.AddSingleton<CustomAvatarService>(); // custom avatars: their choices are loaded at start
+        services.AddHostedService(sp => sp.GetRequiredService<CustomAvatarService>());
         services.AddSingleton<AchievementService>();
         services.AddSingleton<TeamService>();
         services.AddSingleton<ICombatRule>(sp => sp.GetRequiredService<TeamService>());

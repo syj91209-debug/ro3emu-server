@@ -34,7 +34,8 @@ public sealed class AiOpsTests
         Assert.Contains(role, await FriendsAsync(host, persona));
         // Friends already: nothing to link.
         Assert.False(await host.Service<GameLoop>().InvokeAsync(() => host.Service<AiPersona>().BefriendAsync(role)));
-        Assert.Single(await host.Service<RoleStore>().ForAccountAsync(AiPersona.Account));
+        var made = Assert.Single(await host.Service<RoleStore>().ForAccountAsync(AiPersona.Account));
+        Assert.Equal((AiPersona.Sex, "卡普拉·米娅"), (made.Sex, made.Name));
     }
 
     [Fact]
@@ -120,6 +121,61 @@ public sealed class AiOpsTests
     }
 
     [Fact]
+    public async Task TheOperatorReadsARoleAndTakesFromItsBagAllOrNothingOncePerKey()
+    {
+        await using var host = await StartAsync();
+        await PersonaAsync(host);
+        using var ops = Operator.Client(host.Http);
+        long role;
+        await using (var player = await host.InWorldAsync("Trader"))
+        {
+            role = (long)player.Self!.Uuid;
+            (await ops.PostAsync("/ro3emu/gm?account=trader", new StringContent($"!item {Potion} 10"))).EnsureSuccessStatusCode();
+            var view = (await ops.GetFromJsonAsync<AiOpsEndpoints.RoleView>($"/ro3emu/ai/role?role={role}&items={Potion}"))!;
+            long held = view.Items![$"{Potion}"];
+            Assert.True(view.Online && held >= 10);
+            long levelExp = host.Service<CharacterService>().BaseExpNeed(view.Level);
+            Assert.Equal((levelExp, levelExp * 70 / 100), (view.LevelExp, view.MaxExp));
+            Task<HttpResponseMessage> TakeAsync(string key, long count, int entry = Potion) =>
+                ops.PostAsJsonAsync("/ro3emu/ai/take", new { role, key, items = new[] { new { entry, count } } });
+
+            var tooMany = (await (await TakeAsync("trade-1", held + 1)).Content.ReadFromJsonAsync<AiOpsEndpoints.TakeResult>())!;
+            Assert.Equal((false, "short", held), (tooMany.Taken, tooMany.Reason, tooMany.Held![$"{Potion}"]));
+            Assert.True((await (await TakeAsync("trade-2", 4)).Content.ReadFromJsonAsync<AiOpsEndpoints.TakeResult>())!.Taken);
+            Assert.Equal(HttpStatusCode.Conflict, (await TakeAsync("trade-2", 4)).StatusCode); // once per key
+            Assert.Equal(HttpStatusCode.BadRequest, (await TakeAsync("trade-3", 1, entry: ItemId.BaseExp)).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, (await TakeAsync("trade-4", 1, entry: 424242)).StatusCode);
+            view = (await ops.GetFromJsonAsync<AiOpsEndpoints.RoleView>($"/ro3emu/ai/role?role={role}&items={Potion}"))!;
+            Assert.Equal(held - 4, view.Items![$"{Potion}"]);
+        }
+        await EventuallyAsync(async () => !(await ops.GetFromJsonAsync<AiOpsEndpoints.RoleView>($"/ro3emu/ai/role?role={role}"))!.Online);
+        var offline = (await (await ops.PostAsJsonAsync("/ro3emu/ai/take",
+            new { role, key = "trade-5", items = new[] { new { entry = Potion, count = 1 } } }))
+            .Content.ReadFromJsonAsync<AiOpsEndpoints.TakeResult>())!;
+        Assert.Equal((false, "offline"), (offline.Taken, offline.Reason));
+        Assert.Null((await ops.GetFromJsonAsync<AiOpsEndpoints.RoleView>($"/ro3emu/ai/role?role={role}&items={Potion}"))!.Items);
+    }
+
+    [Fact]
+    public async Task ABaseExpGrantIsCappedAtItsShareOfTheRolesLevel()
+    {
+        await using var host = await StartAsync();
+        await PersonaAsync(host);
+        long role;
+        await using (var player = await host.InWorldAsync("Learner")) role = (long)player.Self!.Uuid;
+        using var ops = Operator.Client(host.Http);
+        int level = (await host.Service<RoleStore>().GetAsync(role))!.Level;
+        int cap = (int)(host.Service<CharacterService>().BaseExpNeed(level) * 70 / 100);
+        Assert.True(cap > 0);
+        Task<HttpResponseMessage> GrantAsync(string key, int count) => ops.PostAsJsonAsync("/ro3emu/ai/mail",
+            new { role, key, title = "Lesson", content = "", items = new[] { new { entry = ItemId.BaseExp, count } } });
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await GrantAsync("exp-1", cap + 1)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await GrantAsync("exp-2", cap)).StatusCode);
+        Assert.Equal([new MailService.Attachment(ItemId.BaseExp, cap)], Assert.Single(Letters(host, role)).Attachments);
+    }
+
+    [Fact]
     public async Task ThePersonaStandsAtTheLevelThatLetsPlayersWhisperIt()
     {
         string root = CopyOfSyntheticData();
@@ -140,6 +196,29 @@ public sealed class AiOpsTests
             Assert.Equal(FriendChatLevel, Assert.Single(await host.Service<RoleStore>().ForAccountAsync(AiPersona.Account)).Level);
         }
         finally { Directory.Delete(root, true); }
+    }
+
+    [Fact]
+    public async Task APersonaMadeEarlierBecomesTheFemaleNamedOneAtTheNextStart()
+    {
+        bool enabled = false;
+        string name = "卡普拉·米娅";
+        await using var host = await SyntheticHost.StartAsync(o => { o.AiOps.Enabled = enabled; o.AiOps.PersonaName = name; });
+        Assert.True(await host.Service<AccountStore>().EnsureBotAccountAsync(AiPersona.Account));
+        var old = await host.Service<RoleStore>().CreateAsync(AiPersona.Account, 1, "AI助手", 1, 1000, 0, 0, 0, 0, 0, 0);
+        Assert.NotNull(await host.Service<RoleStore>().CreateAsync("player-mia", 1, name, 1, 1000, 0, 0, 0, 0, 0, 0));
+
+        // The name is a player's: the persona keeps its own, but is female from now on.
+        enabled = true;
+        await host.RestartAsync();
+        Assert.Equal(old!.Id, await PersonaAsync(host));
+        var persona = Assert.Single(await host.Service<RoleStore>().ForAccountAsync(AiPersona.Account));
+        Assert.Equal((AiPersona.Sex, "AI助手"), (persona.Sex, persona.Name));
+
+        name = "卡普拉米娅";
+        await host.RestartAsync();
+        Assert.Equal(old.Id, await PersonaAsync(host));
+        Assert.Equal(name, Assert.Single(await host.Service<RoleStore>().ForAccountAsync(AiPersona.Account)).Name);
     }
 
     [Fact]

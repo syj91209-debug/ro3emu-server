@@ -23,7 +23,7 @@ public sealed partial class PanelSite
     /// <summary>The site's own pages: the first path segment of every route app.js draws.</summary>
     private static readonly HashSet<string> Pages = new(StringComparer.Ordinal)
     { "", "online", "rankings", "news", "login", "register", "account", "admin", "items", "monsters", "maps", "characters",
-        "database", "cards", "crafting", "classes", "skills", "pets", "mounts", "shops", "elements", "events", "mvps", "profiles", "guilds", "territory", "market", "shop" };
+        "database", "cards", "crafting", "classes", "skills", "pets", "mounts", "shops", "elements", "events", "mvps", "profiles", "guilds", "territory", "market", "shop", "avatar" };
 
     /// <summary>
     /// No inline script or style anywhere, so the policy allows only the site's own files. frame-ancestors and the
@@ -39,6 +39,7 @@ public sealed partial class PanelSite
     private readonly IPanelAdminTools _tools;
     private readonly IPanelOperations _ops;
     private readonly IPanelUpdates _updates;
+    private readonly IPanelAvatars _avatars;
     private readonly TimeProvider _clock;
     private readonly ILogger<PanelSite> _log;
     private readonly PanelSessions _sessions;
@@ -48,13 +49,14 @@ public sealed partial class PanelSite
     private readonly Route[] _routes;
 
     public PanelSite(PanelOptions options, IPanelBackend backend, IPanelAdminTools tools, IPanelOperations ops, IPanelUpdates updates,
-        TimeProvider clock, ILogger<PanelSite> log)
+        IPanelAvatars avatars, TimeProvider clock, ILogger<PanelSite> log)
     {
         _options = options;
         _backend = backend;
         _tools = tools;
         _ops = ops;
         _updates = updates;
+        _avatars = avatars;
         _clock = clock;
         _log = log;
         _sessions = new PanelSessions(clock, TimeSpan.FromHours(Math.Max(1, options.SessionHours)));
@@ -62,7 +64,7 @@ public sealed partial class PanelSite
         _clients = new ClientAddresses(options.TrustedProxies);
         _routes = [.. PublicRoutes(), .. PlayerRoutes(), .. AdminRoutes(), .. ToolRoutes(), .. DatabaseRoutes(), .. CharacterRoutes(),
             .. SecurityRoutes(), .. StaffRoutes(), .. ReportRoutes(), .. CharacterActionRoutes(), .. ServerRoutes(), .. UpdateRoutes(), .. PlayerPageRoutes(), .. WikiRoutes(),
-            .. SuspicionRoutes(), .. KafraPointRoutes(), .. KafraShopRoutes(), .. KafraCheckInRoutes()];
+            .. SuspicionRoutes(), .. KafraPointRoutes(), .. KafraShopRoutes(), .. KafraCheckInRoutes(), .. AvatarRoutes()];
     }
 
     /// <summary>
@@ -344,16 +346,19 @@ public sealed partial class PanelSite
         });
 
     /// <summary>The request's JSON body, or null when it is missing, too large or not the expected shape.</summary>
-    private static async Task<T?> BodyAsync<T>(Call call) where T : class
+    private static Task<T?> BodyAsync<T>(Call call) where T : class => BodyAsync<T>(call, MaxBody);
+
+    /// <summary><see cref="BodyAsync{T}(Call)"/> for a body of at most <paramref name="limit"/> bytes.</summary>
+    private static async Task<T?> BodyAsync<T>(Call call, int limit) where T : class
     {
         var request = call.Context.Request;
-        if (request.ContentLength > MaxBody) return null;
+        if (request.ContentLength > limit) return null;
         using var buffer = new MemoryStream();
         byte[] chunk = new byte[4096];
         int read;
         while ((read = await request.Body.ReadAsync(chunk, call.Context.RequestAborted)) > 0)
         {
-            if (buffer.Length + read > MaxBody) return null;
+            if (buffer.Length + read > limit) return null;
             buffer.Write(chunk, 0, read);
         }
         try { return JsonSerializer.Deserialize<T>(buffer.GetBuffer().AsSpan(0, (int)buffer.Length), Json); }
