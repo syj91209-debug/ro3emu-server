@@ -52,6 +52,8 @@ namespace Ro3Emu.ClientHooks
         {
             _originalLoad?.Obf_HuA(code);
             PointPrices.Relabel();
+            try { LimitedPetPool.Relabel(_global?.Obf_RuA<Obf_R.Obf_ff>("LanguageKV")); }
+            catch (Exception e) { Debug.LogWarning("[Ro3Emu.LimitedPet] " + e.GetType().Name + ": " + e.Message); }
             try { Swap(); }
             catch (Exception e) { Debug.LogWarning("[Ro3Emu.AfkExpLabels] " + e.GetType().Name + ": " + e.Message); }
         }

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace Ro3Emu.Server.Data.Config;
 
@@ -12,9 +13,12 @@ namespace Ro3Emu.Server.Data.Config;
 /// tail, once per character like its other rows.</item>
 /// <item>The treasure draw's red group 202 also holds a Starlight Stone, as likely as all its red scrolls together (28).
 /// It has no other source.</item>
+/// <item>The Limited-Time Pool (PetIncubationSlotConfig 10008, draw 109) names pet 33401 as its boosted pet but the
+/// client's draw groups do not hold it. It is 30% of the pool's gold pets (<see cref="LimitedPoolWeights"/>); the client
+/// hook for it is Ro3Emu.ClientHooks.LimitedPetPool.</item>
 /// </list>
-/// Added to a complete client export only: a synthetic data set keeps exactly its own rows. An id the client's table
-/// already uses keeps the client's row.
+/// Changed in a complete client export only: a synthetic data set keeps exactly its own rows. An added id the client's
+/// table already uses keeps the client's row.
 /// </summary>
 internal static class AddedRows
 {
@@ -23,18 +27,40 @@ internal static class AddedRows
 
     private const int StarlightStone = 1250718, Contribution = 500, GuildShopClass = 260;
 
+    /// <summary>PetIncubationSlotConfig 10008 _iUpPetID, and the DrawPoolConfig row that puts it into the pool.</summary>
+    internal const int LimitedPet = 33401, LimitedPetRow = 1718;
+
+    /// <summary>
+    /// The weights of the client's gold rows in draw 109 (groups 25 and 26, 1500 of 100000 together), lowered by 30% to
+    /// make room for the boosted pet's 450: a hatch is as likely to be gold as before.
+    /// </summary>
+    private static readonly (string Row, int Weight)[] LimitedPoolWeights = [("1701", 105), ("1705", 52), ("1709", 893)];
+
     internal static void AddTo(string table, Dictionary<string, JsonElement> rows)
     {
         string? added = table switch
         {
             "ShopCommodityConfig" => $"[{string.Join(',', Commodities())}]",
-            "DrawPoolConfig" => $$"""[{"_iID":20308,"_iGroupID":202,"_iWeight":28,"_kItem":[[2,{{StarlightStone}},1]]}]""",
+            "DrawPoolConfig" => $"[{PoolRow(20308, 202, 28, 2, StarlightStone)},{PoolRow(LimitedPetRow, 25, 450, 1, LimitedPet)}]",
             _ => null,
         };
         if (added == null) return;
         var doc = JsonDocument.Parse(added); // lives as long as the table, like the table's own document
         JsonFields.Register(doc);
         foreach (var row in doc.RootElement.EnumerateArray()) rows.TryAdd(row.GetProperty("_iID").ToString(), row);
+        if (table == "DrawPoolConfig") foreach (var (row, weight) in LimitedPoolWeights) Reweigh(rows, row, weight);
+    }
+
+    private static string PoolRow(int id, int group, int weight, int type, int item) =>
+        $$"""{"_iID":{{id}},"_iGroupID":{{group}},"_iWeight":{{weight}},"_kItem":[[{{type}},{{item}},1]]}""";
+
+    private static void Reweigh(Dictionary<string, JsonElement> rows, string id, int weight)
+    {
+        if (!rows.TryGetValue(id, out var row) || JsonObject.Create(row) is not { } changed) return;
+        changed["_iWeight"] = weight;
+        var doc = JsonDocument.Parse(changed.ToJsonString());
+        JsonFields.Register(doc);
+        rows[id] = doc.RootElement;
     }
 
     private static IEnumerable<string> Commodities() =>
