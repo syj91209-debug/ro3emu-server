@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -16,6 +17,9 @@ namespace Ro3Emu.Server.Data.Config;
 /// <item>The Limited-Time Pool (PetIncubationSlotConfig 10008, draw 109) names pet 33401 as its boosted pet but the
 /// client's draw groups do not hold it. It is 30% of the pool's gold pets (<see cref="LimitedPoolWeights"/>); the client
 /// hook for it is Ro3Emu.ClientHooks.LimitedPetPool.</item>
+/// <item>The title ranks (TitleConfig 1-21) carry HP, ATK and MATK (<see cref="TitleAttributes"/>): the client's own _kAttr
+/// names the three with 0 in every row, as the system never opened. The client hook is
+/// Ro3Emu.ClientHooks.TitleAttributes.</item>
 /// </list>
 /// Changed in a complete client export only: a synthetic data set keeps exactly its own rows. An added id the client's
 /// table already uses keeps the client's row.
@@ -36,8 +40,25 @@ internal static class AddedRows
     /// </summary>
     private static readonly (string Row, int Weight)[] LimitedPoolWeights = [("1701", 105), ("1705", 52), ("1709", 893)];
 
+    /// <summary>The number of title ranks that carry attributes, all of the client's table.</summary>
+    internal const int TitleRanks = 21;
+
+    // AttributeId.MaxHp, Atk and Matk; the data layer does not reference the game's constants (CodeShapeTests).
+    private const int MaxHp = 101, Atk = 103, Matk = 104;
+
+    /// <summary>
+    /// TitleConfig._kAttr of a rank, its whole bonus (the previous rank's is replaced): 8 ATK and MATK and 200 HP per rank
+    /// from the second on, and a token 2 and 50 for the first, which asks for nothing.
+    /// </summary>
+    internal static (int Id, int Value)[] TitleAttributes(int rank)
+    {
+        int attack = rank == 1 ? 2 : 8 * (rank - 1);
+        return [(MaxHp, 25 * attack), (Atk, attack), (Matk, attack)];
+    }
+
     internal static void AddTo(string table, Dictionary<string, JsonElement> rows)
     {
+        if (table == "TitleConfig") SetTitleAttributes(rows);
         string? added = table switch
         {
             "ShopCommodityConfig" => $"[{string.Join(',', Commodities())}]",
@@ -48,16 +69,24 @@ internal static class AddedRows
         var doc = JsonDocument.Parse(added); // lives as long as the table, like the table's own document
         JsonFields.Register(doc);
         foreach (var row in doc.RootElement.EnumerateArray()) rows.TryAdd(row.GetProperty("_iID").ToString(), row);
-        if (table == "DrawPoolConfig") foreach (var (row, weight) in LimitedPoolWeights) Reweigh(rows, row, weight);
+        if (table == "DrawPoolConfig") foreach (var (row, weight) in LimitedPoolWeights) Change(rows, row, "_iWeight", weight);
+    }
+
+    private static void SetTitleAttributes(Dictionary<string, JsonElement> rows)
+    {
+        for (int rank = 1; rank <= TitleRanks; rank++)
+            Change(rows, rank.ToString(CultureInfo.InvariantCulture), "_kAttr",
+                new JsonArray([.. TitleAttributes(rank).Select(a => new JsonArray(a.Id, a.Value))]));
     }
 
     private static string PoolRow(int id, int group, int weight, int type, int item) =>
         $$"""{"_iID":{{id}},"_iGroupID":{{group}},"_iWeight":{{weight}},"_kItem":[[{{type}},{{item}},1]]}""";
 
-    private static void Reweigh(Dictionary<string, JsonElement> rows, string id, int weight)
+    /// <summary>One field of a client row; a row the table lacks is not made.</summary>
+    private static void Change(Dictionary<string, JsonElement> rows, string id, string field, JsonNode value)
     {
         if (!rows.TryGetValue(id, out var row) || JsonObject.Create(row) is not { } changed) return;
-        changed["_iWeight"] = weight;
+        changed[field] = value;
         var doc = JsonDocument.Parse(changed.ToJsonString());
         JsonFields.Register(doc);
         rows[id] = doc.RootElement;

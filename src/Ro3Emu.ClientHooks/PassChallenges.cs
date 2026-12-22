@@ -158,6 +158,8 @@ namespace Ro3Emu.ClientHooks
             catch (Exception e) { Debug.LogWarning("[Ro3Emu.Starlight] " + e.GetType().Name + ": " + e.Message); }
             try { LimitedPetPool.Inject(dbm, _global.Obf_RuA<Obf_R.Obf_ff>("LanguageKV")); }
             catch (Exception e) { Debug.LogWarning("[Ro3Emu.LimitedPet] " + e.GetType().Name + ": " + e.Message); }
+            try { TitleAttributes.Inject(dbm); }
+            catch (Exception e) { Debug.LogWarning("[Ro3Emu.TitleAttributes] " + e.GetType().Name + ": " + e.Message); }
             var tasks = Values(dbm, "m_kCFG_TaskConfig");
             var activities = Values(dbm, "m_kCFG_NewActivityConfig");
             var types = Values(dbm, "m_kCFG_TypeConfig");

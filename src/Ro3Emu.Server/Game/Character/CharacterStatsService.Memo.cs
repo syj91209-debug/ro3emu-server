@@ -49,7 +49,7 @@ public sealed partial class CharacterStatsService
         s.Items, s.Profile.EquipLevels, s.Profile.Emblems, s.Profile.Totems, s.Profile.Paragon, s.Profile.CareerSpecial,
         s.Profile.MountState, s.Pets, s.Mounts, s.Season.SeasonTalent, s.Season.SeasonRefine, s.Season.LifeJob,
         s.Season.LifeRuntime, s.SeasonState, s.TalentProcBuffs, s.GmAttributes, s.Tasks, s.Guild, s.Instances.Tower,
-        s.Instances.TimedBattle, s.Activities.NewActivities,
+        s.Instances.TimedBattle, s.Activities.NewActivities, s.Profile.TitleInfo,
     ];
 
     private (long Method, object? Levels) GuildTechKey(GameSession s) => character.GuildTechKey?.Invoke(s) ?? default;
@@ -65,7 +65,7 @@ public sealed partial class CharacterStatsService
         && ReferenceEquals(inputs[14], s.TalentProcBuffs) && ReferenceEquals(inputs[15], s.GmAttributes)
         && ReferenceEquals(inputs[16], s.Tasks) && ReferenceEquals(inputs[17], s.Guild)
         && ReferenceEquals(inputs[18], s.Instances.Tower) && ReferenceEquals(inputs[19], s.Instances.TimedBattle)
-        && ReferenceEquals(inputs[20], s.Activities.NewActivities);
+        && ReferenceEquals(inputs[20], s.Activities.NewActivities) && ReferenceEquals(inputs[21], s.Profile.TitleInfo);
 
     /// <summary>Learned and granted skill levels (passives, job resonance, talent and function conditions). Both
     /// dictionaries are copied in place on commit (CharacterService.CopyProgress, SkillService.CopySkills).</summary>

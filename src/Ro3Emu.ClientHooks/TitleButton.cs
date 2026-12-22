@@ -16,13 +16,24 @@ namespace Ro3Emu.ClientHooks
     /// hiding the attributes widget, and a second click switches back. The widget's own request lock
     /// (lc_dal_title.pbLocked, cleared only by its upgrade animation) is reset on each click, so a refused request does not
     /// lock it for the session. UI_Sys_RoleWindowCtrl.OnClose is wrapped to return the widget with the window.
+    /// The widget is wider than the window (its cards and list span 1500 units, the window 610), so while it is shown the
+    /// window's title bar, with its text and close button, is moved to the top of the widget's own panel (Layout).
     /// </summary>
     public static class TitleButton
     {
         private const string Window = "UI_Sys_RoleWindow(Clone)";
         private const string CloneName = "Ro3Emu_Title_Btn";
         private const string WidgetName = "UI_Sys_Role_TitleWidget(Clone)", AttributesName = "UI_Sys_RoleAttributesWidget(Clone)";
-        private const string BackdropName = "Ro3Emu_Title_Backdrop";
+        private const string BackdropName = "Ro3Emu_Title_Backdrop", HeaderName = "RTransform_Title";
+
+        /// <summary>
+        /// The panel behind the widget, in units from the widget's centre: what UI_Sys_Role_TitleWidget draws (its list
+        /// from x -671, its cards to 823, y -459 to 373) with a margin, and above it the window's 64-unit title bar. The
+        /// window's own frame (610 x 712, the same centre) lies inside it.
+        /// </summary>
+        private static readonly Rect Panel = new Rect(-700, -475, 1550, 930);
+        private static RectTransform _header;
+        private static Vector2 _headerPosition, _headerSize;
         private static Obf_R.Obf_ff _global, _dal, _window, _title;
         private static Obf_R.Obf_Ef _close;
         private static bool _titleShown;
@@ -84,6 +95,7 @@ namespace Ro3Emu.ClientHooks
             _title = null;
             _window = null;
             _titleShown = false;
+            RestoreHeader();
             _close?.Obf_HuA(self);
         }
 
@@ -143,26 +155,80 @@ namespace Ro3Emu.ClientHooks
 
         /// <summary>
         /// The widget was drawn for the mobile role panel's own background: here it would lie see-through over the
-        /// attributes, so it gets a parchment backdrop (first child, the widget's whole rect) and the attributes are hidden.
+        /// attributes, so it gets a parchment backdrop (its first child) and the attributes are hidden.
         /// </summary>
         private static void Backdrop(Transform[] all)
         {
-            var widget = all.FirstOrDefault(t => t.name == WidgetName);
+            var widget = all.FirstOrDefault(t => t.name == WidgetName) as RectTransform;
             var attributes = all.FirstOrDefault(t => t.name == AttributesName);
             bool shown = widget != null && widget.gameObject.activeInHierarchy;
             if (attributes != null && attributes.gameObject.activeSelf == shown) attributes.gameObject.SetActive(!shown);
-            if (widget == null || widget.Find(BackdropName) != null) return;
+            if (!shown) { RestoreHeader(); return; }
+            if (widget.Find(BackdropName) == null) AddBackdrop(widget);
+            Layout(widget, all.FirstOrDefault(t => t.name == HeaderName) as RectTransform);
+        }
+
+        private static void AddBackdrop(RectTransform widget)
+        {
             var backdrop = new GameObject(BackdropName, typeof(RectTransform), typeof(Image));
             var rect = (RectTransform)backdrop.transform;
             rect.SetParent(widget, false);
             rect.SetAsFirstSibling();
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.one;
-            rect.offsetMin = new Vector2(-12, -12);
-            rect.offsetMax = new Vector2(12, 12);
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = Panel.center;
+            rect.sizeDelta = Panel.size;
             var image = backdrop.GetComponent<Image>();
             image.color = new Color(0.93f, 0.89f, 0.80f, 0.98f);
             image.raycastTarget = false;
+        }
+
+        /// <summary>
+        /// Puts the title bar on the panel's top edge, at the panel's width: its text and close button are anchored to its
+        /// ends and follow. Both move together to keep the panel, and so the close button, inside the screen wherever the
+        /// window was dragged.
+        /// </summary>
+        private static void Layout(RectTransform widget, RectTransform header)
+        {
+            var shift = IntoScreen(widget.parent);
+            if (widget.anchoredPosition != shift) widget.anchoredPosition = shift;
+            if (header == null || !(header.parent is RectTransform window)) return;
+            if (header != _header)
+            {
+                RestoreHeader();
+                _header = header;
+                _headerPosition = header.anchoredPosition;
+                _headerSize = header.sizeDelta;
+            }
+            // Anchored to the window's top edge over its whole width, pivot at the top middle (UI_Sys_RoleWindow).
+            var position = shift + new Vector2(Panel.center.x, Panel.yMax - window.rect.height / 2);
+            var size = new Vector2(Panel.width - window.rect.width, _headerSize.y);
+            if (header.anchoredPosition != position) header.anchoredPosition = position;
+            if (header.sizeDelta != size) header.sizeDelta = size;
+        }
+
+        /// <summary>How far the panel must move from the window's centre to lie inside the screen.</summary>
+        private static Vector2 IntoScreen(Transform window)
+        {
+            var canvas = window.GetComponentInParent<Canvas>();
+            if (canvas == null || !(canvas.rootCanvas.transform is RectTransform screen)) return Vector2.zero;
+            Vector2 centre = screen.InverseTransformPoint(window.position);
+            var area = screen.rect;
+            return new Vector2(Inside(centre.x, area.xMin - Panel.xMin, area.xMax - Panel.xMax),
+                Inside(centre.y, area.yMin - Panel.yMin, area.yMax - Panel.yMax));
+        }
+
+        /// <summary>The step from <paramref name="at"/> into the range; a range too small for the panel keeps its upper end,
+        /// where the close button is.</summary>
+        private static float Inside(float at, float min, float max) => Mathf.Min(Mathf.Max(at, min), max) - at;
+
+        private static void RestoreHeader()
+        {
+            if (_header != null)
+            {
+                _header.anchoredPosition = _headerPosition;
+                _header.sizeDelta = _headerSize;
+            }
+            _header = null;
         }
 
         private static void SetActive(object widget, bool active)
