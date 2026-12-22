@@ -101,12 +101,19 @@ tests use per-host in-memory fixture rows for those routed requests, without mod
 
 31404 strengthen and 31405 refine modify **grid levels**, leaving item rolls/rating intact; refine-dependent
 stunt bonuses recompute from the current grid. 31400 equip/unequip and 31413 plans move existing GUIDs, with the
-same saved rolls. 31415 enchant adds/replaces only its enchantment map. 31327 dismantle and automatic loot
-dismantling count actual entries/stunts for `EquipReturnConfig`, retaining the client's ItemConfig fallback.
+same saved rolls. 31415 enchant adds/replaces only its enchantment map (slot rules below). 31327 dismantle and
+automatic loot dismantling count actual entries/stunts for `EquipReturnConfig`, retaining the client's ItemConfig fallback.
 Dismantling prunes the removed GUID from saved plans. Protection/binding and negative/recovery paths remain intact.
 Taking off gear with 31400 checks the item's `BackpackConfig._iTabCapacity` before moving it, as the client's
 `LC_EquipmentHelper.IsEquipBagFull` does (its `TakeOffEquip` sends 31400 unchecked; the refusal code is **(inferred)**). If there is no slot,
 the reply reports `BagFull` without changing the equipped grid or the saved plan.
+
+**Enchant slots** (`EnchantService.Replacement`, **(inferred)**): a scroll of a group already on the piece
+(`Enchantment._iEquipGroup`) replaces that enchant whatever its quality. Another group opens a free slot
+(`ItemConfig._iEnchantSlot`) at the chance `PublicParamConfig.EnchantOpenSlot` gives for the number of installed
+enchants: the first is certain, each later one 20%. When the roll fails or no slot is left, the scroll replaces one
+installed enchant, each equally likely. No client Lua reads `EnchantOpenSlot`; the client's own text (121006, 121007)
+says a scroll "has a chance to open a new slot or replace an existing enchant".
 
 Automatic entry-count filters are exact matches: `re/clientB/lua-src/Logic/Composition/LC_CompositionHelper.lua:328-350`
 requires appraised gear and compares `#kEntryList` to the selected option. `DecomposeConditionConfig[4]` maps to

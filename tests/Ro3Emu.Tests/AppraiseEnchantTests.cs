@@ -423,6 +423,7 @@ public sealed class AppraiseEnchantTests : IAsyncLifetime
     public async Task FullSlotsEvictOneAndSameIdRerollKeepsCapacity()
     {
         await using var alice = await InWorld("Alice");
+        Service<EnchantService>().OpenRoll = _ => 0; // every free slot opens
         await OpenEnchant();
         var gear = await Give(Gear);
         await Gm("alice", "!item 2 70000");
@@ -447,6 +448,33 @@ public sealed class AppraiseEnchantTests : IAsyncLifetime
             m => m.PackInfo.GetValueOrDefault(2)?.Inc?.Items.GetValueOrDefault(gear.Guid)?.Inc?.Enchantment.GetValueOrDefault(1011205)?.Inc != null);
         Assert.True(reroll.PackInfo[2].Inc.Items[gear.Guid].Inc.Enchantment[1011205].Inc.GetTime > time);
         Assert.Equal(10000, Session().Progress!.Currency[2]);
+    }
+
+    /// <summary>EnchantOpenSlot: the first slot is certain, a later one opens below 2000 of 10000, else one is replaced.</summary>
+    [ClientDataFact]
+    public async Task ALaterSlotOpensAtItsChanceOrTheScrollReplacesAnEnchant()
+    {
+        await using var alice = await InWorld("Alice");
+        await OpenEnchant();
+        var service = Service<EnchantService>();
+        var gear = await Give(Gear);
+        await Gm("alice", "!item 2 50000");
+
+        service.OpenRoll = bound => bound - 1; // the worst roll
+        await Use(1011201);
+        Assert.Equal([1011201], Installed()); // an empty piece always takes the first one
+        service.OpenRoll = _ => 2000;
+        await Use(1011202);
+        Assert.Equal([1011202], Installed()); // not opened: the only enchant was replaced
+        service.OpenRoll = _ => 1999;
+        await Use(1011203);
+        Assert.Equal([1011202, 1011203], Installed());
+        service.OpenRoll = _ => throw new InvalidOperationException("the same group never rolls for a slot");
+        await Use(1011302);
+        Assert.Equal([1011203, 1011302], Installed());
+
+        async Task Use(int entry) => Assert.Equal(0, (await Apply(alice, gear.Guid, (await Give(entry)).Guid)).Result);
+        int[] Installed() => [.. Live(gear.Guid).Enchantments.Keys.Order()];
     }
 
     [ClientDataTheory]
