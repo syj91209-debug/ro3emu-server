@@ -36,6 +36,7 @@ namespace Ro3Emu.ClientHooks
     /// <item>The market gets Buy tabs for totem skill books, Divine Totems and materials (TradeTabs, injected with PassChallenges).</item>
     /// <item>Custom avatars: the head outfit 990001 and the pictures drawn for it (CustomAvatars, its row injected with PassChallenges).</item>
     /// <item>The six looks this build switches off are in the wardrobe, with icons (ReopenedLooks, injected with PassChallenges).</item>
+    /// <item>The Limited-Time Pool's Hatching Notes list its boosted pet at 30% (LimitedPetPool, injected with PassChallenges).</item>
     /// <item>The Lua info logs that cost frames in Auto-Battle are off (LuaLogs).</item>
     /// <item>Skill displacements keep m_kMovement's position in sync with LC_PerformEffect_Agent so the next skill does not snap back (SkillMoveSync).</item>
     /// <item>LC_TriggerAreaManager_AreaData compares areaId, reason and callback object in addition to mapId so multi-area maps do not drop cutscene triggers (TriggerAreaFix).</item>

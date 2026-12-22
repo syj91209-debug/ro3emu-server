@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Romsg;
 using Ro3Emu.Bot;
 using Ro3Emu.Server.Accounts;
@@ -9,7 +10,8 @@ namespace Ro3Emu.Tests;
 
 /// <summary>
 /// The rows this server adds to the client's tables (AddedRows, owner's decision of 2026-12-22): the Starlight Shop
-/// sells the Phoenix suit piece by piece and two mounts, the guild shop two vouchers, the treasure draw the stone.
+/// sells the Phoenix suit piece by piece and two mounts, the guild shop two vouchers, the treasure draw the stone,
+/// and the Limited-Time Pool hatches its boosted pet.
 /// </summary>
 public sealed class StarlightShopTests : IAsyncLifetime
 {
@@ -104,5 +106,24 @@ public sealed class StarlightShopTests : IAsyncLifetime
         Assert.Equal(28, GameData.Int(stone, "_iWeight"));
         Assert.Equal(56, red.Sum(r => GameData.Int(r, "_iWeight")));
         Assert.Equal(8, data.Table("ShopCommodityConfig").Values.Count(r => GameData.Int(r, "_iClassID") == AddedRows.StarlightClass));
+    }
+
+    [ClientDataFact]
+    public void TheLimitedPoolsBoostedPetIsThirtyPercentOfItsGoldPetsAndGoldStaysAsRare()
+    {
+        var data = _server.Service<GameData>();
+        var slot = data.Row("PetIncubationSlotConfig", 10008)!.Value;
+        var draw = data.Row("DrawConfig", slot.GetProperty("_kDrawIds")[1].GetInt64())!.Value;
+        JsonElement[] Rows(string groups)
+        {
+            var ids = draw.GetProperty(groups).EnumerateArray().Select(g => g.GetInt64()).ToHashSet();
+            return [.. data.Table("DrawPoolConfig").Values.Where(r => ids.Contains(GameData.Int(r, "_iGroupID")))];
+        }
+        static long Weight(IEnumerable<JsonElement> rows) => rows.Sum(r => GameData.Int(r, "_iWeight"));
+
+        var gold = Rows("_kGuaranteedBanner"); // the 60th hatch rolls these alone, so it gives the same share
+        var boosted = Assert.Single(gold, r => r.GetProperty("_kItem")[0][1].GetInt64() == GameData.Int(slot, "_iUpPetID"));
+        Assert.Equal(1, boosted.GetProperty("_kItem").GetArrayLength());
+        Assert.Equal((450L, 1500L, 100000L), (GameData.Int(boosted, "_iWeight"), Weight(gold), Weight(Rows("_kSubBanner"))));
     }
 }
