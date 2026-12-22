@@ -299,6 +299,8 @@ public sealed partial class WardrobeService
     /// allLightUpAppearances, and never checks the suit id (UI_Sys_WardrobePanelCtrl.lua:1724-1740); the shop checks
     /// only the suit id. The shop previews GetSuitPieces, else _kAppearanceParts (UI_Sys_AppearanceShopWidgetCtrl.lua
     /// :2255-2310). Every commodity's _kAppearanceParts equals its suit's pieces in the export; both are unlocked.</item>
+    /// <item>Except in the Starlight Shop (<paramref name="wholeSuit"/> false), which prices each piece of a suit on its
+    /// own: only the look named is unlocked (fork addition, AddedRows).</item>
     /// <item>The bonus is _iAppearanceAwardId, a MultiverseGroupConfig id the shop previews with GetSeasonAwardList
     /// (UI_Sys_AppearanceShopWidgetCtrl.lua:2002-2066) and the wardrobe shows as a lit look's giveaway
     /// (WardRobeConfig._iGiftAward, UI_Sys_WardrobePanelCtrl.lua:5564-5575). Unresolvable: 2324, nothing charged.</item>
@@ -308,13 +310,13 @@ public sealed partial class WardrobeService
     /// </summary>
     internal async Task<int> BuyFromShopLockedAsync(GameSession session, int appearanceId, IReadOnlyList<int> parts,
         IReadOnlyList<(int Entry, long Count)> cost, AwardPlan bonus, Action<RoleItemPlanBuilder> persistShop,
-        Action committedShop, object shopOutcome)
+        Action committedShop, object shopOutcome, bool wholeSuit = true)
     {
         if (session.Profile.Wardrobe == null) return ErrorCodes.FeatureUnavailable;
         await RefreshExpiredAsync(session);
         var current = session.Profile.Wardrobe!;
         var looks = new List<int> { appearanceId };
-        looks.AddRange(parts.Concat(SuitPieces(appearanceId)).Where(id => id != appearanceId).Distinct());
+        if (wholeSuit) looks.AddRange(parts.Concat(SuitPieces(appearanceId)).Where(id => id != appearanceId).Distinct());
         foreach (int id in looks)
         {
             if (Row(id) is not { } row || GameData.Int(row, "_iType") is < 1 or > MaxSlot) return ErrorCodes.ShopAppearanceMissing;

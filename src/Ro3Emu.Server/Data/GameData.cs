@@ -54,7 +54,7 @@ public sealed partial class GameData(IOptions<ServerOptions> options, ILogger<Ga
 
     // The rows reference one document per table, which lives as long as the table (never disposed: its buffers are
     // ordinary GC memory then). Cloning every row made one document per row: ~2x the heap for the same data.
-    private static Dictionary<string, JsonElement> LoadConfig(string path)
+    private Dictionary<string, JsonElement> LoadConfig(string path)
     {
         var table = new Dictionary<string, JsonElement>();
         var doc = JsonDocument.Parse(File.ReadAllBytes(path));
@@ -64,6 +64,7 @@ public sealed partial class GameData(IOptions<ServerOptions> options, ILogger<Ga
         else if (doc.RootElement.ValueKind == JsonValueKind.Array)
             foreach (var (row, i) in doc.RootElement.EnumerateArray().Select((r, i) => (r, i)))
                 table[row.ValueKind == JsonValueKind.Object && row.TryGetProperty("_iID", out var rid) ? rid.ToString() : (i + 1).ToString()] = row;
+        if (File.Exists(Path.Combine(Root, ExportManifest))) Config.AddedRows.AddTo(Path.GetFileNameWithoutExtension(path), table);
         return table;
     }
 

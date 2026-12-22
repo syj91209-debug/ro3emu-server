@@ -1161,9 +1161,10 @@ public sealed class OpenContentOptions
     /// Ro3Emu.ClientHooks.TitleButton). Shells without a working panel (Academy 34...) stay closed so the menu shows no dead
     /// buttons; a function joins this list together with its backend. Novice Challenge (90, activity 112) is left out
     /// (owner, 2026-10-11): its 15 random event texts are "Event Text..."/"Option A" filler and the first node's
-    /// dialogues 9901-9904 do not exist, so the original never finished it.
+    /// dialogues 9901-9904 do not exist, so the original never finished it. 70511 is the Starlight Shop (level 999), which
+    /// has goods since the owner's decision of 2026-12-22 (Data.Config.AddedRows).
     /// </summary>
-    public long[] Functions { get; set; } = [7201, 70122, 41, 1000000, 96, 69, 14];
+    public long[] Functions { get; set; } = [7201, 70122, 41, 1000000, 96, 69, 14, 70511];
 
     /// <summary>
     /// NewActivityConfig rows whose own open condition is a level the cap never reaches (e.g. 112 Novice Challenge).

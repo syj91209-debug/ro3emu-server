@@ -229,7 +229,8 @@ public sealed partial class ShopService
                 own.Received.Remove(orderId);
                 tx.RoleBlob(session.Role.Id, "gifts", JsonSerializer.SerializeToUtf8Bytes(own));
             },
-            committedShop: () => { }, shopOutcome: new { Gift = order.OrderId, Sender = order.SenderId, Appearance = order.AppearanceId });
+            committedShop: () => { }, shopOutcome: new { Gift = order.OrderId, Sender = order.SenderId, Appearance = order.AppearanceId },
+            wholeSuit: WholeSuit(row));
         if (code != 0) return code;
 
         var sender = LoadGifts(order.SenderId);

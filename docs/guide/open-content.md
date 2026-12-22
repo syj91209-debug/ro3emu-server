@@ -16,7 +16,7 @@ content open turns it on:
 | Area | Original rule | With OpenContent | Where |
 |---|---|---|---|
 | Playbook | 5021 playbook from the options/DB, `!season` switches it | stays 101, the only playbook with its own content; `!season` and `!seasonnext` refuse | `GmCommands` |
-| Functions the original never opened (base level 999/9999) | closed | `Functions` are open: 7201 Realm War map, 70122 Totem Shop, 41 Feedback (panel from `ClientHooks.FeedbackButton`, backend `FeedbackService`, [feedback.md](feedback.md)), 69 Season page (level 50 until the 20 Oct 2026 client closed it at level 9999; it opens at `SeasonLevel`, 50, the others at any level). Shells without a working panel stay closed (no dead menu buttons); a function joins the list together with its backend (Adventure Group, Valhalla) | `FunctionService.IsOpen` |
+| Functions the original never opened (base level 999/9999) | closed | `Functions` are open: 7201 Realm War map, 70122 Totem Shop, 70511 Starlight Shop ([shop-currency.md](../systems/shop-currency.md#starlight-shop)), 41 Feedback (panel from `ClientHooks.FeedbackButton`, backend `FeedbackService`, [feedback.md](feedback.md)), 69 Season page (level 50 until the 20 Oct 2026 client closed it at level 9999; it opens at `SeasonLevel`, 50, the others at any level). Shells without a working panel stay closed (no dead menu buttons); a function joins the list together with its backend (Adventure Group, Valhalla) | `FunctionService.IsOpen` |
 | Server-day conditions (3031 open days, 3030 playbook seconds) | met on day N | met from the first day (Guild League, auctions, Ilmata, guild challenge difficulties, card flash outputs, system stall items) | `FunctionService.ConditionMet`, `GuildChallengeService.Unlocked`, `CardService.Flash`, `StallsService.System` |
 | Activity open conditions | `_kOpenCondition` | `Activities` are forced: 200 Pass I (its own condition is base level 99, see [activities-battlepass-monthcard.md](../systems/activities-battlepass-monthcard.md)) and 102 Otherworldly Invasion, the season page's pre-heat tab (also base level 99, see [activities-adventures.md](../systems/activities-adventures.md)). Novice Challenge 112 is left out, its event texts are filler; `SeasonStageActivities` forces the season page's stage activities (all `[1002,99]`). Forced activities open at `SeasonLevel` (50), 110 at its `SeasonActivityLevels` entry (60) | `NewActivityService.Gate` |
 | Season Exploration chapters | `ExplorePhaseConfig` days 8/10/12 to 14 | open from the opening, never close | `NewActivityService.WorldPhaseOpen` + `ClientHooks.ServerDayGates` |
@@ -68,7 +68,7 @@ content open turns it on:
   `BaseLvLimitConfig` reaches 99 on day 36). `SeasonActivityLevels` gives an activity a level of its own: 110 Godrealm
   No-Damage Speedrun opens at 60 with function 6101 Godrealm (2000251 `[1002,60]`), where it is played. Below its level
   the activity is shielded (the page shows it locked) and its requests answer `FunctionLocked`; the level-up refreshes
-  both. `SeasonLevel=0` opens them at any level. The other forced functions (7201, 70122, 41, 1000000, 96, 14) keep no
+  both. `SeasonLevel=0` opens them at any level. The other forced functions (7201, 70122, 41, 1000000, 96, 14, 70511) keep no
   level.
 
   A fresh realm (new `DataDir`, `GameDataDir` on the export) also needs the message table: `MsgCatalog` reads

@@ -165,7 +165,7 @@ public sealed partial class ShopService(GameData data, CharacterService characte
                     {
                         Commodity = commodityId, Count = 1, Unit = unit, Payment = currency, Appearance = appearance,
                         Before = bought, Counter = next.Bought[commodityId]
-                    });
+                    }, wholeSuit: WholeSuit(row.Value));
                 if (code != 0) error = new(code, $"appearance {appearance}");
             }
         }
@@ -351,6 +351,9 @@ public sealed partial class ShopService(GameData data, CharacterService characte
         commodity.TryGetProperty("_kAppearanceParts", out var parts) && parts.ValueKind == JsonValueKind.Array
             ? [.. parts.EnumerateArray().Select(p => (long)(GameData.Number(p) ?? 0)).Where(id => id is > 0 and <= int.MaxValue).Select(id => (int)id)]
             : [];
+
+    /// <summary>A look bought or picked as a gift brings its suit's pieces, except from the Starlight Shop.</summary>
+    private static bool WholeSuit(JsonElement commodity) => new ShopCommodityConfig(commodity).ClassId != AddedRows.StarlightClass;
 
     private static ShopState Copy(ShopState state) => new()
     {
