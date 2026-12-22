@@ -1,5 +1,5 @@
 // Custom avatars (docs/systems/custom-avatars.md, a fork addition): an account keeps up to three pictures it uploads
-// (cropped here to the client's 128x128 head), each with a name of its own (/avatar). Characters choose what they wear
+// (cropped here to the client's 128x128 head), each with a name of its own (/account/avatar). Characters choose what they wear
 // in the game's avatar list, which also holds the monster heads they earned (the owner, 2026-12-22: the panel only
 // manages the pictures). Nobody reviews an upload: it shows at once, and replacing a picture changes it for every
 // character wearing it. Staff see what is worn, take a picture down and give a character nobody
@@ -7,12 +7,15 @@
 // busy() and confirmBox() come from admin-tools.js, thumb() from database.js.
 'use strict';
 
-routes.push([/^\/avatar$/, avatarPage, 'avatar']);
-titles.avatar = 'Custom avatars';
+registerAccountPage({ id: 'avatar', label: 'Custom avatars', icon: 'user', path: '/account/avatar', pattern: /^\/account\/avatar$/, page: avatarPage, order: 30 });
+// the page's first address, which older links still open
+routes.push([/^\/avatar$/, () => { navigate('/account/avatar', true); return null; }, 'account']);
 registerAdminPage({ id: 'avatars', label: 'Custom avatars', icon: 'user', path: '/admin/avatars', pattern: /^\/admin\/avatars$/, page: adminAvatarsPage, role: 'moderator' });
-accountCards.push(() => card('Custom avatars', null, body(
-  h('p', { class: 'hint' }, 'Upload up to three pictures; your characters wear them through the avatar list in the game.'),
-  link('/avatar', { class: 'btn secondary sm' }, icon('user'), 'Your pictures'))));
+accountTiles.push([40, () => lazyTile(async () => {
+  const page = await api('GET', '/api/account/avatar');
+  return kpi('Custom avatars', 'user', num(page.slots.filter(s => s.picture).length), `/ ${num(page.slots.length)}`,
+    link('/account/avatar', null, 'Worn through the avatar list in the game'));
+})]);
 
 /** The game's head size (AvatarProtocol.Size): what an upload is cropped to. */
 const avatarSize = 128;
@@ -173,8 +176,8 @@ async function avatarPage() {
     h('div', { class: 'span-8 stack' }, avatarSlots(page, show)),
     h('div', { class: 'span-4 stack' }, avatarRules(page)));
   show(await api('GET', '/api/account/avatar'));
-  return [pageHead({ crumbs: [{ href: '/', label: 'Home' }, { href: '/account', label: 'Account' }, { label: 'Custom avatars' }], title: 'Custom avatars',
-    subtitle: 'Upload pictures here; each character wears one, or a monster head it earned, through the avatar list in the game.' }), host];
+  return accountLayout('avatar', accountHead('Custom avatars',
+    { subtitle: 'Upload pictures here; each character wears one, or a monster head it earned, through the avatar list in the game.' }), host);
 }
 
 // ---------------------------------------------------------------- staff

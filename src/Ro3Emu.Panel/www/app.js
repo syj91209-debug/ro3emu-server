@@ -227,15 +227,23 @@ function adopt(session) {
 
 // ---------------------------------------------------------------- chrome
 
+/** The account in the bar: a button opening its menu (the account, the admin area, log out); in the phone's menu, three buttons. */
 function authControls(menu) {
   const s = state.session;
-  if (s?.account)
-    return [link('/account', { class: menu ? 'btn secondary' : 'me', title: 'Your account' },
-      menu ? icon('user') : h('i', { class: 'avatar' }, icon('user')), h('span', null, s.account)),
-    h('button', { type: 'button', class: menu ? 'btn secondary' : 'icon-btn', title: 'Log out', 'aria-label': 'Log out', onclick: logout },
-      icon('out'), menu ? 'Log out' : null)];
-  return [link('/login', { class: 'btn secondary sm' }, 'Log in'),
-    s?.registration ? link('/register', { class: 'btn accent sm' }, 'Sign up') : null];
+  if (!s?.account)
+    return [link('/login', { class: 'btn secondary sm' }, 'Log in'),
+      s?.registration ? link('/register', { class: 'btn accent sm' }, 'Sign up') : null];
+  if (menu)
+    return [link('/account', { class: 'btn secondary' }, icon('user'), h('span', null, s.account)),
+      s.admin && link('/admin', { class: 'btn secondary' }, icon('shield'), 'Admin area'),
+      h('button', { type: 'button', class: 'btn secondary', onclick: logout }, icon('out'), 'Log out')];
+  return [h('div', { class: 'nav-group' },
+    h('button', { type: 'button', class: 'me', title: 'Your account', 'aria-expanded': 'false' },
+      h('i', { class: 'avatar' }, icon('user')), h('span', null, s.account), icon('down')),
+    h('div', { class: 'nav-menu end' },
+      link('/account', { class: 'link' }, icon('home'), 'Your account'),
+      s.admin && link('/admin', { class: 'link' }, icon('shield'), 'Admin area'),
+      h('button', { type: 'button', class: 'link', onclick: logout }, icon('out'), 'Log out')))];
 }
 
 /** The server's branding (Ro3Emu:Panel:Branding): name, logo, footer and accent colour, each only when set. */
@@ -255,7 +263,6 @@ function drawBrand(server) {
 function drawChrome() {
   const s = state.session;
   drawBrand(s?.server);
-  document.getElementById('nav-admin').hidden = !s?.admin;
   document.getElementById('auth').replaceChildren(...authControls(false).filter(Boolean));
   document.getElementById('menu-auth').replaceChildren(...authControls(true).filter(Boolean));
   fitNav();
@@ -271,7 +278,26 @@ async function logout() {
 function markNav(section) {
   for (const a of document.querySelectorAll('[data-nav]'))
     if (a.dataset.nav === section) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  for (const g of document.querySelectorAll('.nav-links .nav-group'))
+    g.classList.toggle('current', !!g.querySelector('[aria-current]'));
 }
+
+/**
+ * The menu's groups (index.html) and the account's menu: a click on a group's button opens its links, a click anywhere
+ * else, Escape or a new page closes them. In the phone's menu the groups stay open under their names (app.css).
+ */
+function closeGroups(except) {
+  for (const g of document.querySelectorAll('.nav-group.open')) {
+    if (g === except) continue;
+    g.classList.remove('open');
+    g.querySelector('button').setAttribute('aria-expanded', 'false');
+  }
+}
+document.addEventListener('click', event => {
+  const button = event.target.closest('.nav-group > button');
+  closeGroups(button?.parentElement);
+  if (button) button.setAttribute('aria-expanded', String(button.parentElement.classList.toggle('open')));
+});
 
 const menuButton = document.getElementById('menu');
 const nav = document.getElementById('nav');
@@ -283,8 +309,8 @@ menuButton.addEventListener('click', () => setMenu(!nav.classList.contains('open
 
 /**
  * The full menu only where it fits beside the account and the theme button: with its icons, else without them
- * (.top.bare), else the menu button (.top.compact, the phone's menu). Measured, as the server's name, the account's
- * name and the Admin link change the width it needs.
+ * (.top.bare), else the menu button (.top.compact, the phone's menu). Measured, as the server's name and the account's
+ * name change the width it needs.
  */
 const topBar = document.getElementById('top');
 const phoneWidth = matchMedia('(max-width:860px)');
@@ -309,7 +335,11 @@ document.getElementById('theme').addEventListener('click', () => {
     ? document.documentElement.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
   setTheme(dark ? 'light' : 'dark');
 });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && nav.classList.contains('open')) { setMenu(false); menuButton.focus(); } });
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  closeGroups();
+  if (nav.classList.contains('open')) { setMenu(false); menuButton.focus(); }
+});
 
 // ---------------------------------------------------------------- router
 
@@ -320,7 +350,7 @@ const routes = [
   [/^\/news$/, newsPage, 'news'],
   [/^\/login$/, loginPage, null],
   [/^\/register$/, registerPage, null],
-  [/^\/account$/, accountPage, null],
+  [/^\/account$/, accountPage, 'account'],
   [/^\/admin$/, adminDashboard, 'admin'],
   [/^\/admin\/accounts$/, adminAccounts, 'admin'],
   [/^\/admin\/accounts\/([^/]+)$/, adminAccount, 'admin'],
@@ -331,6 +361,7 @@ const titles = { online: "Who's online", rankings: 'Rankings', news: 'News', adm
 let routeToken = 0;
 async function route() {
   setMenu(false);
+  closeGroups();
   const path = location.pathname.replace(/\/+$/, '') || '/';
   const match = routes.map(([re, page, section]) => [path.match(re), page, section]).find(([m]) => m);
   const token = ++routeToken;
@@ -571,34 +602,57 @@ function characterTable(characters, withId) {
   ].filter(Boolean), characters, { onrow: c => navigate('/characters/' + c.id) });
 }
 
-/** Cards a page file adds to the player's own account page, under the account facts: functions of the account. */
+/**
+ * The account area: a sidebar beside each page, like the admin area's. The overview is here; the other pages (the
+ * check-in, Kafra Points, avatars, security) come from their own files through registerAccountPage, in their order.
+ */
+const accountSections = [['overview', '/account', 'Overview', 'home', 0]];
+
+/** A page of the player's own account from its own file: its sidebar entry and its route. Call it while the scripts load. */
+function registerAccountPage({ id, label, icon: iconName, path, pattern, page, order }) {
+  accountSections.push([id, path, label, iconName, order]);
+  routes.push([pattern, page, 'account']);
+}
+
+/** Key figures a page file adds to the overview, as [order, account => node]. */
+const accountTiles = [];
+/** Cards a page file adds to the overview, beside the account's facts: functions of the account. */
 const accountCards = [];
+
+/** A key figure whose value loads after the page draws; it leaves when the load fails or gives nothing (a feature turned off). */
+function lazyTile(load) {
+  const host = h('div', { class: 'card kpi loading-sm' }, h('i', { class: 'spin', 'aria-label': 'Loading' }));
+  load().then(node => (node ? host.replaceWith(node) : host.remove()), () => host.remove());
+  return host;
+}
+
+/** The heading of a page in the account area: Home / Account / its title. */
+const accountHead = (title, more) => pageHead({ crumbs: [{ href: '/', label: 'Home' }, { href: '/account', label: 'Account' }, { label: title }], title, ...more });
+
+/** A page of the account area: its heading, the two-factor banner while one is owed, then the sidebar beside the content. */
+function accountLayout(current, head, ...content) {
+  const side = h('nav', { class: 'card side', 'aria-label': 'Your account' }, h('span', { class: 'label' }, 'Your account'),
+    [...accountSections].sort((a, b) => a[4] - b[4]).map(([id, href, label, name]) =>
+      link(href, { 'aria-current': id === current ? 'page' : null }, icon(name), label)),
+    state.session?.admin && [h('hr'), link('/admin', null, icon('shield'), 'Admin area')]);
+  return [head, state.session?.twoFactorRequired && twoFactorBanner(),
+    h('div', { class: 'sided' }, side, h('div', { class: 'sided-main' }, content))];
+}
 
 async function accountPage() {
   const account = await api('GET', '/api/account');
-  const password = form([
-    field('Current password', 'current', 'password', { autocomplete: 'current-password' }),
-    field('New password', 'next', 'password', { autocomplete: 'new-password', minlength: '6', maxlength: '128' }),
-    field('New password again', 'again', 'password', { autocomplete: 'new-password' })],
-  'Change password', async (values, node) => {
-    if (values.next !== values.again) throw new Error('The two new passwords are not the same.');
-    await api('POST', '/api/account/password', { current: values.current, next: values.next });
-    node.reset();
-    toast('Password changed. Use the new one in the game too.');
-  });
-  return [pageHead({ crumbs: [{ href: '/', label: 'Home' }, { label: 'Account' }], title: account.name,
+  const online = account.characters.filter(c => c.online).length;
+  const tiles = [[30, () => kpi('Characters', 'users', num(account.characters.length), null, `${num(online)} online`)], ...accountTiles];
+  return accountLayout('overview', pageHead({ crumbs: [{ href: '/', label: 'Home' }, { label: 'Account' }], title: account.name,
     after: account.admin ? chip('role-admin', 'Admin') : null, // not 'admin': that class is the admin area's grid layout
-    actions: [densityToggle(), link('/account/security', { class: 'btn secondary sm' }, icon('key'), 'Security'),
-      account.admin && link('/admin', { class: 'btn secondary sm' }, icon('shield'), 'Admin area')] }),
-  state.session?.twoFactorRequired && twoFactorBanner(),
+    actions: densityToggle() }),
+  h('section', { class: 'kpis', 'aria-label': 'Your account at a glance' }, tiles.sort((a, b) => a[0] - b[0]).map(([, tile]) => tile(account))),
+  card('Characters', null,
+    account.characters.length ? characterTable(account.characters) : emptyState('user', 'No characters yet', 'Create one in the game; it shows up here.')),
   h('div', { class: 'grid' },
-    h('div', { class: 'span-8' }, card('Characters', null,
-      account.characters.length ? characterTable(account.characters) : emptyState('user', 'No characters yet', 'Create one in the game; it shows up here.'))),
-    h('div', { class: 'span-4 stack' },
-      card('Account', null, body(facts([['Name', mono(account.name)], ['Created', stamp(account.created)], ['Last played', stamp(account.lastLogin)],
-        ['Characters', h('span', { class: 'num' }, num(account.characters.length))]]))),
-      accountCards.map(f => f(account)),
-      card('Change password', null, body(h('p', { class: 'hint' }, 'Other browsers signed in to this panel are signed out when you change it.'), password))))];
+    h('div', { class: 'span-7 stack' }, accountCards.map(f => f(account))),
+    h('div', { class: 'span-5' }, card('Account', link('/account/security', { class: 'more' }, 'Security', icon('arrow')),
+      body(facts([['Name', mono(account.name)], ['Created', stamp(account.created)], ['Last played', stamp(account.lastLogin)]]))))));
 }
 
 // ---------------------------------------------------------------- admin
