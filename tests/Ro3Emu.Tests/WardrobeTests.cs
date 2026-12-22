@@ -5,6 +5,8 @@ using Romsg;
 using Ro3Emu.Bot;
 using Ro3Emu.Server;
 using Ro3Emu.Server.Accounts;
+using Ro3Emu.Server.Data;
+using Ro3Emu.Server.Data.Config;
 using Ro3Emu.Server.Game;
 
 namespace Ro3Emu.Tests;
@@ -212,6 +214,46 @@ public sealed class WardrobeTests : IAsyncLifetime
             .Single(i => i.Inc?.Stack == 1).Inc.Stack);
         await alice.SendGameAsync(CharacterService.ItemUse, new ItemUseReq { ItemGuid = voucher.ItemGuid, ItemCount = 1 });
         Assert.NotEqual(0, (await Next(alice, CharacterService.ItemUse, ItemUseResp.Parser)).Result);
+    }
+
+    [ClientDataFact]
+    public void TheReopenedLooksAreExactlyTheOnesTheClientDisables()
+    {
+        var disabled = _app.Services.GetRequiredService<GameData>().Table("WardRobeConfig").Values
+            .Select(r => new WardRobeConfig(r)).Where(r => r.Disable > 0).Select(r => r.Id);
+        Assert.Equal(ReopenedLooks.Ids.Order(), disabled.Order());
+    }
+
+    [ClientDataFact]
+    public async Task AReopenedLookIsUnlockedByItsItemAndWorn()
+    {
+        const int Voucher = 3993403; // ItemConfig action 200 for the costume the client disables.
+        await using var alice = await InWorld("Alice");
+        await Next(alice, WardrobeService.WardrobeSync, DBWardRobeInfoIncrement.Parser);
+        await Gm("alice", $"!item {Voucher} 1");
+        var session = _app.Services.GetRequiredService<SessionRegistry>().All().Single(s => s.Account == "alice");
+        await alice.SendGameAsync(CharacterService.ItemUse, new ItemUseReq
+        { ItemGuid = session.Items.Single(i => i.Entry == Voucher).Guid, ItemCount = 1 });
+        Assert.Equal(0, (await Next(alice, CharacterService.ItemUse, ItemUseResp.Parser)).Result);
+        var use = new WardRobeUseAppearanceReq();
+        use.AppearanceIds.Add([MaleHair, ReopenedLooks.MeowGoCostume]);
+        await alice.SendGameAsync(WardrobeService.Use, use);
+        Assert.Equal(0, (await Next(alice, WardrobeService.Use, WardRobeUseAppearanceRes.Parser)).Result);
+    }
+
+    [ClientDataFact]
+    public async Task TheStarshatterDragonIsNotRedeemedPastItsCeremony()
+    {
+        const int LordsMane = 1009015; // WardRobeConfig 60060010 _kMaterial, _iSyntheticMethod 1.
+        await using var alice = await InWorld("Alice");
+        await Next(alice, WardrobeService.WardrobeSync, DBWardRobeInfoIncrement.Parser);
+        await Gm("alice", $"!item {LordsMane} 1");
+        await alice.SendGameAsync(WardrobeService.Redeem,
+            new WardRobeRedeemUnlockAppearanceReq { AppearanceId = ReopenedLooks.StarshatterDragon });
+        Assert.Equal(ErrorCodes.FeatureUnavailable,
+            (await Next(alice, WardrobeService.Redeem, WardRobeRedeemUnlockAppearanceResp.Parser)).Result);
+        var session = _app.Services.GetRequiredService<SessionRegistry>().All().Single(s => s.Account == "alice");
+        Assert.Equal(1, _app.Services.GetRequiredService<CharacterService>().CountOf(session, LordsMane));
     }
 
     [ClientDataFact]
