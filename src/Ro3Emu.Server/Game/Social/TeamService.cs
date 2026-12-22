@@ -60,7 +60,9 @@ public sealed partial class TeamService(SessionRegistry sessions, CharacterServi
         public readonly Dictionary<long, TeamMemberOnlineState> OnlineStates = [];
         public readonly Dictionary<long, TeamMemberChatState> ChatStates = [];
         public readonly HashSet<long> Muted = [], Following = [];
-        public readonly Dictionary<long, (RallyTeamType Type, DateTimeOffset Expires)> Rallies = [];
+        /// <summary>The unanswered rally popups by member, with the time each closes (TeamService.Rally).</summary>
+        public readonly Dictionary<long, (RallyTeamType Type, DateTimeOffset Ends)> Rallies = [];
+        public DateTimeOffset NextRally;
         public readonly List<long> Members = []; // slot order = teamIndex
         public readonly Dictionary<long, long> Joined = [];
         // The last card and battle info sent for each member; protobuf value equality detects changes.
@@ -343,6 +345,7 @@ public sealed partial class TeamService(SessionRegistry sessions, CharacterServi
         team.ChatStates.Remove(role);
         team.Muted.Remove(role);
         team.Following.Remove(role);
+        team.Rallies.Remove(role);
         team.Joined.Remove(role);
         team.LastCard.Remove(role);
         team.LastBattle.Remove(role);
@@ -368,6 +371,7 @@ public sealed partial class TeamService(SessionRegistry sessions, CharacterServi
         long previous = team.Leader;
         team.Leader = next;
         team.ViceLeaders.Remove(next);
+        team.Rallies.Remove(next); // The popup asked to follow the previous leader.
         await ToOthersAsync(team, 0, TeamOperateBroadcast, new TeamOperateNotify { Oper = TeamOperationType.TeamOperTypeChangeLeader, TargetGuid = next });
         var update = new TeamMemberChangeResp { TeamId = team.Id };
         foreach (var m in new[] { previous, next }.Where(team.Members.Contains)) update.MemberList[m] = Detail(team, m);

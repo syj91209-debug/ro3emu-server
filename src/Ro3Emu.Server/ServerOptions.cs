@@ -351,6 +351,12 @@ public sealed class ServerOptions
     public Dictionary<int, int> ChatCooldowns { get; set; } = [];
 
     /// <summary>
+    /// A party rally a member leaves unanswered until its popup closes (15 s) counts as agreed, and the member follows
+    /// the leader (TeamService.Rally; a fork addition). Off by default: the original client's timeout refuses.
+    /// </summary>
+    public bool RallyAutoAgree { get; set; }
+
+    /// <summary>
     /// Gift code attempts (POST /gift-card/use/v2, docs/systems/gift-codes.md) one remote address, and separately one
     /// account, may make per minute; past it the server answers the refusal code GiftCardRateLimited without looking
     /// the code up. Loopback is exempt from the address budget, as for <see cref="LoginAttemptsPerMinute"/>, but not

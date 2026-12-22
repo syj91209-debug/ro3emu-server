@@ -2,5 +2,7 @@
   "AUCTION_CURRENCY": 1,
   "BaseToJobConversionPercent": 2500,
   "CampfireBubbleRewardLimit": 2,
-  "TeamDropBuffWeights": 2000
+  "TeamDropBuffWeights": 2000,
+  "TeamGatheringCD": 40,
+  "TeamGatheringTime": 20
 }

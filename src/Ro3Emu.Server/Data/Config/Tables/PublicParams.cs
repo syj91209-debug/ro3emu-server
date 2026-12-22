@@ -231,6 +231,8 @@ public readonly partial record struct PublicParams(IReadOnlyDictionary<string, J
     [ConfigConstant("StallsTakenOffMailId")] public partial long? StallsTakenOffMailId { get; }
     [ConfigConstant("StallsTime")] public partial long? StallsTime { get; }
     [ConfigConstant("TeamDropBuffWeights")] public partial long? TeamDropBuffWeights { get; }
+    [ConfigConstant("TeamGatheringCD")] public partial long? TeamGatheringCD { get; }
+    [ConfigConstant("TeamGatheringTime")] public partial long? TeamGatheringTime { get; }
     [ConfigConstant("TerritoryAttackClearCD")] public partial long? TerritoryAttackClearCD { get; }
     [ConfigConstant("TerritoryAuctionAutoBidDelayAggressive")]
     public partial long[]? TerritoryAuctionAutoBidDelayAggressive { get; }
