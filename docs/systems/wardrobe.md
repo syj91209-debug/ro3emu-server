@@ -36,8 +36,9 @@ costume), 50050406 (cat tail), 60040032 (cat cart) and 60060010 (Starshatter Dra
 | Five get icons of their own; the dragon keeps `wardrobe_icon_mount_dragon` | `src/Ro3Emu.ClientHooks/Textures/item_10112*.png` through `TextureSwap` |
 
 Without the hook a player can still wear an unlocked one, but the wardrobe does not show it. Items unlock the costume
-(3993403, 3993404), the tail (3025503) and the dragon (1501004); the suit's purchase includes both Phoenix pieces. The
-cat cart has no source yet.
+(3993403, 3993404), the tail (3025503) and the dragon (1501004). The Starlight Shop sells the Phoenix pieces and the
+guild shop the costume and tail vouchers ([shop-currency.md](shop-currency.md#starlight-shop)). The cat cart has no source
+yet. The Phoenix hair 70060010 was never switched off but had a placeholder icon too; `StarlightShop.Inject` replaces it.
 
 `WardRobeConfig._iSkillID`, `_iVideo` and `_iSkillVideo` are previews only: the client reads them in the wardrobe and shop
 panels (`Lua_CFG_WardRobeConfig.GetSkillId`, `UI_Sys_WardrobePanelCtrl._showDetailsInfo`, `UI_Sys_AppearanceShopWidgetCtrl`,

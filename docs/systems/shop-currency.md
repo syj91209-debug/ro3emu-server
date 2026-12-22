@@ -13,6 +13,36 @@ of the paid item and grants `count x rate` of the target in one bag transaction.
 refused with 209 "Single-exchange limit exceeded" instead of being trimmed (the client never sends one). The widget
 shows "Redeemed" for result 0 and "Exchange failed" for anything else; balances arrive with the usual currency sync.
 
+## Starlight Shop
+
+Fork addition (owner's decision, 2026-12-22). The client ships the shop tab (`ShopConfig` 24: class 503, function 70511,
+currency 1250718 Starlight Stone) but no commodity, and `FunctionConfig` keeps the function at base level 999. This server
+opens the function (`OpenContent.Functions`) and adds rows to the tables of a client export.
+
+| Added row | Sells | Price |
+| --- | --- | --- |
+| `ShopCommodityConfig` 5030001 | Phoenix costume 40060010 | 8 Starlight Stones |
+| 5030002 | Phoenix hair 70060010 | 6 |
+| 5030003 | Phoenix wings 50060010 | 7 |
+| 5030004 | Phoenix headwear 10060010 | 5 |
+| 5030005 | Phoenix footprints 90040001 | 3 |
+| 5030006 | Phoenix face paint 20060010 | 3 |
+| 5030007 | crab mount 60040031 | 1 |
+| 5030008 | Sun Chariot mount 60050010 | 5 |
+| 26121 (guild shop, class 260) | Meow Go costume voucher 3993403, once per character | 50,000 Guild Contribution (500) |
+| 26122 (guild shop, class 260) | cat tail voucher 3025503, once per character | 30,000 Guild Contribution (500) |
+| `DrawPoolConfig` 20308 (group 202, weight 28) | the Starlight Stone in the treasure draw, as likely as all red scrolls together | |
+
+| Rule | Where |
+| --- | --- |
+| The rows are added while the table loads; an id the client's table uses keeps the client's row; a synthetic data set gets none | `AddedRows.AddTo`, `GameData.LoadConfig` |
+| A costume bought in class 503 unlocks only itself. Elsewhere a suit's costume includes its pieces | `ShopService.WholeSuit`, `WardrobeService.BuyFromShopLockedAsync` |
+| The client gets the same rows, and its shop and pool lists are built again | `StarlightShop.Inject` (client hooks) |
+
+The two lists of rows must stay in step. A client without the hook hides the tab, since the tab has no commodity there.
+Selecting the costume previews the whole suit (`UI_Sys_AppearanceShopWidgetCtrl.ShowAppearanceEffect`), and the buy button
+then opens the checkout with every previewed piece the player lacks, each with its own price and tick box.
+
 ## Paid products without payment (2001-2004)
 
 The client buys through `Lua_SDK_PayMgr.ReqPurchaseRequest`: 2001 `CreateOrderReq {chargeType, chargeId}`, with charge

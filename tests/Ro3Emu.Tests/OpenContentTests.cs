@@ -75,6 +75,7 @@ public sealed class OpenContentTests : IAsyncLifetime
         // Base level 9999/999 in FunctionConfig; their client panels work.
         Assert.True(open.FunctionOpenInfos[7201].All);  // Realm War map
         Assert.True(open.FunctionOpenInfos[70122].All); // Totem Shop
+        Assert.True(open.FunctionOpenInfos[70511].All); // Starlight Shop (AddedRows holds its commodities)
         Assert.True(open.FunctionOpenInfos[1000000].All); // Adv. Guild (AdventureGroupService), condition 2000335 = level 9999
         // Novice Challenge (90) stays closed: its event texts are filler (owner decision, ServerOptions.OpenContent).
         Assert.False(open.FunctionOpenInfos.ContainsKey(90));
