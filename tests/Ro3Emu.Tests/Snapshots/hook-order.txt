@@ -31,7 +31,7 @@ CharacterService.DynamicProperties (4)
   StealthEffects.Properties
 CharacterService.ExpCredited (1)
   CheatMonitor.ExpGained
-CharacterService.ExtraAttributes (12)
+CharacterService.ExtraAttributes (13)
   CombatService.PassiveAttributes
   CombatService.ResonanceAttributes
   MountService.Attributes
@@ -44,6 +44,7 @@ CharacterService.ExtraAttributes (12)
   TalentProcs.SoulReaperAttributes
   RidingEffects.RideAttributes
   ParagonService.Attributes
+  TitleService.Attributes
 CharacterService.ItemGained (2)
   CardService.OnItemGained
   AchievementService.<.ctor> lambda

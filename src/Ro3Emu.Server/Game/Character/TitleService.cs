@@ -20,7 +20,9 @@ namespace Ro3Emu.Server.Game;
 /// event is what clears the widget's request lock (a full sync would leave it locked). 43102's reply is not read by
 /// the client (its dataset TitleLevel has no handler) but is sent as the proto has it.</item>
 /// <item>The rank adds _iPowerAdd to the titleScore power (PowerService.TitleId) and is the role's
-/// RolePublicBaseInfo.title. _kAttr is [[101,0],[103,0],[104,0]] in every row, so no stat changes.</item>
+/// RolePublicBaseInfo.title.</item>
+/// <item>The rank's _kAttr enters the role's raw attributes like a mount's (inferred). The client's rows hold
+/// [[101,0],[103,0],[104,0]]; the values are this server's own (fork addition, AddedRows.TitleAttributes).</item>
 /// </list>
 /// Inferred: the Crests (_kSpend items 1250801-1250808) have no source in the client data; a boss kill drops one at
 /// ServerOptions.TitleCrestPercent, of the tier its level reaches (see CrestDrops). The PvP damage counter by title
@@ -45,9 +47,15 @@ public sealed partial class TitleService
         this._options = options.Value;
         power.TitleId = s => s.Profile.TitleInfo?.TitleId ?? 0;
         character.TitleOf = s => s.Profile.TitleInfo?.TitleId ?? 0;
+        character.ExtraAttributes.Subscribe(Attributes);
         rewards.ExtraKillDrops.Subscribe(CrestDrops);
         gm.Register("title", "set <rank> | info (title rank test aid)", GmAsync);
     }
+
+    /// <summary>The current rank's _kAttr; a rank replaces the one before it, so they do not add up.</summary>
+    private IEnumerable<(long Id, double Value)> Attributes(GameSession s) =>
+        s.Profile.TitleInfo is { TitleId: > 0 } title && TitleConfig.Get(_data, title.TitleId) is { } row
+            ? row.Attr.Where(a => a.Length >= 2 && a[1] != 0).Select(a => (a[0], (double)a[1])) : [];
 
     /// <summary>TitleConfig rows in _kIndex order.</summary>
     private List<TitleConfig> Ranks() => _ranks ??=
@@ -144,6 +152,7 @@ public sealed partial class TitleService
             _roles.SaveTitle(s.Role!.Id, saved.ToByteArray());
             s.Profile.TitleInfo = saved;
             await CharacterService.SyncAsync(s, Sync, saved.Clone());
+            await _character.RefreshStatsAsync(s);
         }
         var next = Next(s.Profile.TitleInfo?.TitleId ?? 0);
         await GmCommands.ReplyAsync(s, $"title {s.Profile.TitleInfo?.TitleId ?? 0}, next {next?.Id ?? 0} (level {next?.Lev ?? 0}, power {next?.Power ?? 0}), "

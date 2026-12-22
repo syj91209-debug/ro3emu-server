@@ -4,6 +4,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Romsg;
 using Ro3Emu.Bot;
 using Ro3Emu.Server;
+using Ro3Emu.Server.Data;
+using Ro3Emu.Server.Data.Config;
 using Ro3Emu.Server.Game;
 
 namespace Ro3Emu.Tests;
@@ -11,6 +13,7 @@ namespace Ro3Emu.Tests;
 /// <summary>
 /// Title ranks (TitleService): 5031 in full at login, 43102 claims the next TitleConfig rank by _kIndex when the base
 /// level, the best power ever reached and the _kSpend Crests allow it, and the new rank travels as a 5031 increment.
+/// A rank gives the HP, ATK and MATK this server sets (AddedRows.TitleAttributes, owner's decision of 2026-12-22).
 /// </summary>
 public sealed class TitleTests : IAsyncLifetime
 {
@@ -108,4 +111,52 @@ public sealed class TitleTests : IAsyncLifetime
         // The rank is the role's public title and adds its _iPowerAdd to titleScore.
         Assert.Equal(4, Service<CharacterService>().TitleOf!(Session(alice)));
     }
+
+    [ClientDataFact]
+    public void EveryRankCarriesThisServersAttributes()
+    {
+        var ranks = Service<GameData>().Table("TitleConfig").Values.Select(r => new TitleConfig(r)).OrderBy(r => r.Index).ToArray();
+        Assert.Equal(AddedRows.TitleRanks, ranks.Length);
+        // By _kIndex: a rank that is claimed later never gives less.
+        long[] attack = [2, 8, 16, 24, 32, 40, 48, 56, 64, 72, 80, 88, 96, 104, 112, 120, 128, 136, 144, 152, 160];
+        Assert.Equal(attack.Select(a => $"101:{25 * a} 103:{a} 104:{a}"),
+            ranks.Select(r => string.Join(' ', r.Attr.Select(a => $"{a[0]}:{a[1]}"))));
+    }
+
+    [ClientDataFact]
+    public async Task ARanksAttributesReplaceThePreviousRanksAndCountIntoPower()
+    {
+        await using var alice = await InWorld("Alice");
+        var none = await Sheet(alice);
+        Assert.Equal(0, none.Title);
+
+        Assert.Equal(0, await Claim(alice));
+        await AssertGain(alice, none, attack: 2);
+        await Gm(alice, "!title set 2");
+        await AssertGain(alice, none, attack: 8);
+        await Gm(alice, "!title set 21");
+        await AssertGain(alice, none, attack: 160);
+        await Gm(alice, "!title set 0");
+        Assert.Equal(none, await Sheet(alice));
+    }
+
+    private async Task AssertGain(BotClient bot, (long Hp, long Atk, long Matk, long Title) none, long attack)
+    {
+        var now = await Sheet(bot);
+        Assert.Equal((attack, attack), (now.Atk - none.Atk, now.Matk - none.Matk));
+        // The rank's HP is a base value like gear's, so the HP% a new character already has (0.2%) counts on it too.
+        Assert.InRange(now.Hp - none.Hp, 25 * attack, (long)(25 * attack * 1.01) + 1);
+        // titleScore: _iPowerAdd plus the attributes at their own weights (HP 0.25, ATK 5, MATK 5).
+        long rank = Session(bot).Profile.TitleInfo!.TitleId;
+        long own = new TitleConfig(Service<GameData>().Row("TitleConfig", rank)!.Value).PowerAdd;
+        Assert.Equal(own + (long)Math.Ceiling(16.25 * attack), now.Title);
+    }
+
+    private Task<(long Hp, long Atk, long Matk, long Title)> Sheet(BotClient bot) => Service<GameLoop>().InvokeAsync(() =>
+    {
+        var s = Session(bot);
+        var sheet = Service<CharacterService>().Stats(s);
+        long title = Service<PowerService>().Compute(s).Package.TitleScore.NormalPower;
+        return Task.FromResult((sheet[AttributeId.MaxHp], sheet[AttributeId.Atk], sheet[AttributeId.Matk], title));
+    });
 }

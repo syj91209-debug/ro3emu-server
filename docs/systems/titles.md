@@ -23,16 +23,37 @@ The original never opened the system: function 14 needs base level 9999, and no 
 - The Crests are paid in one `cd13a/character-title` receipt with the blob. The reply carries the new rank; the client
   ignores it.
 - The rank adds its `_iPowerAdd` to the titleScore power (`PowerService.TitleId`) and fills
-  `RolePublicBaseInfo.title`. `_kAttr` is `[[101,0],[103,0],[104,0]]` in every row, so stats do not change.
+  `RolePublicBaseInfo.title`.
+- The rank's `_kAttr` enters the role's raw attributes like a mount's *(inferred)* and counts into the titleScore power
+  at the attributes' own weights. It replaces the previous rank's. See [Attributes](#attributes-fork-addition).
 - OpenContent forces function 14 open (`OpenContentOptions.Functions`).
+
+## Attributes (fork addition)
+
+The client's `TitleConfig._kAttr` is `[[101,0],[103,0],[104,0]]` in all 21 rows: it names HP, ATK and MATK, but the
+values were never filled in, and its panel shows +0. The values here are this server's own, not original data (owner's
+decision, 2026-12-22). Each is the rank's whole bonus:
+
+| Rank (`_iID`) | ATK and MATK | HP |
+|---|---|---|
+| 1 "Beginner" | 2 | 50 |
+| 2 to 21 | 8 × (rank − 1), so 8 to 160 | 200 × (rank − 1), so 200 to 4000 |
+
+`AddedRows.TitleAttributes` writes them into the server's table while it loads (a complete client export only). The
+client hook `TitleAttributes` writes the same values into the client's table for the panel, so keep the two in step. A
+client without the hook gets the attributes but still shows +0. `_iPowerAdd`, the number under the emblem, stays the
+client's.
 
 ## Client (`Ro3Emu.ClientHooks.TitleButton`)
 
 - The character window gets a Title button, a clone of the Astral Level button.
 - A click builds the widget into the window's content, as the mobile role panel's tabs are built:
   `Lua_UIManagerNewIns:CreateWidget(UINames.UI_Sys_Role_TitleWidget, window, View.m_kRTRANSFORM_Content:GetTransform())`.
-- The widget was drawn over the mobile panel's own background. Here it gets a parchment backdrop, and the attributes
-  widget under it is hidden.
+- The widget was drawn over the mobile panel's own background. Here it gets a parchment backdrop of its own size, and
+  the attributes widget under it is hidden.
+- The widget is about 1500 units wide and the window 610. While it is shown, the window's title bar
+  (`RTransform_Title`, with the close button) is moved to the backdrop's top edge, and the panel is kept inside the
+  screen wherever the window was dragged. The title bar goes back when the widget is hidden or the window closes.
 - The window's close returns the widget.
 - Each click resets `lc_dal_title.pbLocked`, so a refused request cannot lock the widget for the session.
 
@@ -66,4 +87,7 @@ The original never opened the system: function 14 needs base level 9999, and no 
     next request.
   - The rank survived a restart.
 - **Tests.** `TitleTests` cover the full login sync and the rank order. They also check the level, power and Crest
-  refusals, the increment, the Crest payment and the public title.
+  refusals, the increment, the Crest payment, the public title, every rank's attributes, and the stats and power they
+  give.
+- **Not checked in the real client yet.** The attribute values on the panel and the moved title bar. The bar's place
+  comes from the rectangles in the client's prefabs (`UI_Sys_RoleWindow`, `UI_Sys_Role_TitleWidget`).
