@@ -5,6 +5,7 @@ using Romsg;
 using Ro3Emu.Server.Accounts;
 using Ro3Emu.Server.Accounts.Persistence;
 using Ro3Emu.Server.Data;
+using Ro3Emu.Server.Data.Config;
 using Ro3Emu.Server.Maps;
 
 namespace Ro3Emu.Server.Game;
@@ -196,6 +197,8 @@ public sealed partial class WardrobeService
         if (result == 0 && Owns(current, req.AppearanceId)) result = ErrorCodes.ShopAppearanceOwned; // (inferred) already unlocked.
         var costs = row is { } r ? Materials(r) : [];
         if (result == 0 && costs.Count == 0) result = ErrorCodes.FeatureUnavailable; // No free unlock path inferred.
+        // The Starshatter Dragon's _kMaterial is the price of its ceremony (FlyingDragonService), not of a plain unlock.
+        if (result == 0 && row is { } look && new WardRobeConfig(look).SyntheticMethod > 0) result = ErrorCodes.FeatureUnavailable; // (inferred)
         if (result == 0 && costs.Any(c => c.Entry <= 0 || c.Count <= 0 || _data.Row("ItemConfig", c.Entry) == null))
             result = ErrorCodes.FeatureUnavailable;
         if (result == 0)
@@ -462,7 +465,7 @@ public sealed partial class WardrobeService
     private int Validate(GameSession session, DBWardRobeInfo info, int id, bool requireOwned)
     {
         if (Row(id) is not { } row || GameData.Int(row, "_iType") is < 1 or > MaxSlot) return ErrorCodes.Parameter;
-        if (GameData.Int(row, "_iDisable") > 0) return ErrorCodes.FeatureUnavailable;
+        if (!ReopenedLooks.Listed(row)) return ErrorCodes.FeatureUnavailable;
         int sex = (int)GameData.Int(row, "_iSexNeed");
         if (sex != 0 && sex != session.Role!.Sex) return ErrorCodes.Parameter;
         // WardRobeConfig has no job column; mount appearances have a MountsConfig._kJob allowlist.

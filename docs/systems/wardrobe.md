@@ -22,6 +22,23 @@ The first added favorite resends a full 5034 **(inferred compatibility)**. An em
 
 Mount appearances (type 6) are linked to mount ownership; see [mount-totem.md](mount-totem.md).
 
+## Reopened looks
+
+Fork addition (owner's decision, 2026-12-22). The client ships six looks complete but switches them off with `_iDisable`
+1: 20060010 (Phoenix face paint) and 90040001 (Phoenix footprints), both pieces of the suit 40060010, 40030011 (Meow Go
+costume), 50050406 (cat tail), 60040032 (cat cart) and 60060010 (Starshatter Dragon). This server opens all six.
+
+| Rule | Where |
+| --- | --- |
+| The six are accepted like any other look: unlocked by their items, worn, saved in plans, lit with their mounts | `ReopenedLooks.Listed` (server), used by `WardrobeService.Validate` and `WardrobeService.Mounts.cs` |
+| 31188 refuses a look with `_iSyntheticMethod` 1, the dragon: its Lord's Mane pays for the ceremony in [starshatter.md](starshatter.md) **(inferred)** | `WardrobeService.RedeemAsync` |
+| The wardrobe lists them: `Lua_CFG_WardRobeConfig.ctor`, the only reader of `_iDisable`, runs again after the rows are changed | `ReopenedLooks.Inject` (client hooks) |
+| Five get icons of their own; the dragon keeps `wardrobe_icon_mount_dragon` | `src/Ro3Emu.ClientHooks/Textures/item_10112*.png` through `TextureSwap` |
+
+Without the hook a player can still wear an unlocked one, but the wardrobe does not show it. Items unlock the costume
+(3993403, 3993404), the tail (3025503) and the dragon (1501004); the suit's purchase includes both Phoenix pieces. The
+cat cart has no source yet.
+
 `WardRobeConfig._iSkillID`, `_iVideo` and `_iSkillVideo` are previews only: the client reads them in the wardrobe and shop
 panels (`Lua_CFG_WardRobeConfig.GetSkillId`, `UI_Sys_WardrobePanelCtrl._showDetailsInfo`, `UI_Sys_AppearanceShopWidgetCtrl`,
 `UI_Sys_Shop_UnblockingPanelCtrl`) and nowhere else, so wearing a look grants no skill. Two rows carry one: the dragon mount

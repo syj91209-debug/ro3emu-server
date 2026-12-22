@@ -19,20 +19,20 @@ public sealed partial class WardrobeService
 {
     private FrozenDictionary<long, int>? _mountAppearances;
 
-    /// <summary>MountsConfig ID to its listed (not disabled) type-6 appearance, by WardRobeConfig._iSystemID.</summary>
+    /// <summary>MountsConfig ID to its listed (<see cref="ReopenedLooks.Listed"/>) type-6 appearance, by WardRobeConfig._iSystemID.</summary>
     internal int MountAppearance(long mountId)
     {
         _mountAppearances ??= _data.Table("WardRobeConfig").Values
-            .Where(r => GameData.Int(r, "_iType") == MountSlot && GameData.Int(r, "_iDisable") <= 0
+            .Where(r => GameData.Int(r, "_iType") == MountSlot && ReopenedLooks.Listed(r)
                 && GameData.Int(r, "_iSystemID") > 0 && GameData.Int(r, "_iID") > 0)
             .GroupBy(r => GameData.Int(r, "_iSystemID"))
             .ToFrozenDictionary(g => g.Key, g => (int)g.Min(r => GameData.Int(r, "_iID")));
         return _mountAppearances.GetValueOrDefault(mountId);
     }
 
-    /// <summary>The MountsConfig ID behind a listed (not disabled) type-6 look, by its _iSystemID; zero otherwise.</summary>
+    /// <summary>The MountsConfig ID behind a listed type-6 look, by its _iSystemID; zero otherwise.</summary>
     internal int SystemMount(int appearanceId) =>
-        Row(appearanceId) is { } row && GameData.Int(row, "_iType") == MountSlot && GameData.Int(row, "_iDisable") <= 0
+        Row(appearanceId) is { } row && GameData.Int(row, "_iType") == MountSlot && ReopenedLooks.Listed(row)
             && GameData.Int(row, "_iSystemID") is var id and > 0 and <= int.MaxValue ? (int)id : 0;
 
     /// <summary>

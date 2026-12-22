@@ -13,6 +13,7 @@ public readonly partial record struct WardRobeConfig(JsonElement Row)
     [ConfigField("_iMain")] public partial long Main { get; }
     [ConfigField("_iQuality")] public partial long Quality { get; }
     [ConfigField("_iSexNeed")] public partial long SexNeed { get; }
+    [ConfigField("_iSyntheticMethod")] public partial long SyntheticMethod { get; }
     [ConfigField("_iSystemID")] public partial long SystemId { get; }
     [ConfigField("_iType")] public partial long Type { get; }
     [ConfigField("_kMaterial")] public partial long[][] Material { get; }

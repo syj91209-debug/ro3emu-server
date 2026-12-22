@@ -645,7 +645,7 @@ public sealed class MountTests : IAsyncLifetime
     [ClientDataFact]
     public async Task LoginOwnsTheMountOfAShopLookBoughtBeforeThePurchaseGrantedIt()
     {
-        const int DisabledLook = 60040032; // WardRobeConfig type 6 with _iDisable 1, though MountsConfig lists it.
+        const int Reopened = ReopenedLooks.CatCart; // WardRobeConfig type 6 with _iDisable 1, opened again by this server.
         var roles = _app.Services.GetRequiredService<RoleStore>();
         var loop = _app.Services.GetRequiredService<GameLoop>();
         long role;
@@ -657,13 +657,13 @@ public sealed class MountTests : IAsyncLifetime
                 // A role saved by the previous server: the Fashion shop lit the look in 5034 but wrote no 5012 ownership.
                 var looks = session.Profile.Wardrobe!.Clone();
                 looks.AllLightUpAppearances[BigPoring] = new DBAppearanceInfo { AppearanceId = BigPoring };
-                looks.AllLightUpAppearances[DisabledLook] = new DBAppearanceInfo { AppearanceId = DisabledLook };
+                looks.AllLightUpAppearances[Reopened] = new DBAppearanceInfo { AppearanceId = Reopened };
                 roles.SaveWardrobe(role, looks.ToByteArray());
                 _app.Services.GetRequiredService<MountService>().Load(session);
                 return Task.CompletedTask;
             });
             Assert.Equal(0, session.Mounts!.Mounts[BigPoring].OverdueTimeMs);
-            Assert.False(session.Mounts.Mounts.ContainsKey(DisabledLook));
+            Assert.Equal(0, session.Mounts.Mounts[Reopened].OverdueTimeMs);
             Assert.Equal(0, StoredMounts(roles, role).Mounts[BigPoring].OverdueTimeMs);
         }
         await using (var a = await InWorld("Alice", false))
@@ -676,7 +676,7 @@ public sealed class MountTests : IAsyncLifetime
             Assert.Equal(0, (await Next(a, MountService.Ride, PlayerRiderMountResp.Parser)).Result);
             Assert.Equal(BigPoring, MountService.Rider(Session("alice")));
         }
-        Assert.False(StoredMounts(roles, role).Mounts.ContainsKey(DisabledLook));
+        Assert.True(StoredMounts(roles, role).Mounts.ContainsKey(Reopened));
     }
 
     [ClientDataFact]

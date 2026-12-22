@@ -42,7 +42,8 @@ separate ownership, selected slot and visible riding. In particular:
   Both `overdueTimeMs` values are absolute Unix ms, zero permanent (`LC_FashionShowFunc.lua:256-286`); the appearance
   keeps the longer of its existing and the mount's lifetime. Mount expiry removes expired appearances in the same
   commit, and wardrobe login lights any owned mount still missing (repair of roles saved before this link).
-  Disabled (`_iDisable`) rows are not listed by the client and are not lit. See `WardrobeService.Mounts.cs`.
+  Both disabled (`_iDisable`) rows, the cat cart 60040032 and the Starshatter Dragon 60060010, are reopened by this
+  server ([wardrobe.md](wardrobe.md)) and are lit like the others. See `WardrobeService.Mounts.cs`.
 - `EtchantPlanMax=4`; the UI uses indices 0-3 and keeps default plan 0 immutable. Configured default
   parts are seeded in each plan. 32748 pays the configured currency cost and persists the server
   preview. 32749 accepts only that paid preview for the exact mount/plan/part. 32750 selects a plan.
