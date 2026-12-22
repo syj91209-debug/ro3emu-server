@@ -212,7 +212,7 @@ public sealed partial class TeamService
         await PublishMemberAsync(team!, req.MemberGuid);
     }
 
-    /// <summary>42009/11 popup outcome only; no inferred teleport is performed.</summary>
+    /// <summary>42009: the leader calls the party to follow. It opens the members' popup (42010) and moves nobody.</summary>
     public Task RallyAsync(GameSession s, RallyTeamReq req) =>
         RunTeamAsync(s, "team/rally", () => RallyCoreAsync(s, req));
 
@@ -229,6 +229,12 @@ public sealed partial class TeamService
         }
     }
 
+    /// <summary>
+    /// 42011: a member answers the rally popup. Agreeing turns the member's follow on here: on isAgree,
+    /// LC_DAL_Team._processRallyResp only shows "following the leader" (UIWords 24166, 24165 in a group) and, unlike
+    /// LC_DAL_VirtualTeam's handler, sends no 42031. The follow button and LC_System_Team_Follow read isFollow
+    /// of the member's card, so the server has to set it (inferred from those two). Refusing changes nothing (inferred).
+    /// </summary>
     public Task RallyResponseAsync(GameSession s, RallyTeamMemberResponse req) =>
         RunTeamAsync(s, "team/rally-response", () => RallyResponseCoreAsync(s, req));
 
@@ -242,6 +248,9 @@ public sealed partial class TeamService
         team!.Rallies.Remove(self);
         if (Session(team.Leader) is { } leader)
             await leader.SendGameAsync(TeamRallyResponseNotify, new RallyTeamMemberResponse { RallyType = req.RallyType, IsAgree = req.IsAgree, OperGuid = self, InviteGuid = team.Leader });
+        if (!req.IsAgree) return;
+        team.Following.Add(self);
+        await PublishMemberAsync(team, self);
     }
 
     /// <summary>42034: leader posts a special recruitment link to joined IM recruit channels (LC_DAL_Team:2874-2904).</summary>
