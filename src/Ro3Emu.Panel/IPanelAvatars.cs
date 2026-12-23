@@ -27,6 +27,9 @@ public interface IPanelAvatars
     /// <summary>A picture in the account's slots (any picture when <paramref name="account"/> is null: staff); null otherwise.</summary>
     Task<byte[]?> PictureAsync(string? account, string picture);
 
+    /// <summary>A picture some character wears now, for the public pages; null for any other, so one taken down is gone.</summary>
+    Task<byte[]?> WornPictureAsync(string picture);
+
     /// <summary>Staff: every character's custom avatar now; null while the feature is off.</summary>
     Task<IReadOnlyList<PanelAvatarWorn>?> WornAsync();
 

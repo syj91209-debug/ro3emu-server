@@ -29,10 +29,6 @@ const profileLink = (name, attrs) => link('/profiles/' + encodeURIComponent(name
 const guildHue = id => Math.round((Number(id) * 137.508) % 360);
 const guildColor = id => `hsl(${guildHue(id)} 62% 58%)`;
 
-const guildTabs = current => h('div', { class: 'seg', role: 'tablist', 'aria-label': 'Guilds and territory' },
-  link('/guilds', { role: 'tab', 'aria-selected': String(current === 'guilds') }, icon('flag'), 'Guilds'),
-  link('/territory', { role: 'tab', 'aria-selected': String(current === 'territory') }, icon('map'), 'Territory map'));
-
 function rankTable(ranks) {
   return ranks.length
     ? table([
@@ -59,7 +55,7 @@ function achievementCard(a) {
 async function profilePage(name) {
   const p = await api('GET', '/api/profiles/' + encodeURIComponent(name));
   const crumbs = [{ href: '/', label: 'Home' }, { label: 'Profiles' }, { label: p.name }];
-  const head = pageHead({ crumbs, title: p.name, art: thumb(p.classIcon, p.class, 'cls', 'xl'),
+  const head = pageHead({ crumbs, title: p.name, art: medal(p.avatar, p.name),
     after: [p.online ? chip('online', 'Online') : chip('', 'Offline'), chip('plain', p.class)],
     meta: [['Guild', p.guild ? guildName(p.guild) : '-'], p.position && ['Position', p.position], p.title && ['Title', p.title.name]].filter(Boolean) });
   const kpis = h('section', { class: 'kpis', 'aria-label': 'Key figures' },
@@ -99,7 +95,7 @@ async function guildsPage() {
     ], shown, { onrow: g => navigate('/guilds/' + g.guild.id) })
     : emptyState('users', text ? 'No guild matches' : 'No guilds yet', text ? 'Try part of the name.' : 'Guilds founded in the game show up here.');
   return [pageHead({ crumbs: [{ href: '/', label: 'Home' }, { label: 'Guilds' }], title: 'Guilds',
-    subtitle: 'Every guild of the realm by prestige, with the land it holds.', actions: [guildTabs('guilds'), densityToggle()] }),
+    subtitle: 'Every guild of the realm by prestige, with the land it holds.', actions: densityToggle() }),
   h('section', { class: 'card' }, h('div', { class: 'card-head' }, filterForm('/guilds', query, [], 'Guild or leader')), rows,
     h('div', { class: 'card-foot' }, h('span', null, mono(num(shown.length)), shown.length === 1 ? ' guild' : ' guilds')))];
 }
@@ -108,7 +104,7 @@ async function guildPage(id) {
   const g = await api('GET', '/api/guilds/' + encodeURIComponent(id));
   const s = g.summary;
   const members = table([
-    { label: 'Name', grow: true, value: m => profileLink(m.name) },
+    { label: 'Name', grow: true, value: playerName },
     classCol, levelCol,
     { label: 'Position', opt: true, value: m => m.position },
     { label: 'Merit', num: true, opt: true, value: m => m.merit ? num(m.merit) : h('span', { class: 'muted' }, '-') },

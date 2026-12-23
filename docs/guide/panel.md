@@ -6,8 +6,8 @@ the player at once, and the panel never writes the database behind the server's 
 
 | Who | Pages |
 |---|---|
-| everyone | Home (status, version, players online, uptime, accounts and characters; latest news, who's online, top 5 by level) · Database (its overview, Items, Monsters, Maps) · Community (Who's online, Rankings, Guilds and the territory map, News) · Market · Kafra Shop · every character's public profile |
-| a player, logged in with the game account | My account, a sidebar of pages: Overview (key figures, characters with class, level, map and guild, the latest points, created and last played) · Daily check-in · Kafra Points · Custom avatars · Security (password, 2FA, browsers, logins) · the sheet of each own character · buying in the Kafra Shop |
+| everyone | Home (the busiest map's scene with its players, see [The look](#the-look); today's things to do, latest news, top 5 by level, field bosses) · Database (its overview, Items, Monsters, Maps) · Community (Who's online, Rankings, Guilds and the territory map, News) · Market · Kafra Shop · every character's public profile |
+| a player, logged in with the game account | My account, a sidebar of pages: Overview (key figures, characters with class, level, map and guild, the latest points, created and last played) · Daily check-in · Kafra Points · Custom avatars · Security (password, 2FA, browsers, logins) · the sheet of each own character · buying in the Kafra Shop and claiming its Kafra Journey |
 | a Moderator | Dashboard (the server's own metrics) · Accounts (search, detail, login history, deleted characters, ban and unban, Kafra Points) · every character's sheet and mailbox · Reports · Audit log |
 | a GM | the Moderator's pages and Mail & rewards · Gift codes · GM console · News editor · Broadcasts · Economy log · Character actions (kick, teleport, rename, items and currencies, restore) · Kafra Points grants · Item tracking |
 | an Admin | the GM's pages and Staff roles · Server control (restart, shutdown, maintenance, backups, updates) · 2FA resets |
@@ -138,6 +138,7 @@ Each tool is a page of the admin area's sidebar; each change is written to the a
 - *My account → Custom avatars* (`/account/avatar`; `/avatar` leads there) holds three named picture slots per
   account: a player uploads a picture into one (the page crops it to 128x128), renames or empties it; characters wear
   one through the game's avatar list. Nobody reviews an upload. The overview shows how many slots hold a picture.
+- A picture some character wears is public: the pages show players with it (`/avatars/<16 hex digits>.png`, no login).
 - *Admin → Custom avatars* lists what every character wears for a Moderator, who can take a picture down; a GM gives
   a character nobody plays an NPC's head. Both are audited.
 
@@ -152,6 +153,11 @@ Each tool is a page of the admin area's sidebar; each change is written to the a
   pick ([web shop](../systems/kafra-points.md#the-web-shop)). `GET /api/account/shop` lists the packages, the
   balance and the account's characters; `POST /api/account/shop` `{offer, character, order}` buys one, and a refusal
   answers 400 with its reason.
+- *Kafra Shop → Kafra Journey* (`/shop/journey`) is the looping top-up event
+  ([Kafra Journey](../systems/kafra-journey.md)): a player claims the stations their top-ups have reached for a character
+  they pick. `GET /api/account/journey` reads the trip, `POST /api/account/journey` `{character, place}` claims the next
+  station; a refusal answers 400 with its reason. A Moderator sees an account's journey, without its buttons
+  (`GET /api/admin/accounts/<name>/journey`).
 - *My account → Daily check-in* (`/account/checkin`) shows the check-in value, what each check-in would leave, a
   chart of the value over 30 days and every check-in the server returns; the overview shows what today's check-in
   pays and leads there ([daily check-in](../systems/kafra-points.md#the-daily-check-in)).
@@ -351,6 +357,24 @@ The panel can carry your server's name and look instead of RO3Emu's. Every field
 The values reach the pages as text. A colour that is not `#rrggbb` is ignored, and so is a logo path that leaves the
 data folder or a download address that is neither `https://` nor a path on the site. The logo is served at `/brand/logo` and cached by the browser until the file changes.
 
+## The look
+
+The site is drawn in the scenes of the game's own kinds of map *(a fork addition)*: `meadow`, `town` (by day from 06:00
+to 18:00 in the visitor's own time zone, else by night), `forest`, `sand`, `sea`, `mine`, `magic` and `war`. The
+drawings in `www/scenes/` are this project's own; the monsters, paintings, classes and map outlines are the operator's own
+[pictures](#pictures). `www/scenes.js` puts up a page's scene and `www/scenes.css` styles it.
+
+- **Home** stands in the map most players are on now, towns included, with up to four of them in the scene and a sign
+  that names the map. Of two maps as busy, the kind this browser saw last stays. With nobody online it is the meadow.
+- A map's, a monster's and a map card's scene is the kind of that map. The server decides the kind
+  (`PanelMapKinds`) *(inferred: the client has no such field; the map's resource name and `_iSceneType` decide)* and
+  sends it as `mapKind` (`/api/online`) and `kind` (`/api/maps`, a monster's spawns).
+- Every other public page has one scene of its own (`pageScene` in `scenes.js`); the admin pages have none.
+- **Players** are shown with the head they wear in the game: their [custom avatar](../systems/custom-avatars.md) or
+  monster head, else the head outfit (`icons/heads/`), else the class emblem (`PanelBackend.Avatars.cs`).
+
+A browser that asks for reduced motion gets still scenes.
+
 ## Language
 
 The panel speaks English and Simplified Chinese. The button beside the theme button switches between them and the
@@ -447,6 +471,7 @@ decodes them from the client's Unity bundles into `icons/` of the data folder:
 | `icons/skills/` | SkillConfig `_kIcon` | skill icons for the character sheet |
 | `icons/guilds/` | GuildIconConfig `_kBigIcon` | guild badge frames and designs |
 | `icons/titles/` | TitleConfig `_kTitleIcon02` | title rank emblems for the profiles |
+| `icons/heads/` | SocialOutfitConfig `_kResource1` of the heads (`_iType` 1) | the players' heads on the public pages |
 | `icons/achievements/` | AchievementType, AchievementLevel `_kIcon` | achievement level and category icons |
 
 About 2 500 PNG files, 120 MB, in about 20 seconds; a later export decodes only what a client update changed
@@ -454,8 +479,21 @@ About 2 500 PNG files, 120 MB, in about 20 seconds; a later export decodes only 
 `--no-icons` skips them. A server host that downloads only what it needs (`RO3Emu.exe update --server-files`) also
 gets the bundles the pictures come from, about 550 MB.
 
-The panel serves them under `/img/<folder>/<file>`, only the export's own folders and file names. The pages ask for
-`/img/...?v=<hash of the client file>`, so a picture can be cached for a year and a client update still shows the
+### Pictures of the scenes
+
+Two more folders make the scenes richer. The export does not write them (nor remove them): the operator renders them
+from their own client and puts them beside the others.
+
+| Folder | What |
+|---|---|
+| `icons/motion/` | monsters and NPCs in motion, animated WebP with transparency, named like their icon in `icons/monsters/` or `icons/npcs/`: `<icon>.webp` standing, `<icon>_walking.webp` walking (optional), `<icon>_still.webp` for browsers that ask for reduced motion |
+| `icons/scenes/` | the paintings behind the headings: `<name>.webp` and `<name>-s.webp` for a phone, by the names in `scenes.js` (`meadow`, `town-day`, `town-night`, `forest`, `sand`, `sea`, `mine`, `magic`, `war`, and the pages' `library`, `fields`, `cottage`, `market`, `arena`, `gate`) |
+
+A monster without a moving picture shows its icon, and a page without its painting shows the project's own drawing
+(`www/scenes/<kind>.svg`).
+
+The panel serves them under `/img/<folder>/<file>`, only these folders and their kind of file names. The pages ask for
+`/img/...?v=<hash of the client file>`, so an exported picture can be cached for a year and a client update still shows the
 new one. Without the folder (an export with `--no-icons`, or one made before RO3Emu had pictures) every page still
 works and draws the first letter of the name instead; the next `RO3Emu.exe start` without `--no-icons` adds them.
 

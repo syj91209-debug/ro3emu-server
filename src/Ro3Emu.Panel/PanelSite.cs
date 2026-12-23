@@ -64,7 +64,7 @@ public sealed partial class PanelSite
         _clients = new ClientAddresses(options.TrustedProxies);
         _routes = [.. PublicRoutes(), .. PlayerRoutes(), .. AdminRoutes(), .. ToolRoutes(), .. DatabaseRoutes(), .. CharacterRoutes(),
             .. SecurityRoutes(), .. StaffRoutes(), .. ReportRoutes(), .. CharacterActionRoutes(), .. ServerRoutes(), .. UpdateRoutes(), .. PlayerPageRoutes(), .. WikiRoutes(),
-            .. SuspicionRoutes(), .. KafraPointRoutes(), .. KafraShopRoutes(), .. KafraCheckInRoutes(), .. AvatarRoutes()];
+            .. SuspicionRoutes(), .. KafraPointRoutes(), .. KafraShopRoutes(), .. KafraCheckInRoutes(), .. KafraJourneyRoutes(), .. AvatarRoutes()];
     }
 
     /// <summary>
@@ -92,6 +92,11 @@ public sealed partial class PanelSite
         if (path.StartsWith(ImagePrefix, StringComparison.Ordinal))
         {
             await SendImageAsync(context, path);
+            return;
+        }
+        if (AvatarFile().Match(path) is { Success: true } worn)
+        {
+            await SendAvatarAsync(context, worn.Groups["picture"].Value);
             return;
         }
         if (path == LogoPath)
@@ -142,12 +147,15 @@ public sealed partial class PanelSite
 
     private const string ImagePrefix = "/img/";
 
-    /// <summary>The picture folders the data export writes (DataExport IconExport) and the names it gives the files.</summary>
-    [GeneratedRegex(@"^/img/(items|monsters|classes|maps|skills|pets|npcs|mounts|events|guilds|titles|achievements)/[A-Za-z0-9_\-]+\.png$")]
+    /// <summary>
+    /// The picture folders the data export writes (DataExport IconExport) and the names it gives the files, and the two
+    /// folders an operator may add beside them for the scenes: monsters in motion and paintings (docs/guide/panel.md).
+    /// </summary>
+    [GeneratedRegex(@"^/img/((items|monsters|classes|maps|skills|pets|npcs|mounts|events|guilds|titles|achievements|heads)/[A-Za-z0-9_\-]+\.png|(motion|scenes)/[A-Za-z0-9_\-]+\.webp)$")]
     private static partial Regex ImagePath();
 
     /// <summary>
-    /// A picture from the image folder: only the export's own folders and file names, so no request reaches another
+    /// A picture from the image folder: only the folders and file names above, so no request reaches another
     /// file. The pages ask with ?v=&lt;the source's hash&gt;, so a picture never changes under its address and may be kept
     /// for a year. A missing one is a plain 404; the page then draws its letter.
     /// </summary>
@@ -170,7 +178,7 @@ public sealed partial class PanelSite
             response.StatusCode = StatusCodes.Status304NotModified;
             return;
         }
-        response.ContentType = "image/png";
+        response.ContentType = path.EndsWith(".webp", StringComparison.Ordinal) ? "image/webp" : "image/png";
         response.ContentLength = info.Length;
         if (!HttpMethods.IsHead(context.Request.Method)) await response.SendFileAsync(file, context.RequestAborted);
     }

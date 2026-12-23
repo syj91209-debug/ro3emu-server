@@ -70,7 +70,7 @@ function codeTable(codes, refresh) {
     { label: 'Per account', num: true, opt: true, value: c => num(c.perAccount) },
     { label: 'Expires', opt: true, value: c => c.expires ? stamp(c.expires) : h('span', { class: 'muted' }, 'never') },
     { label: 'State', value: c => chip(giftStates[c.state] ?? '', c.state) },
-    { label: '', value: c => h('button', { type: 'button', class: 'btn secondary sm', onclick: () => toggle(c, !c.disabled).catch(e => toast(e.message)) },
+    { label: '', value: c => h('button', { type: 'button', class: 'btn secondary sm', onclick: () => toggle(c, !c.disabled).catch(e => toast(e.message, true)) },
       c.disabled ? 'Enable' : 'Disable') },
   ], codes);
 }

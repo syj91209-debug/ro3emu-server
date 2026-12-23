@@ -36,7 +36,7 @@ async function adminBroadcastsPage() {
       { label: 'Left', num: true, value: b => num(b.remaining) },
       { label: 'Next', value: b => stamp(b.next) },
       { label: 'By', opt: true, value: b => mono(b.admin) },
-      { label: '', value: b => h('button', { type: 'button', class: 'btn secondary sm', onclick: () => cancel(b).catch(e => toast(e.message)) }, 'Cancel') },
+      { label: '', value: b => h('button', { type: 'button', class: 'btn secondary sm', onclick: () => cancel(b).catch(e => toast(e.message, true)) }, 'Cancel') },
     ], broadcasts)
     : emptyState('bell', 'Nothing repeats', 'A broadcast with a repeat shows up here until its last showing.');
   return adminLayout('broadcasts',

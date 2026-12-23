@@ -2,30 +2,36 @@
 // is on it now; a page per map with its monsters and players (/api/maps).
 'use strict';
 
+/** The heads of the first players on a map, over its shape. */
+const mapCrowd = players => players && h('span', { class: 'heads', 'aria-hidden': 'true' }, players.slice(0, 4).map(p => face(p.avatar, p.name)));
+
 async function mapsPage() {
   const query = queryOf();
-  const { maps } = await api('GET', '/api/maps');
+  const [{ maps }, online] = await Promise.all([api('GET', '/api/maps'), api('GET', '/api/online').catch(() => null)]);
+  const crowds = new Map(playersByMap(online?.players || []).map(m => [m.mapId, m.players]));
   const text = (query.q || '').toLowerCase();
   const shown = text ? maps.filter(m => m.name.toLowerCase().includes(text) || String(m.id) === text) : maps;
   const filters = filterForm('/maps', query, [], 'Map name or ID');
   const levels = m => m.monsters ? (m.minLevel === m.maxLevel ? 'Lv ' + m.minLevel : `Lv ${m.minLevel}-${m.maxLevel}`) : 'No monsters';
   const tiles = shown.length
-    ? h('ul', { class: 'map-tiles' }, shown.map(m => h('li', null, link('/maps/' + m.id, { class: 'map-tile' },
-      h('span', { class: 'map-art' }, thumb(m.image, m.name, 'map', 'fill')),
+    ? h('ul', { class: 'map-cards' }, shown.map(m => h('li', null, link('/maps/' + m.id, { class: 'mp ' + kindClass(m.kind) },
+      mapShape(m.image), mapCrowd(crowds.get(m.id)),
       h('b', null, m.name),
       h('span', { class: 'sub' }, levels(m), m.monsters ? ` · ${plural(m.monsters, 'monster')}` : '',
         m.players ? ` · ${m.players} online` : '')))))
     : emptyState('search', 'No map matches', 'Try part of the name.');
   return [pageHead({ crumbs: dbCrumbs({ label: 'Maps' }), title: 'Maps',
     subtitle: 'Every map in the game, with the monsters that live there and who is on it now.' }),
-  h('section', { class: 'card' }, h('div', { class: 'card-head' }, filters), body(tiles),
-    h('div', { class: 'card-foot' }, h('span', null, mono(num(shown.length)), shown.length === 1 ? ' map' : ' maps')))];
+  h('section', { class: 'card' }, h('div', { class: 'card-head' }, filters), !shown.length && tiles,
+    h('div', { class: 'card-foot' }, h('span', null, mono(num(shown.length)), shown.length === 1 ? ' map' : ' maps'))),
+  shown.length > 0 && tiles];
 }
 
 async function mapPage(id) {
   const [detail, world] = await Promise.all([api('GET', '/api/maps/' + encodeURIComponent(id)),
     api('GET', '/api/maps/' + encodeURIComponent(id) + '/world').catch(() => null)]);
   const map = detail.map;
+  mapScene(map.kind);
   const monsters = detail.monsters.length
     ? table([
       { label: 'Monster', grow: true, value: s => monsterName(s.monster.id, s.monster.name, s.monster.rank, s.monster.icon) },
@@ -37,7 +43,7 @@ async function mapPage(id) {
     : emptyState('paw', 'No monsters here', 'A town, or a map whose monsters come with a quest or an event.');
   const players = detail.players.length
     ? table([
-      { label: 'Name', grow: true, value: p => h('span', { class: 'strong' }, p.name) },
+      { label: 'Name', grow: true, value: playerName },
       classCol, levelCol,
     ], detail.players, { short: true })
     : emptyState('users', 'Nobody is here right now', null);

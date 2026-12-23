@@ -124,7 +124,7 @@ async function territoryPage() {
     : emptyState('clock', 'No battle scheduled', 'The war\'s calendar comes from the game data.');
   return [pageHead({ crumbs: [{ href: '/', label: 'Home' }, { href: '/guilds', label: 'Guilds' }, { label: 'Territory map' }], title: 'Territory map',
     subtitle: 'Who holds the land, the war\'s stage and the sieges, as the server runs them. Refreshed every 5 seconds at most.',
-    actions: [guildTabs('territory'), h('button', { type: 'button', class: 'btn secondary sm', onclick: route }, 'Refresh')] }),
+    actions: [h('button', { type: 'button', class: 'btn secondary sm', onclick: route }, 'Refresh')] }),
   kpis,
   h('div', { class: 'grid' },
     h('div', { class: 'span-8' }, card('The land', null, body(schematic(t.zones)), legend)),

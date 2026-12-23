@@ -81,7 +81,7 @@ async function eventsPage() {
     kpiLive('Next up', 'clock', next ? countdown(next.time.start, '', 'now') : '-', null, next ? next.event.name + ' · ' + localTime(next.time.start) : 'nothing this week'),
     kpi('This week', 'list', num(all.length), all.length === 1 ? 'opening' : 'openings', plural(cal.events.length, 'timed event')),
     kpi('Season', 'star', num(cal.season.length), null, cal.openContent ? 'the server keeps the season open' : 'long-running events')),
-  h('div', { class: 'grid' }, h('div', { class: 'span-7' }, todayCard), h('div', { class: 'span-5' }, card('Every timed event', null, kinds || emptyState('calendar', 'No timed events', null)))),
+  h('div', { class: 'grid' }, h('div', { class: 'span-5' }, todayCard), h('div', { class: 'span-7' }, card('Every timed event', null, kinds || emptyState('calendar', 'No timed events', null)))),
   card('The week ahead', null, body(week)),
   card('Season events', null, season, 'Card pools, passes and season events: open from the first date to the second.')];
 }

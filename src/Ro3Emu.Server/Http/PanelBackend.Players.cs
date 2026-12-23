@@ -35,14 +35,15 @@ public sealed partial class PanelBackend
         var guild = await accounts.ReadPanelAsync<GuildStore.State?>(new GuildReadPlan(GuildReadKind.ForRole, role.Id));
         string position = guild?.Members.GetValueOrDefault(role.Id) is { } member ? PositionName(member.Official) : "";
         var guildRef = guild != null ? GuildRef(guild) : null;
+        string face = await FaceAsync(role.Id, career);
         if (Hidden(blobs.GetValueOrDefault("settings")))
             return new PanelProfile(role.Name, ClassName(career), ClassIcon(career), level, progress.JobLevel, online != null, true, guildRef, position,
-                null, [], null, []);
+                null, [], null, [], face);
         var items = await accounts.ReadPanelAsync<List<InvItem>>(new ItemReadPlan(role.Id));
         var levels = blobs.GetValueOrDefault("equip_levels") is { Length: > 0 } saved ? JsonSerializer.Deserialize<EquipLevels>(saved) ?? new() : new();
         var worn = Equipment(new CharacterState(role, progress, [.. items.Where(i => i.Grid > 0)], levels, 0, 0, 0, 0, Live: false));
         return new PanelProfile(role.Name, ClassName(career), ClassIcon(career), level, progress.JobLevel, online != null, false, guildRef, position,
-            Title(blobs.GetValueOrDefault("title")), worn, Achievements(blobs.GetValueOrDefault("achievements")), await RoleRanksAsync(role));
+            Title(blobs.GetValueOrDefault("title")), worn, Achievements(blobs.GetValueOrDefault("achievements")), await RoleRanksAsync(role), face);
     }
 
     /// <summary>
@@ -118,7 +119,7 @@ public sealed partial class PanelBackend
         foreach (var (info, board) in BoardList.Where(b => !b.Info.Guild))
         {
             var rows = (await CharacterRowsAsync(board, 0, hidden)).Take(BoardSize).ToList();
-            int at = rows.FindIndex(row => row.Name == role.Name);
+            int at = rows.FindIndex(row => row.Role == role.Id);
             if (at >= 0) positions.Add(new PanelRankPosition(info.Id, info.Title, at + 1, rows[at].Score, info.Score));
         }
         return positions;
@@ -139,12 +140,13 @@ public sealed partial class PanelBackend
         var (map, league) = (await TerritoryAsync(), await LeagueAsync());
         var online = (await OnlineRowsAsync()).Select(r => r.RoleId).ToHashSet();
         var current = await accounts.ReadPanelAsync<Dictionary<long, (string Name, int Career, int Level)>>(new PanelRoleNamesRead([.. guild.Members.Keys]));
+        var faces = await FacesAsync([.. guild.Members.Values.Select(m => new Face(m.RoleId, current.TryGetValue(m.RoleId, out var c) ? c.Career : m.Career))]);
         var merit = (await ranks.TopAsync(RankService.BattleGlory, MeritBoardRows)).ToDictionary(r => r.Id, r => r.Score);
         var members = guild.Members.Values
             .Select(m => (Member: m, Now: current.TryGetValue(m.RoleId, out var c) ? c : (m.Name, m.Career, m.Level)))
             .OrderBy(m => PositionSort(m.Member.Official)).ThenByDescending(m => m.Now.Level).ThenBy(m => m.Now.Name, StringComparer.OrdinalIgnoreCase)
             .Select(m => new PanelGuildMember(m.Now.Name, ClassName(m.Now.Career), ClassIcon(m.Now.Career), m.Now.Level, PositionName(m.Member.Official),
-                online.Contains(m.Member.RoleId), merit.GetValueOrDefault(m.Member.RoleId)))
+                online.Contains(m.Member.RoleId), merit.GetValueOrDefault(m.Member.RoleId), faces.GetValueOrDefault(m.Member.RoleId, "")))
             .ToList();
         var zones = map.Zones.Where(z => z.Owner?.Id == id).Select(z => new PanelHeldZone(z.Id, z.Name, z.Kind, z.MapId, z.Image)).ToList();
         var castles = map.Castles.Where(c => c.Defender?.Id == id).Select(c => c.Name).ToList();

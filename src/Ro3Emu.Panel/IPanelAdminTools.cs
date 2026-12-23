@@ -78,6 +78,15 @@ public interface IPanelAdminTools
     /// <summary>Sets the account's check-in value back to the base for the reset's cost; refuses with
     /// <see cref="PanelRefusalException"/> a value not below the base and a balance too low.</summary>
     Task<PanelKafraCheckInResult> ResetKafraCheckInAsync(string account);
+
+    /// <summary>The account's trip in the looping top-up event (docs/systems/kafra-journey.md);
+    /// <see cref="PanelKafraJourney.Closed"/> while the event is off, null when there is no such account.</summary>
+    Task<PanelKafraJourney?> KafraJourneyAsync(string account);
+
+    /// <summary>Claims the station at <paramref name="place"/> (the page's <see cref="PanelKafraJourney.Place"/>) for the account's
+    /// character <paramref name="character"/>; refuses with <see cref="PanelRefusalException"/> a closed event, a character of
+    /// another account, and a station not reached or claimed already. The journey's own log records it.</summary>
+    Task<PanelKafraJourneyClaim> ClaimKafraJourneyAsync(string account, long character, long place);
 }
 
 /// <summary>A request the server refused for a reason the admin can fix (an unknown item, a character not online);
@@ -172,3 +181,44 @@ public sealed record PanelKafraCheckInDay(DateOnly Day, string Kind, long Points
 /// <param name="Change">The change of the value in hundredths of a percent; 0 for a reset.</param>
 /// <param name="State">The check-in after it.</param>
 public sealed record PanelKafraCheckInResult(long Points, int Change, PanelKafraCheckIn State);
+
+/// <param name="Open">Whether stations are claimed today (Ro3Emu:KafraJourney:Enabled, with Kafra Points on).</param>
+/// <param name="Crystals">The base crystals of all the account's top-ups.</param>
+/// <param name="Trip">The trip it is on, from 1: the one with its first unclaimed station.</param>
+/// <param name="Progress">The crystals into that trip, at most its length.</param>
+/// <param name="Place">The next station to claim, counted over all trips; the claim names it.</param>
+/// <param name="Unclaimed">The stations reached and not claimed, those of later trips included.</param>
+/// <param name="Finished">Whether it has made every trip there is.</param>
+/// <param name="Blessed">Whether the next station is blessed.</param>
+/// <param name="TripsToPity">The trips it may still have to make before a first station wins the blessing for certain; 0 on that
+/// trip; null when that never happens.</param>
+/// <param name="ExtraDraws">The draws a blessed station adds from its pool.</param>
+/// <param name="PityTrips">The trips without a blessing that make the next one certain; 0: never.</param>
+/// <param name="MaxTrips">The most trips an account makes; 0: no limit.</param>
+/// <param name="Stations">The stations of the current trip, in order.</param>
+/// <param name="History">The latest stations claimed, newest first.</param>
+public sealed record PanelKafraJourney(bool Open, long Crystals, long Trip, long Progress, long Place, long Unclaimed, bool Finished,
+    long Tickets, bool Blessed, long? TripsToPity, int ExtraDraws, int PityTrips, int MaxTrips, IReadOnlyList<PanelKafraStation> Stations,
+    IReadOnlyList<PanelKafraRecipient> Characters, IReadOnlyList<PanelKafraStop> History)
+{
+    /// <summary>The answer while the event is off.</summary>
+    public static PanelKafraJourney Closed { get; } = new(false, 0, 1, 0, 0, 0, false, 0, false, null, 0, 0, 0, [], [], []);
+}
+
+/// <param name="Crystals">The crystals of the trip that reach it.</param>
+/// <param name="State">claimed, ready (the next to claim), waiting (reached, after an unclaimed one) or ahead.</param>
+/// <param name="Blessed">Whether it was, or will be, claimed with the blessing.</param>
+/// <param name="Won">Whether claiming it won a blessing.</param>
+/// <param name="Extra">What the blessing added, once claimed.</param>
+/// <param name="Pool">What a blessed claim draws from, without the chances: the website does not publish them.</param>
+public sealed record PanelKafraStation(long Crystals, string State, bool Blessed, bool Won, IReadOnlyList<PanelKafraGood> Goods,
+    IReadOnlyList<PanelKafraGood> Extra, int Tickets, IReadOnlyList<PanelKafraGood> Pool);
+
+/// <param name="Station">The station's number in its trip, from 1.</param>
+/// <param name="Character">The character the mail went to; empty when it is gone.</param>
+public sealed record PanelKafraStop(long Trip, int Station, string Character, bool Blessed, bool Won, IReadOnlyList<PanelKafraGood> Goods,
+    IReadOnlyList<PanelKafraGood> Extra, int Tickets, DateTimeOffset Time);
+
+/// <param name="Stop">The station just claimed.</param>
+/// <param name="State">The journey after it.</param>
+public sealed record PanelKafraJourneyClaim(PanelKafraStop Stop, PanelKafraJourney State);

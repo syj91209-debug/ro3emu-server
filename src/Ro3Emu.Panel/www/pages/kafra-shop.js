@@ -8,18 +8,13 @@
 routes.push([/^\/shop$/, () => kafraShopPage('crystals'), 'shop'], [/^\/shop\/packs$/, () => kafraShopPage('packs'), 'shop']);
 titles.shop = 'Kafra Shop';
 
-/** The shop's two sub-pages: which offers each sells and how it shows them. */
+/** The shop's two sub-pages (their tabs: scenes.js sectionTabs): which offers each sells and how it shows them. */
 const kafraShopViews = {
-  crystals: { href: '/shop', icon: 'coins', tab: 'Sacred Crystals', title: 'Packages', sells: o => !o.name, tile: shopTile,
+  crystals: { href: '/shop', icon: 'coins', title: 'Packages', sells: o => !o.name, tile: shopTile,
     subtitle: 'Spend Kafra Points on the game\'s Sacred Crystal top-up packages, at their in-game prices. What you buy arrives by mail in the game.' },
-  packs: { href: '/shop/packs', icon: 'gift', tab: 'Special packs', title: 'Special packs', sells: o => !!o.name, tile: shopPackTile,
+  packs: { href: '/shop/packs', icon: 'gift', title: 'Special packs', sells: o => !!o.name, tile: shopPackTile,
     subtitle: 'Spend Kafra Points on the realm\'s special packs. What you buy arrives by mail in the game.' },
 };
-
-/** The tabs between the sub-pages. */
-const kafraShopTabs = current => h('div', { class: 'seg', role: 'tablist', 'aria-label': 'Kafra Shop' },
-  Object.entries(kafraShopViews).map(([key, view]) =>
-    link(view.href, { role: 'tab', 'aria-selected': String(key === current) }, icon(view.icon), view.tab)));
 
 /** A fresh order id: 32 hex digits (KafraShopService takes 8 to 64 letters, digits or dashes). */
 const shopOrderId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
@@ -106,8 +101,7 @@ async function kafraShopPage(tab) {
   const view = kafraShopViews[tab];
   const shop = await api('GET', '/api/account/shop');
   const picker = shop.characters.length ? shopPicker(shop.characters) : null;
-  return [pageHead({ crumbs: [{ href: '/', label: 'Home' }, { label: 'Kafra Shop' }], title: 'Kafra Shop', subtitle: view.subtitle,
-    actions: [kafraShopTabs(tab)] }),
+  return [pageHead({ crumbs: [{ href: '/', label: 'Home' }, { label: 'Kafra Shop' }], title: 'Kafra Shop', subtitle: view.subtitle }),
   h('div', { class: 'grid' },
     h('div', { class: 'span-8 stack' }, shopOffers(shop, view, picker, h('div', { class: 'shop-ask' }))),
     h('div', { class: 'span-4 stack' }, card('Your order', null, body(

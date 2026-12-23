@@ -56,7 +56,7 @@ function rewardEditor(initial = []) {
       onclick: () => { if (!rows.some(r => r.item === item.id)) rows.push({ item: item.id, name: item.name, icon: item.icon, count: 1 }); query.value = ''; results.replaceChildren(); draw(); } },
     thumb(item.icon, item.name || String(item.id), 'q1'), mono(String(item.id)), ' ', item.name || 'Item ' + item.id)) : [h('span', { class: 'hint' }, 'No item matches.')]));
   };
-  query.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => search().catch(e => toast(e.message)), 250); });
+  query.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => search().catch(e => toast(e.message, true)), 250); });
   query.addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
   const zeny = h('input', { class: 'input', type: 'number', min: '0', value: '', placeholder: '0', id: 'f-zeny', 'aria-label': 'Zeny' });
   draw();

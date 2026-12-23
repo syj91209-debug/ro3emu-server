@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
 
 namespace Ro3Emu.Panel;
@@ -32,6 +33,30 @@ public sealed partial class PanelSite
         Post("/api/admin/avatars/take-down", Access.Moderator, TakeDownAvatarAsync),
         Post("/api/admin/avatars/staff", Access.Gm, StaffAvatarAsync),
     ];
+
+    /// <summary>A worn picture's public address; the id is its 16 hex digits.</summary>
+    [GeneratedRegex(@"^/avatars/(?<picture>[0-9a-f]{16})\.png$")]
+    private static partial Regex AvatarFile();
+
+    /// <summary>
+    /// A custom avatar some character wears now, for the public pages. (inferred) Browsers keep it five minutes, so a
+    /// picture staff take down is soon gone everywhere.
+    /// </summary>
+    private async Task SendAvatarAsync(HttpContext context, string picture)
+    {
+        var response = context.Response;
+        byte[]? png = await _avatars.WornPictureAsync(picture);
+        if (png == null)
+        {
+            response.StatusCode = StatusCodes.Status404NotFound;
+            response.Headers.CacheControl = "no-cache";
+            return;
+        }
+        response.Headers.CacheControl = "public, max-age=300";
+        response.ContentType = "image/png";
+        response.ContentLength = png.Length;
+        if (!HttpMethods.IsHead(context.Request.Method)) await response.Body.WriteAsync(png, context.RequestAborted);
+    }
 
     private async Task<Reply> MyAvatarsAsync(Call call) =>
         await _avatars.PageAsync(call.Signed) is { } page ? Reply.Ok(page) : AvatarsOff();

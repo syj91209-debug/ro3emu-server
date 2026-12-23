@@ -113,17 +113,19 @@ public sealed record PanelMonsterDrop(long ItemId, string Item, int Quality, dou
 /// <param name="Count">How many the map keeps alive at most.</param>
 /// <param name="RespawnSeconds">Seconds from a corpse's removal to the next spawn.</param>
 /// <param name="Image">The map's outline picture (MapConfig _kBgImage[0]).</param>
-public sealed record PanelSpawn(long MapId, string Map, int Count, int RespawnSeconds, string Image = "");
+public sealed record PanelSpawn(long MapId, string Map, int Count, int RespawnSeconds, string Image = "", string Kind = "");
 
 /// <param name="MinLevel">The lowest level of the monsters that spawn there; 0 when none does.</param>
 /// <param name="Monsters">How many kinds of monster spawn there.</param>
 /// <param name="Players">Characters on the map now.</param>
-public sealed record PanelMapSummary(long Id, string Name, string Image, int MinLevel, int MaxLevel, int Monsters, int Players, bool Enterable);
+/// <param name="Kind">The website scene the map belongs to (www/scenes.js).</param>
+public sealed record PanelMapSummary(long Id, string Name, string Image, int MinLevel, int MaxLevel, int Monsters, int Players, bool Enterable,
+    string Kind = "");
 
 /// <param name="Count">How many the map keeps alive at most.</param>
 public sealed record PanelMapMonster(PanelMonsterSummary Monster, int Count, int RespawnSeconds);
 
-public sealed record PanelMapPlayer(string Name, string Class, string ClassIcon, int Level);
+public sealed record PanelMapPlayer(string Name, string Class, string ClassIcon, int Level, string Avatar = "");
 
 public sealed record PanelMapDetail(PanelMapSummary Map, IReadOnlyList<PanelMapMonster> Monsters, IReadOnlyList<PanelMapPlayer> Players);
 

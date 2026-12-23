@@ -33,14 +33,14 @@
 .chart{display:block;width:100%;height:auto}
 .chart .grid-line{stroke:var(--line-soft);stroke-width:1}
 .chart .axis{font:500 11px/1 var(--body);fill:var(--muted)}
-.chart .band{fill:var(--blue-bg)}
-.chart .line{fill:none;stroke:var(--blue);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
-.chart .dot{fill:var(--surface);stroke:var(--blue);stroke-width:2}
+.chart .band{fill:color-mix(in srgb,var(--link) 14%,transparent)}
+.chart .line{fill:none;stroke:var(--link);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.chart .dot{fill:var(--surface);stroke:var(--link);stroke-width:2}
 .chart .bar{fill:var(--line-strong)}
 
 /* the profile's achievement categories and rank list */
 .badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:var(--s2)}
-.badges li{display:flex;align-items:center;gap:var(--s2);padding:var(--s2);border:1px solid var(--line-soft);border-radius:var(--r2);min-width:0}
+.badges li{display:flex;align-items:center;gap:var(--s2);padding:var(--s2) 10px;border:1px solid var(--line);border-radius:var(--cr);min-width:0}
 .badges li div{min-width:0}
 .badges li b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .card-body>.named+.badges{margin-top:var(--s4)}

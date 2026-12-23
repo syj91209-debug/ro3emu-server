@@ -16,10 +16,10 @@ namespace Ro3Emu.Tests;
 public sealed class KafraShopTests : IAsyncLifetime
 {
     // The fixture's RechargeConfig (invented): 901 and 902 are PC packages listed at 1.23 and 4.56 dollars, 903 is an
-    // Android package, 904 a PC package whose item ItemConfig does not hold. 902 pays its bonus in ServerBound (16), which
-    // arrives as 圣迹水晶 (ItemId.Credited).
-    private const long Small = 901, Large = 902, Mobile = 903, NoSuchItem = 904;
-    private const long SmallCost = 123, LargeCost = 456;
+    // Android package, 904 a PC package whose item ItemConfig does not hold, 905 a PC package of 圣迹水晶 at 20 dollars. 902
+    // and 905 pay their bonus in ServerBound (16), which arrives as 圣迹水晶 (ItemId.Credited).
+    private const long Small = 901, Large = 902, Mobile = 903, NoSuchItem = 904, Crystals = 905;
+    private const long SmallCost = 123, LargeCost = 456, CrystalsCost = 2000;
     private const string Password = "secret-pw";
     private SyntheticHost? _host;
     private string _panel = "";
@@ -85,7 +85,7 @@ public sealed class KafraShopTests : IAsyncLifetime
     {
         await StartAsync();
         var offers = Shop.Offers();
-        Assert.Equal([(Small, SmallCost), (Large, LargeCost)], offers.Select(o => (o.Id, o.Cost)));
+        Assert.Equal([(Small, SmallCost), (Large, LargeCost), (Crystals, CrystalsCost)], offers.Select(o => (o.Id, o.Cost)));
         Assert.Equal([new MailService.Attachment(2, 50)], offers[0].Goods);
         Assert.Equal([new MailService.Attachment(2, 250), new MailService.Attachment(ItemId.Crystal, 25)], offers[1].Goods);
     }
@@ -181,7 +181,7 @@ public sealed class KafraShopTests : IAsyncLifetime
     {
         await StartAsync(packs: Packs());
         var offers = Shop.Offers();
-        Assert.Equal([(Starter, 50L), (Small, SmallCost), (Refine, 300L), (Large, LargeCost)], offers.Select(o => (o.Id, o.Cost)));
+        Assert.Equal([(Starter, 50L), (Small, SmallCost), (Refine, 300L), (Large, LargeCost), (Crystals, CrystalsCost)], offers.Select(o => (o.Id, o.Cost)));
         Assert.Equal(("", 0L), (offers[1].Name, offers[1].Worth));
         Assert.Equal([new MailService.Attachment(Material, 1, 1), new MailService.Attachment(ItemId.Crystal, 5)], offers[0].Goods);
 

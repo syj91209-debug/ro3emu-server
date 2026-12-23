@@ -39,7 +39,7 @@ async function adminItems() {
   const run = h('button', { type: 'button', class: 'btn secondary sm', onclick: async () => {
     run.classList.add('busy');
     try { check.replaceChildren(dupeTable(await api('GET', '/api/admin/items/dupes'))); }
-    catch (e) { toast(e.message); }
+    catch (e) { toast(e.message, true); }
     finally { run.classList.remove('busy'); }
   } }, h('i', { class: 'spin' }), 'Run the check');
   return adminLayout('item-tracking',

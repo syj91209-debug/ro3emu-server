@@ -12,4 +12,6 @@ public readonly partial record struct SocialOutfitConfig(JsonElement Row)
     [ConfigField("_iJobID")] public partial long JobId { get; }
     [ConfigField("_iSex")] public partial long Sex { get; }
     [ConfigField("_iType")] public partial long Type { get; }
+    /// <summary>A head's picture ("head_job_icon_novice_01.png").</summary>
+    [ConfigField("_kResource1")] public partial string Resource1 { get; }
 }

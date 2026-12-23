@@ -249,6 +249,26 @@ internal sealed class PanelRoleNamesRead(IReadOnlyList<long> ids) : DbReadPlan
     }
 }
 
+/// <summary>What decides a character's head picture: its sex and its stored outfits (DBSocialOutfit).</summary>
+internal sealed record PanelRoleHead(int Sex, byte[]? Outfit);
+
+/// <summary>The <see cref="PanelRoleHead"/> of the given characters, by id.</summary>
+internal sealed class PanelRoleHeadsRead(IReadOnlyList<long> ids) : DbReadPlan
+{
+    internal override int Bytes => 128 + ids.Count * 256;
+    internal override string Label => "panel/role-heads";
+    internal override object Execute(SqliteConnection db, SqliteTransaction tx)
+    {
+        var heads = new Dictionary<long, PanelRoleHead>();
+        if (ids.Count == 0) return heads;
+        using var select = DbSql.Command(db, tx, "SELECT id,sex,social_outfit FROM role WHERE id IN (SELECT value FROM json_each($ids))");
+        select.Parameters.AddWithValue("$ids", System.Text.Json.JsonSerializer.Serialize(ids));
+        using var rows = select.ExecuteReader();
+        while (rows.Read()) heads[rows.GetInt64(0)] = new(rows.GetInt32(1), rows.IsDBNull(2) ? null : (byte[])rows.GetValue(2));
+        return heads;
+    }
+}
+
 /// <summary>How many accounts and (not deleted) characters the database holds.</summary>
 internal sealed class PanelCountsRead : DbReadPlan
 {

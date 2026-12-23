@@ -16,6 +16,7 @@ namespace Ro3Emu.DataExport;
 /// - pets/: PetBaseConfig _kHeadPic (the round head) and _kEncyclopediaPic (the illustration, halved to at most 512 pixels);
 /// - npcs/: NPCConfig _kHeadIcon of the world NPCs (_iNPCType 2), for the map pages;
 /// - mounts/: WardRobeConfig _kIconB of the mount appearances (_iType 6);
+/// - heads/: SocialOutfitConfig _kResource1 of the head outfits (_iType 1), the players' heads on the public pages;
 /// - events/: DailyActivityConfig _kIcon[0], the To-Do list's activity icons, for the event calendar.
 /// Each file is named as the client names the sprite. index.json records the VFS file hash every PNG came from (and its
 /// sprite atlas's), so a later export decodes only what a client update changed and removes what it dropped.
@@ -25,7 +26,8 @@ public static partial class IconExport
     public const string Folder = "icons";
 
     /// <summary>The DataConfig tables <see cref="Requests"/> reads.</summary>
-    public static readonly string[] Tables = ["ItemConfig", "NPCConfig", "JobConfig", "MapConfig", "SkillConfig", "PetBaseConfig", "WardRobeConfig", "DailyActivityConfig", "LifeFormulaConfig", "GuildIconConfig", "TitleConfig", "AchievementType", "AchievementLevel"];
+    public static readonly string[] Tables = ["ItemConfig", "NPCConfig", "JobConfig", "MapConfig", "SkillConfig", "PetBaseConfig", "WardRobeConfig",
+        "DailyActivityConfig", "LifeFormulaConfig", "GuildIconConfig", "TitleConfig", "AchievementType", "AchievementLevel", "SocialOutfitConfig"];
     private const string IndexFile = "index.json";
 
     /// <summary>One picture to export: the kind folder, the client's sprite file name, the largest side kept.</summary>
@@ -81,6 +83,8 @@ public static partial class IconExport
             Add("titles", Text(row, "_kTitleIcon02"), 128);
         foreach (var row in Rows(configDir, "AchievementType").Concat(Rows(configDir, "AchievementLevel")))
             Add("achievements", Text(row, "_kIcon"), 128);
+        foreach (var row in Rows(configDir, "SocialOutfitConfig"))
+            if (Number(row, "_iType") == HeadOutfit) Add("heads", Text(row, "_kResource1"), 128);
         return [.. requests.DistinctBy(r => r.Path, StringComparer.OrdinalIgnoreCase)];
     }
 
@@ -93,6 +97,12 @@ public static partial class IconExport
         var rows = root.ValueKind == JsonValueKind.Array ? root.EnumerateArray().AsEnumerable() : root.EnumerateObject().Select(p => p.Value);
         foreach (var row in rows.Where(r => r.ValueKind == JsonValueKind.Object)) yield return row;
     }
+
+    /// <summary>SocialOutfitConfig._iType 1: a head.</summary>
+    private const long HeadOutfit = 1;
+
+    private static long Number(JsonElement row, string field) =>
+        row.TryGetProperty(field, out var value) && value.ValueKind == JsonValueKind.Number ? value.GetInt64() : 0;
 
     private static string? Text(JsonElement row, string field) =>
         row.TryGetProperty(field, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;

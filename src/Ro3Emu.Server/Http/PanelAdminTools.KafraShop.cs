@@ -12,16 +12,16 @@ public sealed partial class PanelAdminTools
 {
     public async Task<PanelKafraShop?> KafraShopAsync(string account)
     {
-        var wallet = await points.WalletAsync(account);
+        var wallet = await kafra.Points.WalletAsync(account);
         if (wallet.AccountCreatedUtc == null) return null;
         var characters = await roles.ForAccountAsync(account);
-        return new(shop.Open, points.Available(wallet), shop.Open ? [.. shop.Offers().Select(ShopOffer)] : [],
+        return new(kafra.Shop.Open, kafra.Points.Available(wallet), kafra.Shop.Open ? [.. kafra.Shop.Offers().Select(ShopOffer)] : [],
             [.. characters.Select(r => new PanelKafraRecipient(r.Id, r.Name))]);
     }
 
     public async Task<PanelKafraOrder> BuyKafraShopAsync(string account, long character, long offer, string order)
     {
-        var result = await shop.BuyAsync(account, character, offer, order);
+        var result = await kafra.Shop.BuyAsync(account, character, offer, order);
         return result.Status switch
         {
             KafraShopStatus.Bought => new(result.Cost, result.Balance, (await roles.GetAsync(character))?.Name ?? ""),

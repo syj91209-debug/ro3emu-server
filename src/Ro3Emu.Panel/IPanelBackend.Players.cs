@@ -47,7 +47,7 @@ public sealed record PanelAchievement(long Id, string Name, string Description, 
 /// <param name="Equipment">What the character wears, with each slot's strengthen and refine levels; no bags.</param>
 public sealed record PanelProfile(string Name, string Class, string ClassIcon, int Level, int JobLevel, bool Online, bool Private,
     PanelGuildRef? Guild, string Position, PanelTitle? Title, IReadOnlyList<PanelEquipped> Equipment, PanelAchievements? Achievements,
-    IReadOnlyList<PanelRankPosition> Ranks);
+    IReadOnlyList<PanelRankPosition> Ranks, string Avatar = "");
 
 /// <param name="Prestige">The guild's prestige (the guild prestige board's score).</param>
 /// <param name="Territories">Territory zones the guild holds now.</param>
@@ -56,7 +56,7 @@ public sealed record PanelGuildSummary(PanelGuildRef Guild, string Leader, int M
 
 /// <param name="Position">GuildPositionConfig's name of the member's position.</param>
 /// <param name="Merit">The member's Battle Merit this territory season (the Battle Merit board's score; 0 unranked).</param>
-public sealed record PanelGuildMember(string Name, string Class, string ClassIcon, int Level, string Position, bool Online, long Merit);
+public sealed record PanelGuildMember(string Name, string Class, string ClassIcon, int Level, string Position, bool Online, long Merit, string Avatar = "");
 
 /// <param name="Kind">"Capital", "Region", "Stronghold" or "Field".</param>
 public sealed record PanelHeldZone(int Id, string Name, string Kind, long MapId, string Image);

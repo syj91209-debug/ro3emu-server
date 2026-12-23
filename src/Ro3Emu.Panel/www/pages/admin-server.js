@@ -36,7 +36,7 @@ function maintenanceCard(m) {
 function scheduleCard(scheduled) {
   if (scheduled) {
     const cancel = h('button', { type: 'button', class: 'btn secondary sm', onclick: async () => {
-      try { await api('POST', '/api/admin/server/cancel'); toast('Cancelled; the players were told.'); route(); } catch (e) { toast(e.message); }
+      try { await api('POST', '/api/admin/server/cancel'); toast('Cancelled; the players were told.'); route(); } catch (e) { toast(e.message, true); }
     } }, 'Cancel');
     return card('Planned', chip('event', scheduleKinds[scheduled.kind]), body(
       // The live countdown of pages/wiki.js (its ticker moves it); its own class here, not the countdown's.
@@ -66,7 +66,7 @@ function scheduleCard(scheduled) {
 function backupsCard(backups) {
   const make = h('button', { type: 'button', class: 'btn secondary sm', onclick: async () => {
     await busy(make, async () => {
-      try { toast('Backup ' + (await api('POST', '/api/admin/backups')).name + ' made.'); route(); } catch (e) { toast(e.message); }
+      try { toast('Backup ' + (await api('POST', '/api/admin/backups')).name + ' made.'); route(); } catch (e) { toast(e.message, true); }
     });
   } }, h('i', { class: 'spin' }), icon('box'), 'Make a backup now');
   const confirmHost = h('div');
@@ -76,7 +76,7 @@ function backupsCard(backups) {
       await api('POST', '/api/admin/server/schedule', { kind: 'restore', minutes: 5, reason: 'Maintenance.', backup: b.name });
       toast('The restore is planned in 5 minutes.');
       route();
-    } catch (e) { toast(e.message); }
+    } catch (e) { toast(e.message, true); }
   };
   return card('Backups', make, [h('div', { class: 'confirm-slot' }, confirmHost),
     backups.length
