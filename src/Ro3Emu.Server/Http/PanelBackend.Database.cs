@@ -45,14 +45,16 @@ public sealed partial class PanelBackend
         string name = data.MapName(id);
         if (MapConfig.Get(data, id) == null || name.Length == 0) return null;
         var monsters = (await MapSpawnsAsync()).GetValueOrDefault(id) ?? [];
-        var players = (await OnlineRowsAsync()).Where(r => r.Scene == id).OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase)
-            .Select(r => new PanelMapPlayer(r.Name, ClassName(r.Career), ClassIcon(r.Career), r.Level)).ToList();
+        var online = await OnlineRowsAsync();
+        var faces = await OnlineFacesAsync(online);
+        var players = online.Where(r => r.Scene == id).OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(r => new PanelMapPlayer(r.Name, ClassName(r.Career), ClassIcon(r.Career), r.Level, faces.GetValueOrDefault(r.RoleId, ""))).ToList();
         return new PanelMapDetail(MapSummary(id, name, monsters, players.Count), monsters, players);
     }
 
     private PanelMapSummary MapSummary(long id, string name, List<PanelMapMonster> monsters, int players) =>
         new(id, name, MapImage(id), monsters.Count > 0 ? monsters.Min(m => m.Monster.Level) : 0, monsters.Count > 0 ? monsters.Max(m => m.Monster.Level) : 0,
-            monsters.Count, players, world.ClientCanEnter(id));
+            monsters.Count, players, world.ClientCanEnter(id), MapKind(id));
 
     /// <summary>The monsters of each map from the spawn index, a monster's variants as one (the database's entry).</summary>
     private async Task<Dictionary<long, List<PanelMapMonster>>> MapSpawnsAsync()
@@ -124,7 +126,7 @@ public sealed partial class PanelBackend
         foreach (var mvp in MVPConfig.All(data).Where(m => m.NPCId > 0 && m.MapId > 0))
             found.Add((mvp.NPCId, mvp.MapId, 1, (int)mvp.RefreshTime));
         return found.GroupBy(f => f.Npc).ToDictionary(g => g.Key, g => g.GroupBy(f => f.Map)
-            .Select(m => new PanelSpawn(m.Key, MapName(m.Key), m.Sum(f => f.Count), m.Min(f => f.Respawn), MapImage(m.Key)))
+            .Select(m => new PanelSpawn(m.Key, MapName(m.Key), m.Sum(f => f.Count), m.Min(f => f.Respawn), MapImage(m.Key), MapKind(m.Key)))
             .OrderByDescending(s => s.Count).ThenBy(s => s.Map, StringComparer.OrdinalIgnoreCase).ToList());
     }
 

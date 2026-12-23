@@ -94,6 +94,11 @@ public sealed partial class PanelSite
             await SendImageAsync(context, path);
             return;
         }
+        if (AvatarFile().Match(path) is { Success: true } worn)
+        {
+            await SendAvatarAsync(context, worn.Groups["picture"].Value);
+            return;
+        }
         if (path == LogoPath)
         {
             await SendLogoAsync(context, _backend.BrandLogoFile);
@@ -143,7 +148,7 @@ public sealed partial class PanelSite
     private const string ImagePrefix = "/img/";
 
     /// <summary>The picture folders the data export writes (DataExport IconExport) and the names it gives the files.</summary>
-    [GeneratedRegex(@"^/img/(items|monsters|classes|maps|skills|pets|npcs|mounts|events|guilds|titles|achievements)/[A-Za-z0-9_\-]+\.png$")]
+    [GeneratedRegex(@"^/img/(items|monsters|classes|maps|skills|pets|npcs|mounts|events|guilds|titles|achievements|heads)/[A-Za-z0-9_\-]+\.png$")]
     private static partial Regex ImagePath();
 
     /// <summary>

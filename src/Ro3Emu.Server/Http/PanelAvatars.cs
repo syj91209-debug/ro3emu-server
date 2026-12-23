@@ -64,6 +64,8 @@ public sealed class PanelAvatars(CustomAvatarService avatars, RoleStore roles, P
     public async Task<byte[]?> PictureAsync(string? account, string picture) =>
         TryParse(picture, out long id) ? await avatars.PictureOfAsync(account, id) : null;
 
+    public async Task<byte[]?> WornPictureAsync(string picture) => TryParse(picture, out long id) ? await avatars.PictureAsync(id) : null;
+
     public async Task<IReadOnlyList<PanelAvatarWorn>?> WornAsync()
     {
         if (!avatars.Enabled) return null;
@@ -91,7 +93,7 @@ public sealed class PanelAvatars(CustomAvatarService avatars, RoleStore roles, P
 
     private string NpcIcon(int npc) => npc != 0 && NPCConfig.Get(data, npc) is { } row ? panel.HeadIcon(row.HeadIcon) : "";
 
-    private static string Hex(long id) => ((ulong)id).ToString("x16", CultureInfo.InvariantCulture);
+    internal static string Hex(long id) => ((ulong)id).ToString("x16", CultureInfo.InvariantCulture);
 
     private static bool TryParse(string text, out long id) => AvatarProtocol.TryParseFileName(text + ".png", out id);
 

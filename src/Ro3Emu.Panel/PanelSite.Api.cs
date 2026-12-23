@@ -196,6 +196,7 @@ public sealed partial class PanelSite
             players = roles.Select(r => new
             {
                 name = r.Name, @class = r.Class, classIcon = r.ClassIcon, level = r.Level, map = r.Map, mapId = r.MapId,
+                avatar = r.Avatar, mapKind = r.MapKind, mapImage = r.MapImage,
                 account = call.Admin ? r.Account : null,
             }),
         });

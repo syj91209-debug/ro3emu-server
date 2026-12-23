@@ -21,7 +21,7 @@ public sealed partial class PanelBackend(IOptions<ServerOptions> options, Accoun
     GameLoop loop, SessionRegistry sessions, ReconnectService reconnect, Diagnostics.SessionCensus census,
     Diagnostics.ServerMetrics metrics, CredentialLimiter limiter, TimeProvider clock, StaffRoles staff,
     TerritoryWarsService territory, MvpService mvp, TimedTodoSchedule todo, ActivityClock activities, SeasonService seasons,
-    TestingSwitches testing, CheatMonitor cheats, Maps.WorldData world) : IPanelBackend
+    TestingSwitches testing, CheatMonitor cheats, Maps.WorldData world, CustomAvatarService avatars) : IPanelBackend
 {
     /// <summary>JobConfig 1000, Novice: the root of every class line (TrainingService.RootJob); its children are the classes.</summary>
     private const long Novice = 1000;
@@ -99,9 +99,14 @@ public sealed partial class PanelBackend(IOptions<ServerOptions> options, Accoun
 
     private sealed record OnlineRow(long RoleId, string Name, int Career, int Level, long Scene, string Account);
 
-    public async Task<IReadOnlyList<PanelOnlineRole>> OnlineAsync() =>
-        [.. (await OnlineRowsAsync()).OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase)
-            .Select(r => new PanelOnlineRole(r.Name, ClassName(r.Career), r.Level, MapName(r.Scene), r.Account, ClassIcon(r.Career), r.Scene))];
+    public async Task<IReadOnlyList<PanelOnlineRole>> OnlineAsync()
+    {
+        var rows = await OnlineRowsAsync();
+        var faces = await OnlineFacesAsync(rows);
+        return [.. rows.OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(r => new PanelOnlineRole(r.Name, ClassName(r.Career), r.Level, MapName(r.Scene), r.Account, ClassIcon(r.Career), r.Scene,
+                faces.GetValueOrDefault(r.RoleId, ""), MapKind(r.Scene), MapImage(r.Scene)))];
+    }
 
     /// <summary>The roles in the world, read on the loop where sessions change, at most once per <see cref="OnlineTtl"/>.</summary>
     private async Task<OnlineRow[]> OnlineRowsAsync()
@@ -137,10 +142,16 @@ public sealed partial class PanelBackend(IOptions<ServerOptions> options, Accoun
         var entry = BoardList.FirstOrDefault(b => b.Info.Id == board);
         if (entry.Info == null) return null;
         if (!entry.Info.ByClass) rootClass = 0;
-        var rows = entry.Info.Guild ? await GuildRowsAsync(entry.RankBoard)
-            : await CharacterRowsAsync(entry.RankBoard, rootClass, await HiddenCharactersAsync());
-        return new PanelBoard(entry.Info, [.. rows.Take(BoardSize).Select((r, i) => r with { Rank = i + 1 })]);
+        if (entry.Info.Guild)
+            return new PanelBoard(entry.Info, [.. (await GuildRowsAsync(entry.RankBoard)).Take(BoardSize).Select((r, i) => r with { Rank = i + 1 })]);
+        var rows = (await CharacterRowsAsync(entry.RankBoard, rootClass, await HiddenCharactersAsync())).Take(BoardSize).ToList();
+        var faces = await FacesAsync([.. rows.Select(r => new Face(r.Role, r.Career))]);
+        return new PanelBoard(entry.Info, [.. rows.Select((r, i) => new PanelBoardRow(i + 1, r.Name, ClassName(r.Career), r.Level, r.Score,
+            ClassIcon(r.Career), faces.GetValueOrDefault(r.Role, "")))]);
     }
+
+    /// <summary>A character on a board, before its class is named and its head looked up.</summary>
+    private sealed record RankedRow(long Role, string Name, int Career, int Level, long Score);
 
     private async Task<HashSet<long>> HiddenCharactersAsync()
     {
@@ -149,12 +160,12 @@ public sealed partial class PanelBackend(IOptions<ServerOptions> options, Accoun
         return listed.Count == 0 ? [] : await accounts.ReadPanelAsync<HashSet<long>>(new PanelStaffCharactersRead([.. listed.Select(s => s.Account)]));
     }
 
-    private Task<IEnumerable<PanelBoardRow>> CharacterRowsAsync(int board, long rootClass, HashSet<long> hidden) =>
+    private Task<IEnumerable<RankedRow>> CharacterRowsAsync(int board, long rootClass, HashSet<long> hidden) =>
         board == 0 ? LevelRowsAsync(rootClass, hidden) : RoleRowsAsync(board, rootClass, hidden);
 
     private bool InClass(int career, long rootClass) => rootClass == 0 || TrainingService.RootJob(data, career) == rootClass;
 
-    private async Task<IEnumerable<PanelBoardRow>> LevelRowsAsync(long rootClass, HashSet<long> hidden)
+    private async Task<IEnumerable<RankedRow>> LevelRowsAsync(long rootClass, HashSet<long> hidden)
     {
         int limit = 3000 + hidden.Count;
         Task<List<PanelRoleRow>> task;
@@ -171,18 +182,18 @@ public sealed partial class PanelBackend(IOptions<ServerOptions> options, Accoun
             task = _levels;
         }
         return (await task).Where(r => !hidden.Contains(r.Id)).Take(3000).Where(r => InClass(r.Career, rootClass))
-            .Select(r => new PanelBoardRow(0, r.Name, ClassName(r.Career), r.Level, r.JobLevel, ClassIcon(r.Career)));
+            .Select(r => new RankedRow(r.Id, r.Name, r.Career, r.Level, r.JobLevel));
     }
 
     /// <summary>A character board of RankService, its rows named from the role table; deleted characters drop out.</summary>
-    private async Task<IEnumerable<PanelBoardRow>> RoleRowsAsync(int board, long rootClass, HashSet<long> hidden)
+    private async Task<IEnumerable<RankedRow>> RoleRowsAsync(int board, long rootClass, HashSet<long> hidden)
     {
         int limit = rootClass == 0 ? BoardSize : 3000;
         var ranked = await ranks.TopAsync(board, limit + hidden.Count);
         var top = ranked.Where(t => !hidden.Contains(t.Id)).Take(limit).ToList();
         var names = await accounts.ReadPanelAsync<Dictionary<long, (string Name, int Career, int Level)>>(new PanelRoleNamesRead([.. top.Select(t => t.Id)]));
         return top.Where(t => names.ContainsKey(t.Id) && InClass(names[t.Id].Career, rootClass))
-            .Select(t => new PanelBoardRow(0, names[t.Id].Name, ClassName(names[t.Id].Career), names[t.Id].Level, t.Score, ClassIcon(names[t.Id].Career)));
+            .Select(t => new RankedRow(t.Id, names[t.Id].Name, names[t.Id].Career, names[t.Id].Level, t.Score));
     }
 
     private async Task<IEnumerable<PanelBoardRow>> GuildRowsAsync(int board)
@@ -198,6 +209,9 @@ public sealed partial class PanelBackend(IOptions<ServerOptions> options, Accoun
     private string ClassName(long career) =>
         JobConfig.Get(data, career)?.Name is [var text, ..] && data.Text(text) is { Length: > 0 } name
             ? name : "Class " + career.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>The website scene of a map (<see cref="PanelMapKinds"/>); a meadow when the data has no such map.</summary>
+    private string MapKind(long scene) => MapConfig.Get(data, scene) is { } map ? PanelMapKinds.Of(map) : PanelMapKinds.Meadow;
 
     private string MapName(long scene) =>
         data.MapName(scene) is { Length: > 0 } name ? name : "Map " + scene.ToString(CultureInfo.InvariantCulture);

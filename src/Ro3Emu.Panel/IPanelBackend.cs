@@ -87,7 +87,11 @@ public sealed record PanelNewsItem(long Id, string Title, string Body, string Ta
     bool Pinned = false);
 
 /// <param name="ClassIcon">The class emblem's /img/ address; empty when the server has no pictures.</param>
-public sealed record PanelOnlineRole(string Name, string Class, int Level, string Map, string Account, string ClassIcon = "", long MapId = 0);
+/// <param name="Avatar">The head the character shows in the game, as a picture address; empty without pictures.</param>
+/// <param name="MapKind">The website scene of the map (www/scenes.js).</param>
+/// <param name="MapImage">The map's outline picture.</param>
+public sealed record PanelOnlineRole(string Name, string Class, int Level, string Map, string Account, string ClassIcon = "", long MapId = 0,
+    string Avatar = "", string MapKind = "", string MapImage = "");
 
 /// <param name="Id">The board's key in the URL.</param>
 /// <param name="Score">What the score column counts.</param>
@@ -99,7 +103,7 @@ public sealed record PanelClass(long Id, string Name, string Icon = "");
 public sealed record PanelBoard(PanelBoardInfo Info, IReadOnlyList<PanelBoardRow> Rows);
 
 /// <param name="Level">A character's base level, a guild's level.</param>
-public sealed record PanelBoardRow(int Rank, string Name, string Class, int Level, long Score, string ClassIcon = "");
+public sealed record PanelBoardRow(int Rank, string Name, string Class, int Level, long Score, string ClassIcon = "", string Avatar = "");
 
 public sealed record PanelCharacter(long Id, string Name, string Class, int Level, int JobLevel, string Map, string Guild,
     DateTimeOffset Created, DateTimeOffset? LastLogin, bool Online, string ClassIcon = "");

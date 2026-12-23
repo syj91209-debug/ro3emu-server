@@ -66,6 +66,7 @@ The client hooks say hello on 77090 once they are ready. Only such a client gets
 | Equipping an entry (83480) wears it; equipping one of the client's own heads takes the custom avatar off. | `EquipHeldAsync`, `CustomAvatarService.WearAsync`, `TakeOffAsync` |
 | When the account's slots or the role's head change, or the client says hello, it gets 77090; its hooks add the entries' rows and then ask for 5044 (83481). A 5044 names only the entries of the last 77090, so a monster head earned mid-session shows from the next 77090 on (inferred). | `CustomAvatarService.StateOf`, `SocialOutfitService.CustomOf` |
 | Others see what a role wears in its profile (`RoleAdditionBaseInfo.socialOutfitData`): with 990001 worn, key 1001 holds the picture id and key 1002 the NPC id. A viewer whose client did not say hello gets the role's other heads only. | `SocialOutfitService.Worn`, `UserDataService` |
+| The web panel's public pages show every player with the head they wear, custom pictures included, to visitors without a login (the owner, 2026-12-23); the upload page says so. `/avatars/<id>.png` serves only pictures some role wears now and browsers keep them 5 minutes, so a picture taken down is soon gone. | `PanelBackend.Avatars.cs`, `PanelAvatars.WornPictureAsync`, `PanelSite.SendAvatarAsync` |
 | Only pictures some role wears, or one of the asker's account's slots, are sent or fetched. | `CustomAvatarService.FetchAsync` |
 
 ## The client hooks
