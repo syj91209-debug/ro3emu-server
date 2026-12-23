@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The exe of a launcher pack whose program lies beside it as files (docs/guide/launcher.md, "A small update"; fork
+       addition, the owner's decision of 2026-12-23): Microsoft's .NET and WPF, the few lines that start app\, and a
+       built-in copy of app\ for when it is damaged. It is built once, kept, and shipped unchanged with every later pack,
+       so it holds nothing that changes with a release: no version, no commit, no package reference. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <!-- Not Ro3EmuLauncher: that is the program's own assembly, loaded into the same process. The pack renames the exe. -->
+    <AssemblyName>Ro3Emu.LauncherShell</AssemblyName>
+    <Version>1.0.0</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <Product>RO3Emu Launcher</Product>
+    <AssemblyTitle>RO3Emu Launcher</AssemblyTitle>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>embedded</DebugType>
+    <ApplicationIcon Condition="'$(LauncherIcon)' != ''">$(LauncherIcon)</ApplicationIcon>
+  </PropertyGroup>
+
+  <!-- -p:LauncherProgram=<the published app\ folder>: the built-in copy. Without it a damaged app\ is an error message. -->
+  <Target Name="EmbedLauncherProgram" BeforeTargets="AssignTargetPaths" Condition="'$(LauncherProgram)' != ''">
+    <Error Condition="!Exists('$(LauncherProgram)/version.json')" Text="$(LauncherProgram) is no published launcher program: it has no version.json." />
+    <MakeDir Directories="$(IntermediateOutputPath)" />
+    <ZipDirectory SourceDirectory="$(LauncherProgram)" DestinationFile="$(IntermediateOutputPath)program.zip" Overwrite="true" />
+    <ItemGroup>
+      <EmbeddedResource Include="$(IntermediateOutputPath)program.zip" LogicalName="program.zip" WithCulture="false" />
+    </ItemGroup>
+  </Target>
+
+</Project>

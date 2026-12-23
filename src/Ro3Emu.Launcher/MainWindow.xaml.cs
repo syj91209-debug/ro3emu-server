@@ -127,6 +127,7 @@ public partial class MainWindow : Window
             OpenExternal(e.Uri);
         };
         core.Navigate(Origin + "index.html");
+        LauncherPack.Started();
     }
 
     void OnWebResourceRequested(object? sender, CoreWebView2WebResourceRequestedEventArgs e)
