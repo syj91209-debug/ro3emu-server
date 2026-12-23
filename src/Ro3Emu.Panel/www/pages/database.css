@@ -39,6 +39,15 @@
 .named.plain{font-weight:inherit}
 .variants-chip{margin-left:var(--s2);vertical-align:middle;font-size:11px}
 .named span{overflow:hidden;text-overflow:ellipsis}
+/* the finer kind follows the kind, and on a phone stands under it */
+.subtype{white-space:nowrap}
+.subtype i{font-style:normal;white-space:pre}
+@media (max-width:600px){ .data .subtype{display:block} .data .subtype i{display:none} }
+/* an item lies in its slot, framed in its quality */
+.thumb:is(.q1,.q2,.q3,.q4,.q5,.q6){padding:2px;border-radius:var(--ci);box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 34%,transparent)}
+.thumb.q1{background:var(--q1-bg)} .thumb.q2{background:var(--q2-bg)} .thumb.q3{background:var(--q3-bg)}
+.thumb.q4{background:var(--q4-bg)} .thumb.q5{background:var(--q5-bg)} .thumb.q6{background:var(--q6-bg)}
+.data .named>.thumb:is(.q1,.q2,.q3,.q4,.q5,.q6){width:32px;height:32px}
 a.named:hover span{text-decoration:underline}
 .q1{color:var(--q1)} .glyph.q1{background:var(--q1-bg)}
 .q2{color:var(--q2)} .glyph.q2{background:var(--q2-bg)}
@@ -57,10 +66,13 @@ a.named:hover span{text-decoration:underline}
 
 /* the filter row of a list page */
 .filters{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);width:100%;padding:var(--s1) 0}
-.filters .input{height:32px;font-size:var(--t-sm)}
+.filters .input{height:var(--ctl);font-size:var(--t-sm)}
 .filters select.input{width:auto;min-width:136px}
-.filters .lv{display:inline-flex;align-items:center;gap:var(--s1);font-size:var(--t-sm);color:var(--muted)}
-.filters .lv .input{width:72px;padding:0 var(--s2)}
+/* a range is one field with two ends */
+.filters .lv{display:inline-flex;align-items:center;height:var(--ctl);padding-left:var(--s3);border:1px solid var(--line-strong);border-radius:var(--cr);background:var(--well);
+  box-shadow:inset 0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent);font-size:var(--t-sm);color:var(--muted);transition:border-color .15s,box-shadow .15s}
+.filters .lv:hover{border-color:var(--line-hover)}
+.filters .lv .input,.filters .lv .input:focus{width:52px;height:100%;padding:0 var(--s1);border:0;background:none;box-shadow:none;text-align:center;color:var(--ink)}
 .filters input[type="date"].input{width:auto}
 .filters .search{flex:1 1 220px}
 .filters > input.input{width:auto;flex:1 1 150px;min-width:0}
@@ -68,11 +80,11 @@ a.named:hover span{text-decoration:underline}
 
 /* the map tiles */
 .map-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:var(--s3);margin:0;padding:0;list-style:none}
-.map-tile{display:flex;flex-direction:column;gap:var(--s1);height:100%;padding:var(--s2);border:1px solid var(--line-soft);border-radius:var(--r2);
-  color:inherit;text-decoration:none}
-.map-tile:hover,.map-tile:focus-visible{border-color:var(--line);background:var(--hover)}
+.map-tile{display:flex;flex-direction:column;gap:var(--s1);height:100%;padding:var(--s2);border:1px solid var(--line-soft);border-radius:var(--cr);
+  color:inherit;text-decoration:none;transition:transform .15s,box-shadow .15s,border-color .15s}
+.map-tile:hover,.map-tile:focus-visible{border-color:var(--line-strong);transform:translateY(-3px);box-shadow:var(--shadow-2)}
 .map-tile b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.map-art{display:grid;place-items:center;aspect-ratio:1;border-radius:var(--r1);background:var(--surface-sub);overflow:hidden}
+.map-art{display:grid;place-items:center;aspect-ratio:1;border-radius:var(--ci);background:var(--surface-sub);overflow:hidden}
 .picture.map{background:var(--surface-sub);padding:var(--s2)}
 
 /* a character's mailbox */

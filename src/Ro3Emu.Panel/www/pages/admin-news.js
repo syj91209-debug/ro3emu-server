@@ -29,7 +29,7 @@ async function adminNewsPage() {
       { label: 'Pinned', opt: true, value: n => n.pinned ? chip('info', 'Pinned') : h('span', { class: 'muted' }, '-') },
       { label: '', value: n => h('div', { class: 'row' },
         h('button', { type: 'button', class: 'btn secondary sm', onclick: () => edit(n) }, 'Edit'),
-        h('button', { type: 'button', class: 'btn secondary sm', onclick: () => remove(n).catch(e => toast(e.message)) }, 'Delete')) },
+        h('button', { type: 'button', class: 'btn secondary sm', onclick: () => remove(n).catch(e => toast(e.message, true)) }, 'Delete')) },
     ], news)
     : emptyState('pen', 'No news yet', 'Write the first one on the right; the public News and Home pages show it.');
   edit(null);

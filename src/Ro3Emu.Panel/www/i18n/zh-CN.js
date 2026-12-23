@@ -738,6 +738,7 @@ I18N.add('zh-CN', {
   "Every card in the card library, with the effects of its highest star.": "卡片图鉴中的所有卡片，以及满星时的效果。",
   "card": "张卡片",
   "cards": "张卡片",
+  "monsters": "种魔物",
   "Level up to {0}": "可升级到 {0}",
   "No level cap": "无等级上限",
   "Flash copy adds": "闪卡额外加成",
@@ -841,6 +842,7 @@ I18N.add('zh-CN', {
   "MVP": "MVP",
   "{#0} variants": "{0} 个变体",
   "Previous": "上一页",
+  "Pages": "页码",
   "Reset": "重置",
   "Lv": "Lv",
   "From": "从",
@@ -1853,4 +1855,5 @@ I18N.add('zh-CN', {
 }, {
   // The same English word in another sense, chosen by where it stands.
   '.card-head h2': { "Staff": "管理人员" },
+  '.pages': { "Next": "下一页" },
 });

@@ -44,7 +44,7 @@ function checkInLog(history, rows = 10) {
   if (!history.length) return body(h('p', { class: 'hint' }, 'No check-ins yet.'));
   return table([
     { label: 'Day', value: e => mono(e.day) },
-    { label: 'Check-in', grow: true, value: e => [checkInKinds[e.kind] || e.kind, e.kind === 'reset' ? null : h('span', { class: 'sub num' }, checkInPercent(e.change))] },
+    { label: 'Check-in', grow: true, value: e => [checkInKinds[e.kind] || e.kind, e.kind === 'reset' ? null : [' ', h('span', { class: 'muted' }, checkInPercent(e.change))]] },
     { label: 'Points', num: true, value: e => (e.points > 0 ? '+' : '') + num(e.points) },
     { label: 'Value', num: true, opt: true, value: e => num(e.valueAfter) },
   ], history.slice(0, rows), { short: true });

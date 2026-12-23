@@ -80,7 +80,7 @@ function twoFactorCard(state2fa) {
     }));
   };
   if (!state2fa.enabled) {
-    const button = h('button', { type: 'button', class: 'btn primary sm', onclick: () => start(button).catch(e => toast(e.message)) },
+    const button = h('button', { type: 'button', class: 'btn primary sm', onclick: () => start(button).catch(e => toast(e.message, true)) },
       h('i', { class: 'spin' }), icon('key'), 'Set up two-factor authentication');
     show(h('p', { class: 'hint' }, 'A code from your phone at every login, besides the password.'), button);
   } else {
@@ -118,13 +118,13 @@ function sessionsCard(sessions, addresses) {
     toast(ended ? `${plural(ended, 'other browser')} signed out.` : 'No other browser was signed in.');
     route();
   };
-  return card('Signed-in browsers', h('button', { type: 'button', class: 'btn secondary sm', onclick: () => endOthers().catch(e => toast(e.message)) }, icon('out'), 'Log out everywhere else'),
+  return card('Signed-in browsers', h('button', { type: 'button', class: 'btn secondary sm', onclick: () => endOthers().catch(e => toast(e.message, true)) }, icon('out'), 'Log out everywhere else'),
     table([
       { label: 'Browser', grow: true, value: s => [h('span', { title: s.agent }, browserName(s.agent)), ' ', s.current && chip('online', 'This one')] },
       addresses && { label: 'Address', opt: true, value: s => s.address ? mono(s.address) : h('span', { class: 'muted' }, '-') },
       { label: 'Signed in', opt: true, value: s => stamp(s.created) },
       { label: 'Last seen', value: s => ago(s.lastSeen) },
-      { label: '', value: s => s.current ? null : h('button', { type: 'button', class: 'btn secondary sm', onclick: () => end(s).catch(e => toast(e.message)) }, 'Sign out') },
+      { label: '', value: s => s.current ? null : h('button', { type: 'button', class: 'btn secondary sm', onclick: () => end(s).catch(e => toast(e.message, true)) }, 'Sign out') },
     ].filter(Boolean), sessions, { short: true }),
     'The game client is not listed: a ban or a password change ends its session too.');
 }

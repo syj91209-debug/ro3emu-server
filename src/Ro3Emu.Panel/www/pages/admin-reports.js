@@ -71,7 +71,7 @@ async function adminReportPage(id) {
   });
   const take = r.assignee === state.session.account ? null
     : h('button', { type: 'button', class: 'btn secondary sm', onclick: () => api('POST', '/api/admin/reports/' + id,
-      { assignee: state.session.account, ...(r.status === 'new' ? { status: 'in-progress' } : {}) }).then(() => { toast('Assigned to you.'); route(); }, e => toast(e.message)) }, 'Take it');
+      { assignee: state.session.account, ...(r.status === 'new' ? { status: 'in-progress' } : {}) }).then(() => { toast('Assigned to you.'); route(); }, e => toast(e.message, true)) }, 'Take it');
   const position = mono(`${r.x.toFixed(0)}, ${r.z.toFixed(0)}`);
   return adminLayout('reports',
     pageHead({ crumbs: adminCrumbs({ href: '/admin/reports', label: 'Reports' }, { label: '#' + r.id }), title: 'Report #' + r.id,

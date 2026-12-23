@@ -43,10 +43,12 @@ function render(...children) {
 }
 
 let toastTimer = 0;
-function toast(text) {
+/** A word at the foot of the page: something done, or with bad what went wrong. */
+function toast(text, bad = false) {
   let node = document.querySelector('.toast');
   if (!node) { node = h('div', { class: 'toast', role: 'status' }); document.body.append(node); }
-  node.textContent = text;
+  node.replaceChildren(icon(bad ? 'alert' : 'check'), h('span', null, text));
+  node.classList.toggle('bad', bad);
   node.classList.add('show');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => node.classList.remove('show'), 2600);
@@ -160,12 +162,20 @@ function pageHead({ crumbs, title, big, art, after, subtitle, meta, actions }) {
     actions && h('div', { class: 'actions' }, actions));
 }
 
+/** Back, the numbers around this page with the first and the last, and on; on a phone back, this page and on. */
+function pageSteps(page, pages, href, back, on) {
+  const near = [1, page - 1, page, page + 1, pages].filter((n, i, all) => n >= 1 && n <= pages && all.indexOf(n) === i);
+  const number = n => n === page ? h('span', { class: 'p', 'aria-current': 'page' }, num(n)) : link(href(n), { class: 'p far' }, num(n));
+  return h('nav', { class: 'pages', 'aria-label': 'Pages' },
+    page > 1 ? link(href(page - 1), { class: 'btn secondary sm', rel: 'prev' }, icon('back'), back) : null,
+    near.map((n, i) => [i > 0 && n - near[i - 1] > 1 && h('span', { class: 'gap far', 'aria-hidden': 'true' }, '…'), number(n)]),
+    page < pages ? link(href(page + 1), { class: 'btn secondary sm', rel: 'next' }, on, icon('arrow')) : null);
+}
+
 function pager(result, href) {
   const pages = Math.max(1, Math.ceil(result.total / result.pageSize)), page = Math.min(result.page, pages);
   return [h('span', null, mono(`${num(result.total)}`), result.total === 1 ? ' row' : ' rows', pages > 1 ? [' · page ', mono(String(page)), ' of ', mono(String(pages))] : null),
-    pages > 1 && h('div', { class: 'actions' },
-      page > 1 ? link(href(page - 1), { class: 'btn secondary sm' }, icon('back'), 'Newer') : null,
-      page < pages ? link(href(page + 1), { class: 'btn secondary sm' }, 'Older', icon('arrow')) : null)];
+    pages > 1 && pageSteps(page, pages, href, 'Newer', 'Older')];
 }
 
 /** A page number past the last page (an old link, rows deleted since): the last page instead. True when it moved. */

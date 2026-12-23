@@ -25,7 +25,7 @@ function updatesSection(state) {
   const host = h('div', { class: 'updates' });
   let timer = 0;
   const refresh = async () => {
-    try { draw(await api('GET', '/api/admin/updates')); } catch (e) { toast(e.message); }
+    try { draw(await api('GET', '/api/admin/updates')); } catch (e) { toast(e.message, true); }
   };
   const draw = u => {
     clearTimeout(timer);
@@ -38,7 +38,7 @@ function updatesSection(state) {
 
 /** A POST of the section; its answer's message as a toast, then the state again. */
 async function updateAction(path, payload, refresh) {
-  try { toast((await api('POST', path, payload)).message); } catch (e) { toast(e.message); }
+  try { toast((await api('POST', path, payload)).message); } catch (e) { toast(e.message, true); }
   await refresh();
 }
 
@@ -58,7 +58,7 @@ function updateVersionCard(u, refresh) {
   const c = u.check;
   const check = h('button', { type: 'button', class: 'btn secondary sm', disabled: !c.enabled, onclick: async () => {
     await busy(check, async () => {
-      try { const next = await api('POST', '/api/admin/updates/check'); toast(next.check.error || 'Checked.'); } catch (e) { toast(e.message); }
+      try { const next = await api('POST', '/api/admin/updates/check'); toast(next.check.error || 'Checked.'); } catch (e) { toast(e.message, true); }
       await refresh();
     });
   } }, h('i', { class: 'spin' }), icon('clock'), 'Check now');

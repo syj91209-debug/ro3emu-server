@@ -38,7 +38,7 @@ async function adminCharacterPage(id) {
     node.addEventListener('submit', async e => {
       e.preventDefault();
       const list = items.value().filter(r => r.count > 0);
-      if (!list.length) { toast('Choose an item or type an amount of Zeny first.'); return; }
+      if (!list.length) { toast('Choose an item or type an amount of Zeny first.', true); return; }
       await busy(node.querySelector('button'), async () => {
         for (const r of list) {
           try { await post('items', { item: r.item, count: sign * r.count }, () => {}); } catch (x) { toast(x.message); return; }
@@ -77,12 +77,12 @@ adminAccountCards.push((account, self) => lazyCard('Security', null, async () =>
   const reset = admin && s.twoFactor.enabled && h('button', { type: 'button', class: 'btn danger sm', onclick: async () => {
     if (!await confirmBox(confirmHost, `Turn off two-factor authentication of ${account.name}? Its browsers are signed out, and it logs in with the password alone until it sets 2FA up again.`, 'Reset 2FA')) return;
     try { await api('POST', `/api/admin/accounts/${encodeURIComponent(account.name)}/2fa-reset`); toast('Two-factor authentication is off for this account.'); route(); }
-    catch (e) { toast(e.message); }
+    catch (e) { toast(e.message, true); }
   } }, 'Reset 2FA');
   const logout = admin && s.sessions > 0 && h('button', { type: 'button', class: 'btn secondary sm', onclick: async () => {
     if (!await confirmBox(confirmHost, `Sign ${account.name} out of ${plural(s.sessions, 'panel browser')}? The game is not affected.`, 'Log out')) return;
     try { const { ended } = await api('POST', `/api/admin/accounts/${encodeURIComponent(account.name)}/logout`); toast(`${plural(ended, 'panel session')} ended.`); route(); }
-    catch (e) { toast(e.message); }
+    catch (e) { toast(e.message, true); }
   } }, icon('out'), 'Log out of the panel');
   return h('div', null, body(facts([
     ['Two-factor', s.twoFactor.enabled ? chip('active', 'On') : chip('', 'Off')],
@@ -95,7 +95,7 @@ adminAccountCards.push(account => lazyCard('Deleted characters', null, async () 
   const { characters } = await api('GET', `/api/admin/accounts/${encodeURIComponent(account.name)}/deleted`);
   if (!characters.length) return body(h('p', { class: 'hint' }, 'None: the server keeps a deleted character, and lists it here.'));
   const restore = async c => {
-    try { toast((await api('POST', `/api/admin/characters/${c.id}/restore`)).message); route(); } catch (e) { toast(e.message); }
+    try { toast((await api('POST', `/api/admin/characters/${c.id}/restore`)).message); route(); } catch (e) { toast(e.message, true); }
   };
   return table([
     { label: 'Name', grow: true, value: c => [h('span', { class: 'strong' }, c.name), h('span', { class: 'sub' }, `${c.class} · level ${c.level}`)] },

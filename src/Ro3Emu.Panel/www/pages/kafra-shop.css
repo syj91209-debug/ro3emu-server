@@ -11,7 +11,7 @@
 /* A pack: its name, its goods one a line, the worth struck through, the discount in the corner. */
 .shop-pack{position:relative;align-items:stretch;text-align:left}
 .shop-pack-name{padding-right:var(--s6);font-size:var(--t-lg);line-height:1.3;color:var(--ink)}
-.shop-off{position:absolute;top:var(--s3);right:var(--s3);padding:0 var(--s2);border-radius:var(--r1);font-size:var(--t-xs);font-weight:700;color:var(--amber-ink);background:var(--amber-bg)}
+.shop-off{position:absolute;top:var(--s3);right:var(--s3);padding:3px 9px;border-radius:11px;font-size:var(--t-xs);line-height:16px;font-weight:700;color:#fff;background:#c9432f}
 .shop-goods{display:flex;flex-direction:column;gap:var(--s1);margin:var(--s2) 0;padding:0;list-style:none}
 .shop-goods li{display:flex;align-items:center;gap:var(--s2)}
 .shop-goods .thumb{margin:0}

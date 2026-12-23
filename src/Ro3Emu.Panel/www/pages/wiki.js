@@ -19,8 +19,10 @@ const amounts = (list, opts) => list && list.length ? h('div', { class: 'amounts
 
 /** A date in the viewer's own time zone (English names, 24-hour clock): "Fri 18:30", or with the date when it is not this week. */
 const timeFormat = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' });
-const weekdayFormat = new Intl.DateTimeFormat('en-GB', { weekday: 'short' });
-const dayFormat = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'short' });
+/** Weekdays and days are written the way the page's language does. */
+const dayLocale = I18N.lang === 'en' ? 'en-GB' : I18N.lang;
+const weekdayFormat = new Intl.DateTimeFormat(dayLocale, { weekday: 'short' });
+const dayFormat = new Intl.DateTimeFormat(dayLocale, { weekday: 'long', day: 'numeric', month: 'short' });
 const localTime = iso => timeFormat.format(new Date(iso));
 function localWhen(iso) {
   const d = new Date(iso);

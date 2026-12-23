@@ -74,9 +74,7 @@ function listPager(result, href, noun) {
   const pages = Math.max(1, Math.ceil(result.total / result.pageSize));
   return [h('span', null, mono(num(result.total)), ' ', result.total === 1 ? noun : noun + 's',
     pages > 1 ? [' · page ', mono(String(result.page)), ' of ', mono(String(pages))] : null),
-  pages > 1 && h('div', { class: 'actions' },
-    result.page > 1 ? link(href(result.page - 1), { class: 'btn secondary sm' }, icon('back'), 'Previous') : null,
-    result.page < pages ? link(href(result.page + 1), { class: 'btn secondary sm' }, 'Next', icon('arrow')) : null)];
+  pages > 1 && pageSteps(result.page, pages, href, 'Previous', 'Next')];
 }
 
 /**
