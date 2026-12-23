@@ -130,7 +130,7 @@ public sealed partial class ActivityPassService
         try
         {
             result = await _activities.CommitAsync(session, session.Activities.NewActivities.Clone(), extra: priced.Grants, runtime: runtime,
-                persist: debit.Plan is { } plan ? tx => tx.Add(plan) : null, source: "purchase/" + order);
+                persist: Payment(debit.Plan, role, req, order, priced.Grants), source: "purchase/" + order);
         }
         // Another role of the account spent the points between the read and the commit: nothing was granted.
         catch (Exception e) when (KafraPointsService.Shortage(e) is { } shortage)
@@ -141,6 +141,21 @@ public sealed partial class ActivityPassService
         await ReconcilePassAsync(session);
         await ReconcileMonthCardAsync(session);
         return (0, priced.FirstCharge, null);
+    }
+
+    /// <summary>What joins a paid order's transaction: its debit and, for a top-up, its base crystals (KafraTopUps: _kAward, the
+    /// first grant). Null for a free order.</summary>
+    private Action<RoleItemPlanBuilder>? Payment(KafraPointsChangePlan? debit, Role role, CreateOrderReq req, string order,
+        List<AwardGrant> grants)
+    {
+        if (debit == null) return null;
+        var topUp = req.ChargeType == ChargeRecharge
+            ? KafraTopUps.Of(KafraTopUps.GameKeyPrefix + order, role.Account, grants[0].Entry, grants[0].Count, _points.NowUtc) : null;
+        return tx =>
+        {
+            tx.Add(debit);
+            if (topUp != null) tx.Add(topUp);
+        };
     }
 
     /// <summary>
@@ -155,7 +170,7 @@ public sealed partial class ActivityPassService
         var wallet = await _points.WalletAsync(role.Account);
         if (_points.Available(wallet) is var held && held < cost) return (null, cost, _points.ShortText(cost, held));
         string note = string.Join(", ", grants.Select(g => $"{_data.ItemName(g.Entry)} x{g.Count.ToString(CultureInfo.InvariantCulture)}"));
-        return (_points.Change(role.Account, wallet, -cost, KafraPointsService.Purchase, $"kafra/purchase/{order}", role.Id,
+        return (_points.Change(role.Account, wallet, -cost, KafraPointsService.Purchase, KafraTopUps.GameKeyPrefix + order, role.Id,
             note, null), cost, null);
     }
 

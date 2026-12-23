@@ -1,0 +1,65 @@
+/* The Kafra Journey (pages/kafra-journey.js): the road with its stations, a card for each, the Poring's blessing. */
+.journey-progress{font-size:var(--t-lg);color:var(--ink)}
+.journey-map{position:relative;aspect-ratio:1180/160;margin:var(--s5) 0 var(--s7)}
+.journey-map>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.journey-map path{fill:none;stroke-width:16;stroke-linecap:round;stroke:var(--line-strong)}
+.journey-map .walked{stroke:var(--cta,var(--amber))}
+.journey-map ol{margin:0;padding:0;list-style:none}
+.journey-stop{position:absolute;width:0;height:0}
+.journey-disc{position:absolute;left:-42px;top:-42px;width:84px;height:84px;display:grid;place-items:center;border:6px solid var(--line-strong);border-radius:50%;background:var(--surface);box-shadow:0 0 0 6px var(--surface)}
+.journey-stop.claimed .journey-disc{border-color:var(--green-ink)}
+.journey-stop.ready .journey-disc,.journey-stop.waiting .journey-disc{border-color:var(--amber)}
+.journey-disc .thumb{width:50px;height:50px;border:0;background:none}
+.journey-disc>.i{width:34px;height:34px;color:var(--amber-ink)}
+.journey-disc .journey-poring{position:absolute;right:-20px;top:-20px;width:42px;height:42px}
+.journey-label{position:absolute;top:50px;left:0;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;white-space:nowrap;line-height:1.3;color:var(--ink)}
+.journey-label small{color:var(--muted);font-size:var(--t-sm)}
+.journey-bar{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:var(--s2) var(--s4);margin-bottom:var(--s4)}
+.journey-bar .field{min-width:240px;margin:0}
+.journey-bar .hint{margin:0}
+.journey-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:var(--s4)}
+.journey-tile{display:flex;flex-direction:column;gap:var(--s2);padding:var(--s4);border:2px dashed var(--line-strong);border-radius:var(--r3)}
+.journey-tile.claimed{border:2px solid transparent;background:var(--green-bg)}
+.journey-tile.ready{border:2px solid var(--amber);background:var(--amber-bg)}
+.journey-tile-head{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);min-height:24px}
+.journey-tile h3,.journey-pools h3{margin:0;font-size:var(--t-lg);color:var(--ink)}
+.journey-goods{display:flex;flex-direction:column;gap:var(--s1);margin:0;padding:0;list-style:none}
+.journey-goods li{display:flex;align-items:center;gap:var(--s2);min-width:0}
+.journey-goods .journey-good{flex:1;min-width:0;color:var(--ink)}
+.journey-tickets{display:flex;align-items:center;gap:var(--s2);margin:0;font-weight:700;color:var(--amber-ink)}
+.journey-bonus{margin:0;font-weight:700;color:var(--amber-ink)}
+.journey-foot{margin-top:auto;padding-top:var(--s2)}
+.journey-foot .btn{width:100%}
+.journey-done{color:var(--green-ink)}
+.journey-result{display:flex;align-items:center;gap:var(--s4);margin-bottom:var(--s5);padding:var(--s4);border-radius:var(--r3);background:var(--green-bg);color:var(--ink)}
+.journey-result.won{background:var(--amber-bg)}
+.journey-result p{margin:var(--s1) 0 0}
+.journey-result .journey-poring{width:84px;height:84px;animation:journey-hop .7s ease-in-out 4}
+.journey-news{font-size:var(--t-lg);font-weight:700}
+.journey-poring{flex:none;object-fit:contain}
+@keyframes journey-hop{50%{transform:translateY(-16px)}}
+@media (prefers-reduced-motion:reduce){ .journey-result .journey-poring{animation:none} }
+.journey-blessing{display:flex;align-items:center;gap:var(--s4)}
+.journey-blessing .journey-poring{width:84px;height:84px}
+.journey-blessing p{margin:0 0 var(--s2)}
+.journey-purse{display:flex;align-items:center;gap:var(--s2);margin:0;font-size:var(--t-2xl);line-height:1.2;color:var(--ink)}
+.journey-purse .i{width:26px;height:26px;color:var(--amber-ink)}
+.journey-pools{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:var(--s5)}
+.journey-pools h3{margin-bottom:var(--s2)}
+.journey-pools+.hint{margin-top:var(--s4)}
+.journey-row{display:flex;flex-direction:column;white-space:normal}
+@media (max-width:760px){
+  .journey-map{margin:var(--s4) var(--s3) 64px}
+  .journey-map path{stroke-width:30}
+  .journey-disc{left:-24px;top:-24px;width:48px;height:48px;border-width:4px;box-shadow:0 0 0 3px var(--surface)}
+  .journey-disc .thumb{width:28px;height:28px}
+  .journey-disc>.i{width:20px;height:20px}
+  .journey-disc .journey-poring{right:-12px;top:-14px;width:26px;height:26px}
+  .journey-label{top:28px;font-size:var(--t-sm)}
+  .journey-label small{font-size:var(--t-xs)}
+  .journey-bar .field{width:100%}
+  .journey-tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s3)}
+  .journey-tile{padding:var(--s3)}
+  .journey-result .journey-poring,.journey-blessing .journey-poring{width:60px;height:60px}
+}
+@media (max-width:420px){ .journey-tiles{grid-template-columns:minmax(0,1fr)} }

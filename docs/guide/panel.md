@@ -7,7 +7,7 @@ the player at once, and the panel never writes the database behind the server's 
 | Who | Pages |
 |---|---|
 | everyone | Home (the busiest map's scene with its players, see [The look](#the-look); today's things to do, latest news, top 5 by level, field bosses) · Database (its overview, Items, Monsters, Maps) · Community (Who's online, Rankings, Guilds and the territory map, News) · Market · Kafra Shop · every character's public profile |
-| a player, logged in with the game account | My account, a sidebar of pages: Overview (key figures, characters with class, level, map and guild, the latest points, created and last played) · Daily check-in · Kafra Points · Custom avatars · Security (password, 2FA, browsers, logins) · the sheet of each own character · buying in the Kafra Shop |
+| a player, logged in with the game account | My account, a sidebar of pages: Overview (key figures, characters with class, level, map and guild, the latest points, created and last played) · Daily check-in · Kafra Points · Custom avatars · Security (password, 2FA, browsers, logins) · the sheet of each own character · buying in the Kafra Shop and claiming its Kafra Journey |
 | a Moderator | Dashboard (the server's own metrics) · Accounts (search, detail, login history, deleted characters, ban and unban, Kafra Points) · every character's sheet and mailbox · Reports · Audit log |
 | a GM | the Moderator's pages and Mail & rewards · Gift codes · GM console · News editor · Broadcasts · Economy log · Character actions (kick, teleport, rename, items and currencies, restore) · Kafra Points grants · Item tracking |
 | an Admin | the GM's pages and Staff roles · Server control (restart, shutdown, maintenance, backups, updates) · 2FA resets |
@@ -153,6 +153,11 @@ Each tool is a page of the admin area's sidebar; each change is written to the a
   pick ([web shop](../systems/kafra-points.md#the-web-shop)). `GET /api/account/shop` lists the packages, the
   balance and the account's characters; `POST /api/account/shop` `{offer, character, order}` buys one, and a refusal
   answers 400 with its reason.
+- *Kafra Shop → Kafra Journey* (`/shop/journey`) is the looping top-up event
+  ([Kafra Journey](../systems/kafra-journey.md)): a player claims the stations their top-ups have reached for a character
+  they pick. `GET /api/account/journey` reads the trip, `POST /api/account/journey` `{character, place}` claims the next
+  station; a refusal answers 400 with its reason. A Moderator sees an account's journey, without its buttons
+  (`GET /api/admin/accounts/<name>/journey`).
 - *My account → Daily check-in* (`/account/checkin`) shows the check-in value, what each check-in would leave, a
   chart of the value over 30 days and every check-in the server returns; the overview shows what today's check-in
   pays and leads there ([daily check-in](../systems/kafra-points.md#the-daily-check-in)).

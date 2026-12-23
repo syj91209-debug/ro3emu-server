@@ -2,5 +2,6 @@
   { "_iID": 901, "_iPlatform": 3, "_iPrice": 1.23, "_kAward": [2, 50], "_kAwardBonus": {}, "_kFirstChargeAward": [102, 50] },
   { "_iID": 902, "_iPlatform": 3, "_iPrice": 4.56, "_kAward": [2, 250], "_kAwardBonus": [16, 25], "_kFirstChargeAward": [16, 250] },
   { "_iID": 903, "_iPlatform": 1, "_iPrice": 0.5, "_kAward": [2, 20], "_kAwardBonus": {}, "_kFirstChargeAward": [102, 20] },
-  { "_iID": 904, "_iPlatform": 3, "_iPrice": 2.0, "_kAward": [987654, 10], "_kAwardBonus": {}, "_kFirstChargeAward": [102, 10] }
+  { "_iID": 904, "_iPlatform": 3, "_iPrice": 2.0, "_kAward": [987654, 10], "_kAwardBonus": {}, "_kFirstChargeAward": [102, 10] },
+  { "_iID": 905, "_iPlatform": 3, "_iPrice": 20.0, "_kAward": [3, 1500], "_kAwardBonus": [16, 70], "_kFirstChargeAward": [16, 1500] }
 ]

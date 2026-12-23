@@ -64,7 +64,7 @@ public sealed partial class PanelSite
         _clients = new ClientAddresses(options.TrustedProxies);
         _routes = [.. PublicRoutes(), .. PlayerRoutes(), .. AdminRoutes(), .. ToolRoutes(), .. DatabaseRoutes(), .. CharacterRoutes(),
             .. SecurityRoutes(), .. StaffRoutes(), .. ReportRoutes(), .. CharacterActionRoutes(), .. ServerRoutes(), .. UpdateRoutes(), .. PlayerPageRoutes(), .. WikiRoutes(),
-            .. SuspicionRoutes(), .. KafraPointRoutes(), .. KafraShopRoutes(), .. KafraCheckInRoutes(), .. AvatarRoutes()];
+            .. SuspicionRoutes(), .. KafraPointRoutes(), .. KafraShopRoutes(), .. KafraCheckInRoutes(), .. KafraJourneyRoutes(), .. AvatarRoutes()];
     }
 
     /// <summary>

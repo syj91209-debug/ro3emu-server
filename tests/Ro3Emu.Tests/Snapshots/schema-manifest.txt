@@ -1,4 +1,4 @@
-user_version=12
+user_version=13
 table account
   col created_utc TEXT nn=1 pk=0 def=
   col name TEXT nn=0 pk=1 def=
@@ -341,6 +341,24 @@ table kafra_checkin_log
   col range_x INTEGER nn=1 pk=0 def=
   col value_after INTEGER nn=1 pk=0 def=
   col value_before INTEGER nn=1 pk=0 def=
+table kafra_journey
+  col account TEXT nn=1 pk=1 def=
+  col blessed_until INTEGER nn=1 pk=0 def=0
+  col claimed INTEGER nn=1 pk=0 def=
+  col last_blessed_trip INTEGER nn=1 pk=0 def=0
+  col tickets INTEGER nn=1 pk=0 def=0
+table kafra_journey_log
+  col account TEXT nn=1 pk=1 def=
+  col blessed INTEGER nn=1 pk=0 def=
+  col created_utc INTEGER nn=1 pk=0 def=
+  col extra TEXT nn=1 pk=0 def=
+  col goods TEXT nn=1 pk=0 def=
+  col place INTEGER nn=1 pk=2 def=
+  col role_id INTEGER nn=1 pk=0 def=
+  col station INTEGER nn=1 pk=0 def=
+  col tickets INTEGER nn=1 pk=0 def=
+  col trip INTEGER nn=1 pk=0 def=
+  col won INTEGER nn=1 pk=0 def=
 table kafra_ledger
   col account TEXT nn=1 pk=0 def=
   col actor TEXT nn=0 pk=0 def=
@@ -352,6 +370,11 @@ table kafra_ledger
   col note TEXT nn=0 pk=0 def=
   col role_id INTEGER nn=1 pk=0 def=0
   col source_key TEXT nn=1 pk=0 def=
+table kafra_topup
+  col account TEXT nn=1 pk=0 def=
+  col created_utc INTEGER nn=1 pk=0 def=
+  col crystals INTEGER nn=1 pk=0 def=
+  col source_key TEXT nn=1 pk=1 def=
 table kafra_wallet
   col account TEXT nn=1 pk=1 def=
   col balance INTEGER nn=1 pk=0 def=0
@@ -625,6 +648,7 @@ index guild_member_guild on guild_member: CREATE INDEX guild_member_guild ON gui
 index item_role on item: CREATE INDEX item_role ON item(role_id)
 index kafra_checkin_log_account on kafra_checkin_log: CREATE INDEX kafra_checkin_log_account ON kafra_checkin_log(account, entry_id)
 index kafra_ledger_account on kafra_ledger: CREATE INDEX kafra_ledger_account ON kafra_ledger(account, entry_id)
+index kafra_topup_account on kafra_topup: CREATE INDEX kafra_topup_account ON kafra_topup(account)
 index mvp_award_pending_player on mvp_award_obligation: CREATE INDEX mvp_award_pending_player ON mvp_award_obligation(player_id,delivered)
 index operation_receipt_mail_seq on operation_receipt: CREATE INDEX operation_receipt_mail_seq ON operation_receipt(commit_seq) WHERE command_kind >= 'mail/' AND command_kind < 'mail0'
 index operation_source_key on operation_source: CREATE INDEX operation_source_key ON operation_source(source_key)

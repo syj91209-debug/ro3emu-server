@@ -34,4 +34,16 @@ public sealed partial class AccountStore
     /// <see cref="KafraPointsShortException"/>.</summary>
     internal Task<KafraCheckInOutcome> CheckInKafraAsync(KafraCheckInPlan plan) => WriteAsync<KafraCheckInOutcome>(plan);
     internal Task<KafraCheckInOutcome> ResetKafraCheckInAsync(KafraCheckInResetPlan plan) => WriteAsync<KafraCheckInOutcome>(plan);
+
+    /// <summary>The Kafra journey of <paramref name="account"/> (KafraJourneyService) with its latest <paramref name="limit"/>
+    /// stations, read fresh.</summary>
+    public Task<KafraJourneyRecord> ReadKafraJourneyAsync(string account, int limit) =>
+        ReadAsync<KafraJourneyRecord>(new KafraJourneyRead(account, limit));
+
+    /// <summary>The purchases of ledger kind <paramref name="kind"/> no top-up is recorded for, oldest first.</summary>
+    public Task<List<KafraUncountedPurchase>> ReadKafraUncountedPurchasesAsync(string kind) =>
+        ReadAsync<List<KafraUncountedPurchase>>(new KafraUncountedPurchasesRead(kind));
+
+    /// <summary>Records one earlier top-up: 1 when it was new.</summary>
+    internal Task<int> RecordKafraTopUpAsync(KafraTopUpPlan plan) => WriteAsync<int>(plan);
 }

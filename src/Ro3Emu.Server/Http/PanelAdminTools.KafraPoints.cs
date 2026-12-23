@@ -13,15 +13,16 @@ public sealed partial class PanelAdminTools
 {
     public async Task<PanelKafraPoints?> KafraPointsAsync(string account, int limit)
     {
-        var wallet = await points.WalletAsync(account);
+        var wallet = await kafra.Points.WalletAsync(account);
         if (wallet.AccountCreatedUtc == null) return null;
         var ledger = await accounts.ReadKafraLedgerAsync(account, Math.Clamp(limit, 1, 200));
-        return new(points.Enabled, points.Available(wallet), points.DailyStipend, [.. ledger.Select(Entry)], points.DrawAverage);
+        return new(kafra.Points.Enabled, kafra.Points.Available(wallet), kafra.Points.DailyStipend, [.. ledger.Select(Entry)],
+            kafra.Points.DrawAverage);
     }
 
     public async Task<PanelKafraPoints> GrantKafraPointsAsync(string admin, string account, long amount, string note)
     {
-        var result = await points.GrantAsync(account, amount, $"kafra/panel/{Guid.NewGuid():N}", admin,
+        var result = await kafra.Points.GrantAsync(account, amount, $"kafra/panel/{Guid.NewGuid():N}", admin,
             note.Length == 0 ? null : note, audit: true);
         return result.Status switch
         {

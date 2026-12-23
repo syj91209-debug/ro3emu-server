@@ -149,9 +149,13 @@ internal static partial class CoreComposition
     {
         options.KafraPoints.Validate(); // a bad value refuses the start, before anything is served
         options.KafraShop.Validate();
+        options.KafraJourney.Validate();
         services.AddSingleton<KafraPointsService>();
         services.AddSingleton<KafraShopService>();
         services.AddSingleton<KafraCheckInService>();
+        services.AddSingleton<KafraJourneyService>();
+        services.AddSingleton<KafraTopUps>();
+        services.AddHostedService(sp => sp.GetRequiredService<KafraTopUps>());
         services.AddSingleton<KafraDailyDraw>();
         services.AddSingleton<KafraStartingPoints>();
         services.AddHostedService(sp => sp.GetRequiredService<KafraStartingPoints>());

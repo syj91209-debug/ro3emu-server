@@ -254,6 +254,9 @@ public sealed class ServerOptions
     /// <summary>The website's Kafra shop: the realm's own packs beside the top-up packages; none by default.</summary>
     public KafraShopOptions KafraShop { get; set; } = new();
 
+    /// <summary>The website's looping top-up event 卡普拉环游之旅: off by default (owner decision 2026-12-23).</summary>
+    public KafraJourneyOptions KafraJourney { get; set; } = new();
+
     /// <summary>The Bonfire Party's prize draw: the client's bands by default (docs/systems/activities-guild-campfire.md).</summary>
     public CampfireOptions Campfire { get; set; } = new();
 

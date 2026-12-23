@@ -12,6 +12,7 @@ internal static class PanelComposition
         services.AddSingleton<CredentialLimiter>();
         services.AddSingleton(options.Panel);
         services.AddSingleton<PanelClocks>();
+        services.AddSingleton<PanelKafra>();
         services.AddSingleton<PanelBackend>();
         services.AddSingleton<Ro3Emu.Panel.IPanelBackend>(sp => sp.GetRequiredService<PanelBackend>());
         services.AddSingleton<Ro3Emu.Panel.IPanelAdminTools, PanelAdminTools>();

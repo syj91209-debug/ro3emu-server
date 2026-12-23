@@ -107,13 +107,20 @@ public sealed partial class KafraShopService(GameData data, RoleStore roles, Mai
     private static bool ValidOrder(string order) => order.Length is >= MinOrderLength and <= MaxOrderLength
         && order.All(c => char.IsAsciiLetterOrDigit(c) || c == '-');
 
-    /// <summary>The mail with the goods, and the debit in its transaction; the debit's refusal rolls back the mail.</summary>
+    /// <summary>The mail with the goods, and the debit and the top-up (KafraTopUps) in its transaction; the debit's refusal rolls
+    /// back the mail.</summary>
     private Task<string> DeliverAsync(string account, KafraWalletState wallet, long roleId, KafraShopOffer offer, string order)
     {
-        var debit = points.Change(account, wallet, -offer.Cost, KafraPointsService.Purchase,
-            string.Create(CultureInfo.InvariantCulture, $"kafra/purchase/web/{roleId}/{offer.Id}/{order}"), roleId, Note(offer), null);
+        string key = string.Create(CultureInfo.InvariantCulture, $"{KafraTopUps.WebKeyPrefix}{roleId}/{offer.Id}/{order}");
+        var debit = points.Change(account, wallet, -offer.Cost, KafraPointsService.Purchase, key, roleId, Note(offer), null);
+        // A pack is no top-up, whatever it holds.
+        var topUp = offer.Name.Length > 0 ? null : KafraTopUps.Of(key, account, offer.Goods[0].Entry, offer.Goods[0].Count, points.NowUtc);
         return mail.SendRawOnceAsync(roleId, MailTitle, MailText(offer.Cost), offer.Goods,
-            string.Create(CultureInfo.InvariantCulture, $"kafra/shop/{offer.Id}/{order}"), tx => tx.Add(debit),
+            string.Create(CultureInfo.InvariantCulture, $"kafra/shop/{offer.Id}/{order}"), tx =>
+            {
+                tx.Add(debit);
+                if (topUp != null) tx.Add(topUp);
+            },
             expiresAt: DateTimeOffset.MaxValue);
     }
 

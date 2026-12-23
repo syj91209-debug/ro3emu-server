@@ -13,18 +13,18 @@ namespace Ro3Emu.Server.Http;
 public sealed partial class PanelAdminTools
 {
     public async Task<PanelKafraCheckIn?> KafraCheckInAsync(string account) =>
-        await checkIn.ViewAsync(account) is { } view ? CheckInState(view) : null;
+        await kafra.CheckIn.ViewAsync(account) is { } view ? CheckInState(view) : null;
 
     public async Task<PanelKafraCheckInResult> CheckInKafraAsync(string account, string mode)
     {
-        var outcome = await checkIn.CheckInAsync(account, mode);
+        var outcome = await kafra.CheckIn.CheckInAsync(account, mode);
         if (outcome.Status != KafraCheckInStatus.Done) throw CheckInRefusal(outcome);
         return new(outcome.Points, outcome.ChangeBasisPoints, await CheckInStateAsync(account));
     }
 
     public async Task<PanelKafraCheckInResult> ResetKafraCheckInAsync(string account)
     {
-        var outcome = await checkIn.ResetAsync(account);
+        var outcome = await kafra.CheckIn.ResetAsync(account);
         if (outcome.Status != KafraCheckInStatus.Done) throw CheckInRefusal(outcome);
         return new(outcome.Points, 0, await CheckInStateAsync(account));
     }
@@ -35,11 +35,11 @@ public sealed partial class PanelAdminTools
     private PanelKafraCheckIn CheckInState(KafraCheckInView view)
     {
         long value = view.ValueUnits;
-        long After(int basisPoints) => KafraCheckInPlan.Next(value, basisPoints, checkIn.CapUnits) / KafraCheckInPlan.Scale;
+        long After(int basisPoints) => KafraCheckInPlan.Next(value, basisPoints, kafra.CheckIn.CapUnits) / KafraCheckInPlan.Scale;
         int low = -view.RangeX, high = view.RangeX + 1;
-        return new(view.Open, view.Eligible, value / KafraCheckInPlan.Scale, view.CheckedIn, checkIn.StableBasisPoints,
-            After(checkIn.StableBasisPoints), low, high, After(low * 100), After(high * 100), checkIn.BaseValue, checkIn.ResetCost,
-            value < checkIn.BaseUnits, view.Balance, [.. view.Log.Select(CheckInDay)]);
+        return new(view.Open, view.Eligible, value / KafraCheckInPlan.Scale, view.CheckedIn, kafra.CheckIn.StableBasisPoints,
+            After(kafra.CheckIn.StableBasisPoints), low, high, After(low * 100), After(high * 100), kafra.CheckIn.BaseValue, kafra.CheckIn.ResetCost,
+            value < kafra.CheckIn.BaseUnits, view.Balance, [.. view.Log.Select(CheckInDay)]);
     }
 
     private static PanelKafraCheckInDay CheckInDay(KafraCheckInEntry e)
@@ -56,8 +56,8 @@ public sealed partial class PanelAdminTools
         KafraCheckInStatus.NotEligible => "Create a character in the game first: the check-in is for accounts that play.",
         KafraCheckInStatus.AlreadyToday => "You have checked in today. The next check-in opens at 05:00.",
         KafraCheckInStatus.NotBelowBase => string.Create(CultureInfo.InvariantCulture,
-            $"The value is not below {checkIn.BaseValue:N0}: there is nothing to reset."),
+            $"The value is not below {kafra.CheckIn.BaseValue:N0}: there is nothing to reset."),
         _ => string.Create(CultureInfo.InvariantCulture,
-            $"Not enough Kafra Points: the reset costs {checkIn.ResetCost:N0}, you hold {outcome.Balance:N0}."),
+            $"Not enough Kafra Points: the reset costs {kafra.CheckIn.ResetCost:N0}, you hold {outcome.Balance:N0}."),
     });
 }

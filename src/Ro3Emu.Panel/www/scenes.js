@@ -131,7 +131,7 @@ const sectionTabs = [
     ['Elements & EXP', '/elements'], ['Event calendar', '/events'], ['MVP timers', '/mvps']] },
   { label: 'Community', at: /^\/(online|rankings|guilds|territory|news|profiles)\b/, tabs: [
     ["Who's online", '/online'], ['Rankings', '/rankings'], ['Guilds', '/guilds'], ['Territory', '/territory'], ['News', '/news']] },
-  { label: 'Kafra Shop', at: /^\/shop(\/|$)/, tabs: [['Sacred Crystals', '/shop', /^\/shop$/], ['Special packs', '/shop/packs']] },
+  { label: 'Kafra Shop', at: /^\/shop(\/|$)/, tabs: [['Sacred Crystals', '/shop', /^\/shop$/], ['Special packs', '/shop/packs'], ['Kafra Journey', '/shop/journey']] },
 ];
 
 function tabsOf(path) {
