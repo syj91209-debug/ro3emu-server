@@ -9,13 +9,16 @@ public partial class App : Application
     /// <summary>The argument a launcher that updated itself starts its new exe with: it waits for the old one to close.</summary>
     internal const string RestartArgument = "--restarted";
 
+    /// <summary>What Ro3Emu.LauncherShell starts this exe with when app\ failed to start: that process has yet to close, too.</summary>
+    const string FallbackArgument = "--fallback";
+
     Mutex? _singleInstance;
 
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
         _singleInstance = new Mutex(true, @"Local\Ro3Emu.Launcher", out bool first);
-        if (!first && e.Args.Contains(RestartArgument)) first = WaitForPrevious(_singleInstance);
+        if (!first && (e.Args.Contains(RestartArgument) || e.Args.Contains(FallbackArgument))) first = WaitForPrevious(_singleInstance);
         if (!first)
         {
             Shutdown();

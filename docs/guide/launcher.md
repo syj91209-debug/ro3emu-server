@@ -122,7 +122,7 @@ In RO3Emu mode, `server` turns the app into a launcher for the players of that s
 
 - **Play** joins that server, as Settings → Play with friends → Join does: it patches the game for it and starts it.
   No game data is exported and no server runs on the player's PC, so the zip needs only `Ro3EmuLauncher.exe` and
-  `client\`.
+  `client\` (and `app\` when the exe is a shell, see [A small update](#a-small-update)).
 - Play with friends is gone, and the server line under the news shows that server online or offline, with its
   players (`/ro3emu/status`, every 30 seconds).
 - There are no news and no updates from RO3Emu's releases: the launcher in them does not have your `server` built
@@ -160,15 +160,48 @@ SHA-256, and each of those files as `files/<sha256>`:
 
 - At each start, before it looks at the game, the launcher reads `update.json` (it waits at most 8 seconds) and
   downloads the files whose content differs from its own, checks each against its size and SHA-256, and swaps them
-  in as it does a release. A new `Ro3EmuLauncher.exe` restarts it; new client files are used at the next Play.
+  in as it does a release. A new `Ro3EmuLauncher.exe`, or a new file in `app/`, restarts it; new client files are used
+  at the next Play.
 - The content decides, not `version`, which only names the update: publish a list whose files the players already
   have and nothing happens. Files the list does not name (logs, settings) are never touched.
 - A list with a path outside the launcher's folder, or without a size and checksum for every file, is refused whole.
   The folder must be `https://` (plain `http://` only on the player's own PC, for testing).
 - Pause, an unreachable folder or a failed download keeps the installed launcher, and Play works as before; the next
-  start tries again.
+  start tries again. The page says so when the folder cannot be reached.
 - Upload the `files/` first and `update.json` last, so a player never reads a list whose files are not there yet.
   Your launcher.json must name `updates` in the zip your players installed: one built without it is not updated.
+
+#### A small update
+
+The launcher as one exe is about 70 MB, nearly all of it Microsoft's .NET, and one changed line makes players download
+all of it. A pack can instead split it (fork addition):
+
+| File | Holds | Changes |
+|---|---|---|
+| `Ro3EmuLauncher.exe` | the shell (`src/Ro3Emu.LauncherShell`): .NET and WPF, the few lines that start `app\`, a built-in copy of `app\` | only when you rebuild it: a new .NET, icon or shell code |
+| `app\*.dll` | the launcher's program and its libraries, one file each | when their source changes |
+| `app\version.json` | the pack's version, which the launcher shows, and the SHA-256 of every file in `app\` | every release |
+| `client\` | the two client DLLs | when they change |
+
+```bash
+unset VERSION
+dotnet publish src/Ro3Emu.Launcher -c Release -o RO3/app -p:LauncherPackVersion=1.0.51 \
+  -p:LauncherConfigFile=/path/to/launcher.json -p:DebugType=none -p:IncludeSourceRevisionInInformationalVersion=false
+# once; keep the file and ship the same one with every later pack
+dotnet publish src/Ro3Emu.LauncherShell -c Release -o shell -p:LauncherProgram=$PWD/RO3/app -p:LauncherIcon=/path/to/icon.ico
+cp shell/Ro3Emu.LauncherShell.exe RO3/Ro3EmuLauncher.exe
+```
+
+- **Never rebuild the shell for a release.** Two builds of it differ, and each new one is a full download for everyone.
+- Unchanged source must give an unchanged DLL. The path it is built in is part of a DLL, so always build in the same
+  one. MSBuild also reads environment variables as properties: a `VERSION` in the environment ends up in every DLL.
+- The shell starts `app\` only when every file `version.json` names is there with its SHA-256. Otherwise, or when `app\`
+  fails before its page is up, it starts the built-in copy (unpacked to `%LOCALAPPDATA%\RO3Emu\launcher-program`),
+  which downloads the damaged files and restarts. Files damaged again right after that are not downloaded in a loop: the
+  page names the likely cause, an antivirus program.
+- A launcher that is one exe updates to a split pack by the same `update.json`: that one time it downloads everything.
+- The shell and the program agree on a few names: `Ro3EmuLauncher.dll`, `version.json`, the arguments `--fallback` and
+  `--restarted`, and the AppContext data `Ro3Emu.Launcher.*`. Players keep old shells, so those must not change.
 
 ## What the player sees
 

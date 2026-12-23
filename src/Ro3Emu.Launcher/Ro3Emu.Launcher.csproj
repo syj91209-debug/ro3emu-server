@@ -21,6 +21,33 @@
     <AllowedReferenceRelatedFileExtensions>none</AllowedReferenceRelatedFileExtensions>
   </PropertyGroup>
 
+  <!-- -p:LauncherPackVersion=1.0.51 publishes the program alone, as the files of a pack's app\ folder that
+       Ro3Emu.LauncherShell starts (docs/guide/launcher.md, "A small update"; fork addition). The version goes only into
+       version.json, never into the DLLs: one whose source did not change stays the same file, and players skip it. -->
+  <PropertyGroup Condition="'$(LauncherPackVersion)' != ''">
+    <SelfContained>false</SelfContained>
+    <PublishSingleFile>false</PublishSingleFile>
+    <UseAppHost>false</UseAppHost>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <GenerateRuntimeConfigurationFiles>false</GenerateRuntimeConfigurationFiles>
+  </PropertyGroup>
+
+  <Target Name="WriteProgramVersion" AfterTargets="Publish" Condition="'$(LauncherPackVersion)' != ''">
+    <!-- WebView2 adds its loader a second time there; the shell looks in app\ itself only. -->
+    <RemoveDir Directories="$(PublishDir)runtimes" />
+    <ItemGroup>
+      <_ProgramFile Include="$(PublishDir)*.dll" />
+    </ItemGroup>
+    <GetFileHash Files="@(_ProgramFile)" Algorithm="SHA256" HashEncoding="hex">
+      <Output TaskParameter="Items" ItemName="_ProgramHash" />
+    </GetFileHash>
+    <PropertyGroup>
+      <_ProgramFiles>@(_ProgramHash->'    "%(Filename)%(Extension)": "%(FileHash)"', ',%0A')</_ProgramFiles>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(PublishDir)version.json" Overwrite="true"
+                      Lines="{%0A  &quot;version&quot;: &quot;$(LauncherPackVersion)&quot;,%0A  &quot;files&quot;: {%0A$(_ProgramFiles)%0A  }%0A}" />
+  </Target>
+
   <PropertyGroup>
     <LauncherConfigFile Condition="'$(LauncherConfigFile)' == ''">launcher.json</LauncherConfigFile>
     <!-- The exe's icon (its file, the taskbar, the tray, the shortcuts): -p:LauncherIcon=<file.ico>; none by default. -->

@@ -28,7 +28,7 @@ public sealed class Ro3EmuController : ILauncherController, IUiSink
     readonly HttpClient _ping = new() { Timeout = TimeSpan.FromSeconds(3) };
     readonly GitHubReleases _github;
     readonly CancellationTokenSource _life = new();
-    readonly Version _version = typeof(Ro3EmuController).Assembly.GetName().Version ?? new Version(1, 0, 0);
+    static readonly Version BuildVersion = typeof(Ro3EmuController).Assembly.GetName().Version ?? new Version(1, 0, 0);
     /// <summary>A build from the source tree updates through git, never from the releases.</summary>
     readonly bool _fromSource = SetupHome.RepositoryRoot() != null;
     readonly Options _options = Options.Parse(["start", "--yes"]);
@@ -87,7 +87,8 @@ public sealed class Ro3EmuController : ILauncherController, IUiSink
 
     public HeroImage? Hero => null;
 
-    string AppVersion => _version.ToString(3);
+    /// <summary>The version shown: the pack's (app\version.json) for a launcher shipped as a shell and its app\, else this build's.</summary>
+    string AppVersion { get; } = LauncherPack.Version(SetupHome.AppDir) ?? BuildVersion.ToString(3);
 
     public async Task HandleAsync(string cmd, JsonElement message)
     {
@@ -710,7 +711,7 @@ public sealed class Ro3EmuController : ILauncherController, IUiSink
         _releases = await _github.LoadAsync(_life.Token);
         PostNews();
         var newest = _releases.Where(r => r.Version != null && r.Windows != null).MaxBy(r => r.Version);
-        if (!_fromSource && newest?.Version is { } v && v > _version) _appUpdate = newest;
+        if (!_fromSource && newest?.Version is { } v && v > BuildVersion) _appUpdate = newest;
         ShowNotesIfNew();
     }
 
@@ -801,8 +802,8 @@ public sealed class Ro3EmuController : ILauncherController, IUiSink
     /// <summary>
     /// A launcher for one server's players with launcher.json "updates" (fork addition, the owner's decision of
     /// 2026-12-20): once a start, before the game is checked, the feed's files that differ from the installed ones are
-    /// downloaded and swapped in. True when the launcher restarts into its new exe. A feed that does not answer within
-    /// 8 seconds, a failed download or Pause keeps the installed launcher, and Play works as before.
+    /// downloaded and swapped in. True when the launcher restarts into its new exe or app\. A feed that does not answer
+    /// within 8 seconds, a failed download or Pause keeps the installed launcher (the page says so), and Play works as before.
     /// </summary>
     async Task<bool> UpdateFromServerAsync(ServerUpdates updates)
     {
@@ -818,19 +819,26 @@ public sealed class Ro3EmuController : ILauncherController, IUiSink
         }
         catch (Exception e) when (e is HttpRequestException or OperationCanceledException or IOException or InvalidDataException or UnauthorizedAccessException)
         {
-            return false; // no feed now: the next start asks again
+            // no feed now: the next start asks again
+            if (!_life.IsCancellationRequested) Toast("Could not check for launcher updates: the update server did not answer. The next start tries again.");
+            return false;
         }
-        return changed.Count > 0 && await InstallServerUpdateAsync(updates, feed.Version, changed);
+        // The built-in copy right after an update: what was just installed is damaged again. Installing it once more would
+        // restart for ever, so the player hears of it instead.
+        bool damagedAgain = LauncherPack.IsFallback && Environment.GetCommandLineArgs().Contains(App.RestartArgument);
+        if (changed.Count > 0 && !damagedAgain) return await InstallServerUpdateAsync(updates, feed.Version, changed);
+        if (LauncherPack.IsFallback)
+            Toast("The launcher runs from its built-in copy: files in its app folder are damaged, or an antivirus program removed them. Allow the launcher's folder in it.");
+        return false;
     }
 
     /// <summary>
-    /// Downloads and swaps in <paramref name="changed"/>. A new exe restarts the launcher; new client files only are in
-    /// force at once (Play copies them into the game).
+    /// Downloads and swaps in <paramref name="changed"/>. A new exe or a new file in app\ restarts the launcher; new
+    /// client files only are in force at once (Play copies them into the game).
     /// </summary>
     async Task<bool> InstallServerUpdateAsync(ServerUpdates updates, string version, List<ServerUpdates.FeedEntry> changed)
     {
-        string exe = Path.GetFullPath(_exePath);
-        bool restart = changed.Any(f => string.Equals(Path.GetFullPath(Path.Combine(SetupHome.AppDir, f.Path)), exe, StringComparison.OrdinalIgnoreCase));
+        bool restart = changed.Any(f => LauncherPack.IsProgramFile(f.Path, Path.GetFileName(_exePath)));
         _busy = true;
         _work = CancellationTokenSource.CreateLinkedTokenSource(_life.Token);
         _unit = "bytes";

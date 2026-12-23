@@ -91,7 +91,7 @@ jobs:
       # are not.
       - name: Build export tools, bot CLI and launcher
         run: |
-          foreach ($project in 'tools/LuaDecode', 'tools/ConfigExport', 'tools/ProtoDump', 'src/Ro3Emu.BotCli', 'src/Ro3Emu.Launcher') {
+          foreach ($project in 'tools/LuaDecode', 'tools/ConfigExport', 'tools/ProtoDump', 'src/Ro3Emu.BotCli', 'src/Ro3Emu.Launcher', 'src/Ro3Emu.LauncherShell') {
             dotnet build $project -c Release
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }

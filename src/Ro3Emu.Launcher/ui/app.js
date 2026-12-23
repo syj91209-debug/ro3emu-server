@@ -576,7 +576,8 @@
     el.textContent = t(text);
     el.classList.add("show");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { el.classList.remove("show"); }, 2200);
+    // long enough to read: a sentence of advice stays longer than "Shortcuts added."
+    toastTimer = setTimeout(function () { el.classList.remove("show"); }, Math.min(12000, Math.max(2200, 160 * el.textContent.length)));
   }
 
   // ---------- shortcuts (first run, or from Settings) ----------

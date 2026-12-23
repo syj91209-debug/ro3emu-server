@@ -230,7 +230,7 @@ public sealed partial class GitHubReleases(HttpClient http, string cacheFile)
     /// <summary>Deletes the *.old files a previous update left (best effort: one still in use stays until the next start).</summary>
     public static void DeleteLeftovers(string appDir)
     {
-        foreach (string dir in new[] { appDir, Path.Combine(appDir, "server"), Path.Combine(appDir, "client") })
+        foreach (string dir in new[] { appDir, Path.Combine(appDir, "server"), Path.Combine(appDir, "client"), Path.Combine(appDir, "app") })
         {
             if (!Directory.Exists(dir)) continue;
             foreach (string old in Directory.EnumerateFiles(dir, "*.old"))
