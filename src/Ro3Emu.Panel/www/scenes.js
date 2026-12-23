@@ -1,5 +1,4 @@
-// The scenes behind the public pages: a picture of the game's world across the top of the page (scenes/*.svg, drawn for
-// this site), a few of its monsters, and the colours of everything below it (scenes.css). The homepage shows the kind of
+// The scenes behind the public pages: a painting of the game's world across the top of the page, a few of its monsters, and the colours of everything below it (scenes.css). The homepage shows the kind of
 // map most players are on (pages/home.js); every other page has its own scene, and a single map or monster the scene of
 // its map. The admin pages have none. docs/guide/panel.md.
 'use strict';
@@ -19,42 +18,62 @@ const kafraPicture = npcPicture('temphead_npc_100045');
 const catPicture = npcPicture('temphead_npc_100135');
 const cookPicture = npcPicture('temphead_npc_3catdown1');
 
-/** What stands in front of (or around) a monster of each look; the others are only styled (scenes.css). */
-const mobFronts = { bush: 'bush', fern: 'fern', cart: 'cart', mound: 'mound', stall: 'stall-1' };
-
 /**
- * One monster of a scene: its picture, its look, where it stands (left in %, bottom and width in px) and how late its
- * movement starts. On a phone it stands at `phone` ([left, bottom, width]) or stays away. A picture the server does not
- * have (it was started without its icons) takes the monster with it.
+ * The moving picture of a monster or an NPC, by its icon's address: rendered from the game's own model
+ * (docs/guide/panel.md, Pictures of the scenes), with its first frame for visitors who asked for less motion. The icon
+ * itself when the server has no such picture, and `gone` when it has no icon either.
  */
-function mob([picture, look, left, bottom, width, delay = 0, phone]) {
-  const node = h('span', { class: `mob ${look}${phone ? '' : ' wide-only'}`, 'aria-hidden': 'true' },
-    h('img', { src: picture.startsWith('/') ? picture : monsterPicture(picture), alt: '', onerror: () => node.remove() }),
-    mobFronts[look] && h('i', { class: 'front' }));
-  const at = { x: left + '%', b: bottom + 'px', w: width + 'px', d: `-${delay}s` };
-  if (phone) Object.assign(at, { px: phone[0] + '%', pb: phone[1] + 'px', pw: phone[2] + 'px' });
-  for (const [name, value] of Object.entries(at)) node.style.setProperty('--' + name, value);
-  if (look === 'stall') node.querySelector('.front').classList.add('s' + (Math.round(delay) % 3 + 1));
+function moving(icon, { walking, gone } = {}) {
+  const picture = `/img/motion/${icon.split('/').pop().split('.')[0]}${walking ? '_walking' : ''}`;
+  const flat = () => node.replaceWith(h('img', { class: 'flat', src: icon, alt: '', onerror: e => { e.target.remove(); gone?.(); } }));
+  const node = h('picture', null, h('source', { media: '(prefers-reduced-motion:reduce)', srcset: picture + '_still.webp' }),
+    h('img', { src: picture + '.webp', alt: '', onerror: flat }));
   return node;
 }
 
-/** The header strips: the colours of the page (kind), the picture and the monsters on it. */
+/**
+ * One monster of a scene: its picture, its look (stand, walk up and down, fly, swim: scenes.css), where it stands (left
+ * in %, bottom and width in px) and how late its movement starts. On a phone it stands at `phone` ([left, bottom,
+ * width]) or stays away. Those on the right half look back into the scene.
+ */
+function mob([icon, look, left, bottom, width, delay = 0, phone]) {
+  const src = icon.startsWith('/') ? icon : monsterPicture(icon);
+  const node = h('span', { class: `mob ${look}${left > 56 && look !== 'walk' ? ' back' : ''}${phone ? '' : ' wide-only'}`, 'aria-hidden': 'true' },
+    look !== 'swim' && h('i'), moving(src, { walking: look === 'walk', gone: () => node.remove() }));
+  const at = { x: left + '%', b: bottom + 'px', w: width + 'px', d: `-${delay}s` };
+  if (phone) Object.assign(at, { px: phone[0] + '%', pb: phone[1] + 'px', pw: phone[2] + 'px' });
+  for (const [name, value] of Object.entries(at)) node.style.setProperty('--' + name, value);
+  return node;
+}
+
+/** What drifts through a scene's air (petals, fireflies, bubbles, embers): the places and paces; the look is scenes.css's. */
+function drift(count) {
+  return h('div', { class: 'drift', 'aria-hidden': 'true' }, Array.from({ length: count }, (_, i) => {
+    const node = h('i');
+    const of = (step, from, to) => from + i * step % 101 / 100 * (to - from);
+    for (const [name, value] of Object.entries({ l: of(37, 0, 100) + '%', h: of(61, 8, 88) + '%', s: of(43, 0.6, 1.5), t: of(29, 11, 24) + 's', e: `-${of(71, 0, 24)}s`, o: of(53, 0.45, 1) }))
+      node.style.setProperty('--' + name, value);
+    return node;
+  }));
+}
+
+/** The header strips: the colours of the page (kind), the painting and the monsters on it. */
 const strips = {
-  library: { kind: 'magic', art: 'library', cast: [['whisper', 'ghost', 62, 150, 84], ['deviruchi', 'portal', 88, 60, 96, 2, [80, 74, 60]]] },
-  forest: { kind: 'forest', art: 'forest', cast: [['spore', 'fern', 58, 6, 150, 0], ['coco', 'fern', 72, 0, 150, 2, [62, 40, 100]], ['snake', 'fern', 86, 8, 150, 1]] },
-  fields: { kind: 'meadow', art: 'fields', cast: [['poring', 'free', 62, 48, 84, 0, [66, 44, 52]], ['drops', 'free', 74, 64, 62, .6], ['poporing', 'free', 87, 44, 76, 1, [83, 50, 46]]] },
-  dunes: { kind: 'sand', art: 'dunes', cast: [['mummy', 'mound', 56, 34, 150], ['minorous', 'mound', 70, 34, 158, 2, [66, 38, 104]], ['matyr', 'mound', 85, 32, 146, 1]] },
-  mine: { kind: 'mine', art: 'mine', cast: [['skelworker', 'cart', 58, 56, 128, 0, [68, 46, 88]], ['martin', 'cart', 71, 56, 128, .4], ['cramp', 'cart', 85, 56, 116, .9]] },
-  sea: { kind: 'sea', art: 'sea', cast: [['marinesphere', 'swim', 58, 110, 88], ['marc', 'bub', 71, 70, 100, 1, [72, 60, 70]], ['swordfish', 'bub', 85, 90, 104, 2]] },
-  sandbox: { kind: 'war', art: 'sandbox', cast: [['orkwarrior', 'token', 60, 74, 92], ['koboldleader', 'token', 74, 84, 92, 2, [76, 60, 62]], ['orcbaby', 'token', 86, 64, 84, 3]] },
-  market: { kind: 'town', art: 'market', cast: [[catPicture, 'stall', 58, 40, 136, 1], [kafraPicture, 'stall', 71, 40, 136, 0, [68, 36, 96]], [cookPicture, 'stall', 84, 40, 136, 2]] },
-  meadowList: { kind: 'meadow', art: 'fields', cast: [['poring', 'free', 64, 46, 84, 0, [66, 44, 52]], ['angeling', 'free', 76, 130, 74, .5], ['marin', 'free', 88, 46, 72, 1, [83, 50, 46]]] },
-  podium: { kind: 'meadow', art: 'meadow', tall: true, cast: [['drops', 'free', 50, 56, 66, 0], ['poporing', 'free', 93, 56, 70, 1]] },
-  gate: { kind: 'meadow', art: 'meadow', tall: true, cast: [['poring', 'free', 14, 60, 110, 0, [4, 40, 62]], ['drops', 'free', 26, 44, 80, .5], ['marin', 'free', 70, 46, 84, 1], ['poporing', 'free', 83, 68, 100, .3, [80, 44, 58]]] },
+  library: { kind: 'magic', art: 'library', cast: [['whisper', 'fly', 62, 96, 74], ['marionette', 'stand', 74, 66, 78, 1], ['deviruchi', 'stand', 87, 62, 92, 2, [80, 42, 58]]] },
+  forest: { kind: 'forest', art: 'forest', cast: [['spore', 'walk', 56, 62, 86, 0], ['coco', 'stand', 74, 74, 112, 2, [70, 40, 76]], ['wormtail', 'stand', 88, 64, 84, 1]] },
+  fields: { kind: 'meadow', art: 'fields', cast: [['poring', 'walk', 58, 62, 84, 0, [64, 40, 52]], ['drops', 'stand', 78, 92, 58, 0.6], ['poporing', 'stand', 88, 60, 84, 1]] },
+  dunes: { kind: 'sand', art: 'sand', cast: [['mummy', 'walk', 56, 74, 70], ['minorous', 'stand', 72, 60, 150, 2, [64, 38, 96]], ['matyr', 'stand', 88, 74, 104, 1]] },
+  mine: { kind: 'mine', art: 'mine', cast: [['skelworker', 'walk', 56, 70, 68, 0], ['martin', 'stand', 73, 62, 104, 0.4, [68, 40, 74]], ['cramp', 'stand', 87, 66, 96, 0.9]] },
+  sea: { kind: 'sea', art: 'sea', cast: [['marina', 'swim', 58, 120, 66], ['marc', 'swim', 71, 78, 96, 1, [72, 60, 64]], ['swordfish', 'swim', 85, 104, 112, 2]] },
+  castle: { kind: 'war', art: 'war', cast: [['orkwarrior', 'stand', 62, 62, 104, 0], ['koboldleader', 'stand', 76, 60, 98, 2, [74, 40, 66]], ['orcbaby', 'stand', 88, 60, 90, 3]] },
+  market: { kind: 'town', art: 'market', cast: [[catPicture, 'stand', 61, 60, 78, 1], [kafraPicture, 'stand', 73, 58, 64, 0, [78, 38, 46]], [cookPicture, 'stand', 85, 60, 84, 2]] },
+  cottage: { kind: 'meadow', art: 'cottage', cast: [['poring', 'walk', 58, 62, 84, 0, [64, 40, 52]], ['angeling', 'fly', 77, 120, 84, 0.5], ['marin', 'stand', 88, 62, 78, 1]] },
+  podium: { kind: 'meadow', art: 'arena', tall: true, cast: [['drops', 'stand', 48, 62, 66, 0], ['poporing', 'stand', 93, 64, 74, 1]] },
+  gate: { kind: 'meadow', art: 'gate', tall: true, cast: [['poring', 'walk', 9, 66, 104, 0, [4, 40, 62]], ['lunatic', 'stand', 26, 60, 84, 0.5], ['marin', 'stand', 70, 60, 84, 1], ['poporing', 'stand', 84, 74, 104, 0.3, [78, 44, 58]]] },
 };
 
 /** The strip of a page about one map, by the map's kind. */
-const kindStrips = { town: 'market', meadow: 'fields', forest: 'forest', sand: 'dunes', sea: 'sea', mine: 'mine', magic: 'library', war: 'sandbox' };
+const kindStrips = { town: 'market', meadow: 'fields', forest: 'forest', sand: 'dunes', sea: 'sea', mine: 'mine', magic: 'library', war: 'castle' };
 
 /** Which strip a page has, by its path. A map's or a monster's own page sets its strip once it knows the map (mapScene). */
 const pageStrips = [
@@ -62,9 +81,9 @@ const pageStrips = [
   [/^\/(monsters|pets|mounts)\b/, 'forest'],
   [/^\/maps\b/, 'fields'],
   [/^\/(events|mvps)\b/, 'dunes'],
-  [/^\/(online|news|profiles)\b/, 'meadowList'],
+  [/^\/(online|news|profiles)\b/, 'cottage'],
   [/^\/rankings\b/, 'podium'],
-  [/^\/(guilds|territory)\b/, 'sandbox'],
+  [/^\/(guilds|territory)\b/, 'castle'],
   [/^\/(login|register)\b/, 'gate'],
   [/^\/(market|shops?|account|characters)\b/, 'market'],
 ];
@@ -74,23 +93,40 @@ let sceneNow = '';
 /** Colours the document (or none: the admin pages keep the plain look). */
 function paintDocument(kind, day) {
   const root = document.documentElement;
-  root.classList.remove('themed', 'by-day', ...sceneKinds.map(k => 't-' + k));
+  root.classList.remove(...[...root.classList].filter(c => /^(themed|by-day|[tp]-.+)$/.test(c)));
   if (kind) root.classList.add('themed', 't-' + kind, ...(day ? ['by-day'] : []));
 }
 
-/** Puts a picture and its monsters behind the top of the page. Nothing changes when it is already there. */
+/**
+ * The painting of a scene, one of the game's own (docs/guide/panel.md), and the words' colours that suit it
+ * (scenes.css .p-*). A server without it shows the drawing of the kind of map (scenes/*.svg) in that kind's colours.
+ */
+function painting(art, drawing) {
+  const root = document.documentElement;
+  const node = h('div', { class: 'painting' });
+  const drawn = () => {
+    root.classList.remove('p-' + art);
+    node.replaceChildren();
+    node.classList.add('drawn');
+    node.style.setProperty('--art', `url(/scenes/${drawing}.svg)`);
+  };
+  root.classList.add('p-' + art);
+  node.append(h('picture', null, h('source', { media: '(max-width:600px)', srcset: `/img/scenes/${art}-s.webp` }),
+    h('img', { src: `/img/scenes/${art}.webp`, alt: '', onload: e => e.target.classList.add('here'), onerror: drawn })));
+  return node;
+}
+
+/** Puts a painting and its monsters behind the top of the page. Nothing changes when it is already there. */
 function showScene(key, { kind, art, cast = [], tall, home }) {
   const day = kind === 'town' && townByDay();
-  const picture = kind === 'town' ? art + (day ? '-day' : '-night') : art;
-  const id = key + ':' + picture;
+  const hour = day ? '-day' : '-night';
+  const id = key + ':' + art + hour;
   if (id === sceneNow) return;
   sceneNow = id;
   paintDocument(kind, day);
   document.documentElement.classList.toggle('scene-tall', !!tall);
   document.documentElement.classList.toggle('scene-home', !!home);
-  const painting = h('div', { class: 'painting' });
-  painting.style.setProperty('--art', `url(/scenes/${picture}.svg)`);
-  stage.replaceChildren(painting, ...cast.map(mob));
+  stage.replaceChildren(painting(art === 'town' ? art + hour : art, kind === 'town' ? kind + hour : kind), drift(home ? 22 : 11), ...cast.map(mob));
 }
 
 function clearScene() {
@@ -117,8 +153,7 @@ const mapScene = kind => { if (/^\/(maps|monsters)\/\d+$/.test(location.pathname
 
 // ---------------------------------------------------------------- the homepage's scene
 
-const homeArt = { town: 'town' };
-const homeScene = kind => showScene('home-' + kind, { kind, art: homeArt[kind] || kind, home: true });
+const homeScene = kind => showScene('home-' + kind, { kind, art: kind, home: true });
 function lastKind() { try { return sceneKind(localStorage.getItem('scene')); } catch { return 'meadow'; } }
 function rememberKind(kind) { try { localStorage.setItem('scene', kind); } catch { /* private window: nothing to remember */ } }
 
@@ -177,6 +212,9 @@ function face(src, name) {
   return node;
 }
 
+/** The same head in the frame of the scene it is shown in: a wreath, a crown, pearls, runes (scenes/frame-*.svg). */
+const medal = (src, name, kind) => h('span', { class: 'medal' + (kind ? ' ' + kind : '') }, face(src, name));
+
 /** A player's head and name, a link to the public profile. */
 const playerName = p => link('/profiles/' + encodeURIComponent(p.name), { class: 'named row-link player', translate: 'no' }, face(p.avatar, p.name), h('span', null, p.name));
 
@@ -191,11 +229,11 @@ function playersByMap(players) {
   return [...maps.values()].sort((a, b) => b.players.length - a.players.length);
 }
 
-/** A map's shape in the scene's colour. */
+/** A map's shape, lit, over the painting of its kind (.land). */
 function mapShape(src) {
   const node = h('div', { class: 'shape' + (src ? '' : ' none'), 'aria-hidden': 'true' });
   if (src) node.style.setProperty('--m', `url("${src}")`);
-  return node;
+  return h('div', { class: 'land' }, h('div', { class: 'lift' }, node));
 }
 
 /** The colours of one panel (a map's card, a group of players) by its map's kind, whatever the page's own are. */

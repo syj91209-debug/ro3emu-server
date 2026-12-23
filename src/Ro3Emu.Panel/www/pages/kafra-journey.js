@@ -3,12 +3,10 @@
 // choose; a claim may bring a Poring along, and the stations it blesses draw more from their pools. The page names
 // a pool's goods but no chance (owner decision 2026-12-23). The claim names the station shown (place), so the same request sent again gives nothing twice.
 // card, body, facts … come from app.js, thumb from database.js, svg from territory.js, busy from admin-tools.js,
-// shopPicker from kafra-shop.js, lazyCard from admin-characters.js.
+// moving and monsterPicture from scenes.js, shopPicker from kafra-shop.js, lazyCard from admin-characters.js.
 'use strict';
 
 routes.push([/^\/shop\/journey$/, () => kafraJourneyPage(), 'shop']);
-
-const poringPicture = '/img/monsters/headicon_monster_poring.png';
 
 /** A station's name: its number, the last one's own. */
 const journeyStation = (number, last) => number === last ? 'Last station' : `Station ${num(number)}`;
@@ -17,7 +15,7 @@ const journeyGoodsText = goods => goods.map(g => `${g.name} ×${num(g.count)}`).
 const journeyGoods = goods => h('ul', { class: 'journey-goods' }, goods.map(g => h('li', null, thumb(g.icon, g.name, 'q5'),
   h('span', { class: 'journey-good', translate: 'no' }, g.name), h('b', { class: 'num' }, `×${num(g.count)}`))));
 const journeyTickets = count => count > 0 && h('p', { class: 'journey-tickets' }, icon('tag'), `Kafra ticket ×${num(count)}`);
-const journeyPoring = () => h('img', { class: 'journey-poring', src: poringPicture, alt: '', onerror: e => e.target.remove() });
+const journeyPoring = () => h('span', { class: 'journey-poring', 'aria-hidden': 'true' }, moving(monsterPicture('poring')));
 
 /** The road, and the part of its drawing that shows. */
 const journeyRoad = { width: 1180, top: 60, height: 160, d: 'M40 190C150 40 250 60 330 110S480 215 590 150 760 40 860 100 1010 200 1130 110' };

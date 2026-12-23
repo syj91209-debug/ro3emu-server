@@ -21,18 +21,19 @@
   background:var(--grey-bg);color:var(--muted);font:700 var(--t-xs)/1 var(--body);text-transform:uppercase}
 .glyph.lg{width:40px;height:40px;border-radius:var(--r2);font-size:var(--t-lg)}
 .glyph.xl{width:56px;height:56px;border-radius:var(--r2);font-size:var(--t-xl)}
-.glyph.xxl{width:128px;height:128px;border-radius:var(--r3);font-size:48px}
 .thumb{display:inline-block;width:28px;height:28px;margin:-2px 0;flex:none;object-fit:contain;border-radius:var(--r1)}
 .thumb.lg{width:40px;height:40px}
 .thumb.xl{width:56px;height:56px;margin:0;border-radius:var(--r2)}
-.thumb.xxl{width:128px;height:128px;margin:0;border-radius:var(--r3)}
 .thumb.cls{width:22px;height:22px;margin:0}
 .glyph.cls{width:22px;height:22px;border-radius:50%}
 .thumb.map{width:28px;height:28px;background:var(--surface-sub)}
 .thumb.fill{width:100%;height:100%;margin:0;border-radius:0}
 .glyph.fill{width:56px;height:56px}
 .picture{display:block;max-width:100%;height:auto;margin:0 auto;border-radius:var(--r2)}
-.portrait{display:flex;justify-content:center;padding-bottom:var(--s3);margin-bottom:var(--s3);border-bottom:1px solid var(--line-soft)}
+/* a monster in its own country (scenes.css --pano) */
+.portrait{position:relative;display:grid;place-items:end center;height:232px;margin-bottom:var(--s4);padding-bottom:26px;overflow:hidden;border-radius:var(--ci);background:var(--pano) center 78%/cover no-repeat,var(--air);box-shadow:inset 0 0 0 1px #0002,inset 0 -40px 40px -20px #0006}
+.portrait img{display:block;max-width:240px;max-height:188px;filter:drop-shadow(0 2px 5px #0005)}
+.portrait>i{position:absolute;left:50%;bottom:18px;width:128px;height:22px;margin-left:-64px;border-radius:50%;background:radial-gradient(closest-side,#0009,transparent)}
 .variants{display:block;font-size:var(--t-xs);color:var(--muted);overflow-wrap:anywhere}
 
 .named{display:inline-flex;align-items:center;gap:var(--s2);min-width:0;max-width:100%;font-weight:700}

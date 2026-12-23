@@ -447,7 +447,7 @@ function boardTable(board) {
 function onlineCamp({ kind, mapId, map, image, players }, admin) {
   return h('section', { class: 'camp ' + kindClass(kind) }, mapShape(image),
     h('div', null, h('h2', null, mapId ? link('/maps/' + mapId, null, map) : map, h('small', null, players.length === 1 ? '1 adventurer' : `${num(players.length)} adventurers`)),
-      h('ul', null, players.map(p => h('li', null, face(p.avatar, p.name), h('div', null,
+      h('ul', null, players.map(p => h('li', null, medal(p.avatar, p.name), h('div', null,
         link('/profiles/' + encodeURIComponent(p.name), { class: 'who', translate: 'no' }, p.name),
         h('small', null, p.class && [h('span', null, p.class), ' · '], h('span', null, `Lv ${p.level}`)),
         admin && h('small', null, link('/admin/accounts/' + encodeURIComponent(p.account), { class: 'text-link mono' }, p.account))))))));
@@ -466,7 +466,7 @@ async function onlinePage() {
 function podium(rows, guild) {
   if (!rows.length) return null;
   return h('ol', { class: 'podium', translate: 'no' }, rows.slice(0, 3).map(r => h('li', { class: 'p' + r.rank },
-    face(r.avatar, r.name), guild ? h('b', null, r.name) : link('/profiles/' + encodeURIComponent(r.name), null, r.name), h('span', { class: 'step' }, r.rank))));
+    medal(r.avatar, r.name), guild ? h('b', null, r.name) : link('/profiles/' + encodeURIComponent(r.name), null, r.name), h('span', { class: 'step' }, r.rank))));
 }
 
 async function rankingsPage() {

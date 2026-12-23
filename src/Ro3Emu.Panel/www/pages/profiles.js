@@ -55,7 +55,7 @@ function achievementCard(a) {
 async function profilePage(name) {
   const p = await api('GET', '/api/profiles/' + encodeURIComponent(name));
   const crumbs = [{ href: '/', label: 'Home' }, { label: 'Profiles' }, { label: p.name }];
-  const head = pageHead({ crumbs, title: p.name, art: face(p.avatar, p.name),
+  const head = pageHead({ crumbs, title: p.name, art: medal(p.avatar, p.name),
     after: [p.online ? chip('online', 'Online') : chip('', 'Offline'), chip('plain', p.class)],
     meta: [['Guild', p.guild ? guildName(p.guild) : '-'], p.position && ['Position', p.position], p.title && ['Title', p.title.name]].filter(Boolean) });
   const kpis = h('section', { class: 'kpis', 'aria-label': 'Key figures' },

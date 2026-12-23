@@ -361,7 +361,7 @@ data folder or a download address that is neither `https://` nor a path on the s
 
 The site is drawn in the scenes of the game's own kinds of map *(a fork addition)*: `meadow`, `town` (by day from 06:00
 to 18:00 in the visitor's own time zone, else by night), `forest`, `sand`, `sea`, `mine`, `magic` and `war`. The
-drawings in `www/scenes/` are this project's own; the monsters, classes and map outlines come from the exported
+drawings in `www/scenes/` are this project's own; the monsters, paintings, classes and map outlines are the operator's own
 [pictures](#pictures). `www/scenes.js` puts up a page's scene and `www/scenes.css` styles it.
 
 - **Home** stands in the map most players are on now, towns included, with up to four of them in the scene and a sign
@@ -479,8 +479,21 @@ About 2 500 PNG files, 120 MB, in about 20 seconds; a later export decodes only 
 `--no-icons` skips them. A server host that downloads only what it needs (`RO3Emu.exe update --server-files`) also
 gets the bundles the pictures come from, about 550 MB.
 
-The panel serves them under `/img/<folder>/<file>`, only the export's own folders and file names. The pages ask for
-`/img/...?v=<hash of the client file>`, so a picture can be cached for a year and a client update still shows the
+### Pictures of the scenes
+
+Two more folders make the scenes richer. The export does not write them (nor remove them): the operator renders them
+from their own client and puts them beside the others.
+
+| Folder | What |
+|---|---|
+| `icons/motion/` | monsters and NPCs in motion, animated WebP with transparency, named like their icon in `icons/monsters/` or `icons/npcs/`: `<icon>.webp` standing, `<icon>_walking.webp` walking (optional), `<icon>_still.webp` for browsers that ask for reduced motion |
+| `icons/scenes/` | the paintings behind the headings: `<name>.webp` and `<name>-s.webp` for a phone, by the names in `scenes.js` (`meadow`, `town-day`, `town-night`, `forest`, `sand`, `sea`, `mine`, `magic`, `war`, and the pages' `library`, `fields`, `cottage`, `market`, `arena`, `gate`) |
+
+A monster without a moving picture shows its icon, and a page without its painting shows the project's own drawing
+(`www/scenes/<kind>.svg`).
+
+The panel serves them under `/img/<folder>/<file>`, only these folders and their kind of file names. The pages ask for
+`/img/...?v=<hash of the client file>`, so an exported picture can be cached for a year and a client update still shows the
 new one. Without the folder (an export with `--no-icons`, or one made before RO3Emu had pictures) every page still
 works and draws the first letter of the name instead; the next `RO3Emu.exe start` without `--no-icons` adds them.
 

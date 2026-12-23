@@ -104,9 +104,9 @@ async function monsterPage(id) {
       { label: 'Respawn', num: true, value: s => respawn(s.respawnSeconds) },
     ], detail.spawns, { short: true, onrow: s => navigate('/maps/' + s.mapId) })
     : emptyState('home', 'No field spawn', 'It appears in dungeons, events or story scenes.');
-  const portrait = m.icon ? h('div', { class: 'portrait' }, thumb(m.icon, m.name, m.rank !== 'normal' ? m.rank : '', 'xxl')) : null;
+  const portrait = m.icon ? h('div', { class: 'portrait', 'aria-hidden': 'true' }, h('i'), moving(m.icon)) : null;
   return [pageHead({ crumbs: dbCrumbs({ href: '/monsters', label: 'Monsters' }, { label: m.name }),
-    title: m.name, art: thumb(m.icon, m.name, m.rank !== 'normal' ? m.rank : '', 'xl'),
+    title: m.name, art: medal(m.icon, m.name, 'beast'),
     after: [rankChip(m.rank), m.elementName && chip('plain', m.elementName)], subtitle: variantLine(detail.ids),
     meta: [['ID', mono(String(m.id))], ['Race', m.race || '-'], ['Size', m.size || '-']] }),
   h('section', { class: 'kpis', 'aria-label': 'Key figures' },

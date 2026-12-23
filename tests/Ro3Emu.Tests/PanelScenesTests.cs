@@ -28,6 +28,34 @@ public sealed class PanelScenesTests
         Assert.Equal(kind, PanelMapKinds.Of(resource, sceneType));
 
     [Fact]
+    public async Task TheScenesPicturesAreServedAsWebpFromTheirTwoFoldersOnly()
+    {
+        var images = Directory.CreateTempSubdirectory("ro3emu-panel-scenes-");
+        try
+        {
+            foreach (string folder in new[] { "motion", "scenes", "items" })
+            {
+                Directory.CreateDirectory(Path.Combine(images.FullName, folder));
+                File.WriteAllBytes(Path.Combine(images.FullName, folder, "synthetic-s.webp"), [1, 2, 3]);
+                File.WriteAllBytes(Path.Combine(images.FullName, folder, "synthetic.svg"), [1, 2, 3]);
+            }
+            var (host, panel) = await PanelTests.StartAsync(o => o.Panel.ImageDir = images.FullName);
+            await using var _ = host;
+            using var anyone = new PanelTests.PanelBrowser(panel);
+
+            foreach (string path in new[] { "/img/motion/synthetic-s.webp", "/img/scenes/synthetic-s.webp" })
+            {
+                var picture = await anyone.Http.GetAsync(path);
+                Assert.Equal(HttpStatusCode.OK, picture.StatusCode);
+                Assert.Equal("image/webp", picture.Content.Headers.ContentType?.MediaType);
+            }
+            foreach (string path in new[] { "/img/items/synthetic-s.webp", "/img/scenes/synthetic.svg", "/img/motion/missing.webp" })
+                Assert.Equal(HttpStatusCode.NotFound, (await anyone.Http.GetAsync(path)).StatusCode);
+        }
+        finally { images.Delete(recursive: true); }
+    }
+
+    [Fact]
     public async Task PagesShowPlayersWithTheHeadTheyWearOnTheirMapsKind()
     {
         var images = Directory.CreateTempSubdirectory("ro3emu-panel-heads-");
