@@ -38,16 +38,16 @@ public sealed partial class PanelBackend
         {
             if (Plain(row.Name) is not { Length: > 0 } name) continue;
             var times = new List<PanelEventTime>();
-            for (long at = from; times.Count < MaxOccurrences && todo.CurrentOrNext((int)row.Id, at) is { } next && next.Start < horizon && next.End > at; at = next.End)
+            for (long at = from; times.Count < MaxOccurrences && clocks.Todo.CurrentOrNext((int)row.Id, at) is { } next && next.Start < horizon && next.End > at; at = next.End)
                 times.Add(new PanelEventTime(DateTimeOffset.FromUnixTimeSeconds(next.Start), DateTimeOffset.FromUnixTimeSeconds(next.End)));
             events.Add(new PanelEvent(row.Id, name, row.Icon is [var icon, ..] ? Image("events", icon) : "", (int)row.ILv, Plain(row.TimeDescribe), times));
         }
-        var season = NewActivityConfig.All(data).Select(row => (row, window: activities.ResolveActivity(row.Row, from, 0, seasons.PlayBook)))
+        var season = NewActivityConfig.All(data).Select(row => (row, window: clocks.Activities.ResolveActivity(row.Row, from, 0, clocks.Seasons.PlayBook)))
             .Where(r => r.window.Start > 0 && r.window.End > from && Plain(r.row.Name).Length > 0)
             .Select(r => new PanelSeasonEvent(r.row.Id, Plain(r.row.Name), DateTimeOffset.FromUnixTimeSeconds(r.window.Start),
                 DateTimeOffset.FromUnixTimeSeconds(r.window.End)))
             .OrderBy(s => s.Start).ThenBy(s => s.Name, StringComparer.OrdinalIgnoreCase).ToList();
-        return new PanelCalendar(now, activities.LocalTimeZone.Id, DayStartHour, testing.AlwaysOpen, seasons.OpenContent.Enabled,
+        return new PanelCalendar(now, clocks.Activities.LocalTimeZone.Id, DayStartHour, clocks.Testing.AlwaysOpen, clocks.Seasons.OpenContent.Enabled,
             [.. events.OrderBy(e => e.Times.Count == 0).ThenBy(e => e.Times.Count > 0 ? e.Times[0].Start : DateTimeOffset.MaxValue).ThenBy(e => e.Name, StringComparer.OrdinalIgnoreCase)], season);
     }
 
