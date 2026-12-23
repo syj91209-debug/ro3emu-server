@@ -120,6 +120,7 @@ public sealed class UserDataService(SocialOwnerCache cache, OwnerRegistry owners
     {
         var role = profile.Role;
         var session = sessions.ByRole(role.Id);
+        if (session?.Owner?.State == RoleOwnerState.RecoveryRequired) session = null; // left behind by a failed handover: offline
         var live = session?.Progress;
         var guild = profile.Guild;
         var member = guild?.Members.GetValueOrDefault(role.Id);

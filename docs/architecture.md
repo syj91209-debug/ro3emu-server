@@ -154,6 +154,8 @@ Rules that follow from this:
 - **An unknown outcome quarantines the role.** When a commit's result cannot be known (`OwnerOutcomeUnknownException`,
   `EconomyOutcomeUnknownException`), the role is marked `RecoveryRequired` and its keys stay reserved until the server
   restarts. A commit callback must not throw half way through applying memory.
+- **A failed handover cleanup does the same.** The cleanup holds only `RoleSessionService.CleanupReservation`: a leave step
+  that must settle something for other roles posts it as its own work instead of reserving them inside the cleanup.
 
 ### Maps
 

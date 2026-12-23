@@ -67,6 +67,8 @@ public sealed class SocialOwnerCache(AccountStore accounts, OwnerRegistry owners
     /// <summary>
     /// These roles' profiles from the current cached ones and one read of the rest. Needs no owner held: the read is kept
     /// only when every row matches its owner's committed revisions, and null means one did not (a commit in flight).
+    /// A role in recovery never matches until a restart, so its last committed rows are answered as they are: a profile is
+    /// for display, and refusing it closed the connection of everyone who asked for it together with others.
     /// </summary>
     internal async Task<IReadOnlyDictionary<long, ProfileSnapshot?>?> TryProfilesAsync(IEnumerable<long> roles,
         IReadOnlyDictionary<long, GuildStamp> currentGuilds)
@@ -74,13 +76,15 @@ public sealed class SocialOwnerCache(AccountStore accounts, OwnerRegistry owners
         AssertLoop();
         var ids = roles.Distinct().ToArray();
         var missing = ids.Where(id => Profile(id) is not { } cached || cached.GuildStamp != currentGuilds[id]).ToArray();
+        var recovering = new Dictionary<long, ProfileSnapshot>();
         if (missing.Length != 0)
         {
             var loaded = await accounts.ReadAsync<Dictionary<long, ProfileSnapshot?>>(new ProfileSnapshotReadPlan(missing));
             foreach (var snapshot in loaded.Values.OfType<ProfileSnapshot>())
             {
                 var owner = owners.GetOrRegister(snapshot.Vector);
-                if (!Matches(owner, snapshot.Vector, RevisionStore.Identity, RevisionStore.Progress,
+                if (owner.State == RoleOwnerState.RecoveryRequired) recovering[owner.RoleId] = snapshot;
+                else if (!Matches(owner, snapshot.Vector, RevisionStore.Identity, RevisionStore.Progress,
                     "wardrobe", "guild_info", "personal", "personal_upvote", "popularity", "social_outfit", RevisionStore.GuildMembership))
                     return null;
             }
@@ -90,7 +94,7 @@ public sealed class SocialOwnerCache(AccountStore accounts, OwnerRegistry owners
                 else _profiles[id] = snapshot;
             }
         }
-        return ids.ToDictionary(id => id, id => Profile(id));
+        return ids.ToDictionary(id => id, id => Profile(id) ?? recovering.GetValueOrDefault(id));
     }
 
     internal Task<Dictionary<long, GuildStamp>> GuildStampsAsync(IEnumerable<long> roles)
