@@ -1118,9 +1118,19 @@ public sealed partial class DungeonService(GameData data, DungeonCatalog catalog
         await RefreshBondsAsync(a);
         await SendRosterAsync(a);
         if (ReadyToStart(a)) await StartAsync(a);
-        // A retry of this leave would not come back here, so a refused settlement for the others waits for room now; it
-        // reserves nothing before its freeze commits, so it can run again.
-        else if (!a.Settled && Defeated(a)) await Accounts.Persistence.QueueFullPatience.RunAsync(() => SettleAsync(a, false));
+        else if (!a.Settled && Defeated(a)) _loop.PostRuntime(a.Room.WorldScene, () => SettleAfterLeaveAsync(a));
+    }
+
+    /// <summary>
+    /// The loss of a run whose last standing member left. It is the room's own work, not a step of the leave: the freeze
+    /// reserves every remaining member's role, which the handover cleanup of a leaver who lost its connection or logged in
+    /// again does not hold, and a cleanup refused for that left the leaver in recovery until a restart.
+    /// </summary>
+    private async Task SettleAfterLeaveAsync(Attempt a)
+    {
+        // Nothing asks again before the run's time is over, so a full queue is waited for; a refused freeze wrote nothing.
+        await Accounts.Persistence.QueueFullPatience.RunAsync(() =>
+            a.Settled || a.Room.Closed || Present(a).Length == 0 || !Defeated(a) ? Task.CompletedTask : SettleAsync(a, false));
     }
 
     // A scripted scene logs each walk/interaction step as it completes; its last fight step ends here, at the clear.

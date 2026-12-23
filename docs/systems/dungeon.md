@@ -318,6 +318,8 @@ original-server encounter parity:
    room. Continuations retain the original outside return point; they cannot combine unrelated private rooms.
 7. Disconnect/exit detaches that member and cancels their pending ready queue. The remaining team may continue below
    the admission minimum. Reconnect returns outside without rejoining. The final departure destroys room actors.
+   When everyone left behind is down, the run is lost for them; that settlement is the room's own work after the leave
+   (`DungeonService.SettleAfterLeaveAsync`), because it reserves their roles and the leave holds only the leaver's.
 8. Reward balances are keyed by group, boss-family tuple and difficulty. Refresh type 1 is daily; type 2 is weekly
    using `[weekday,hour]`, local server time (the shipped `[1,5]` means Monday 05:00). A new balance gets one configured
    increment, and later periods accumulate increments up to the configured cap. No allowance is spent on entry.

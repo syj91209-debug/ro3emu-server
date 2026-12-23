@@ -37,6 +37,32 @@ public sealed class RecoveryVisibilityTests
         Assert.Equal(1, (await host.Service<IPanelBackend>().DashboardAsync()).RolesInRecovery);
     }
 
+    /// <summary>Everyone who has the stuck role in a friend list asks for it together with their other friends: refusing the
+    /// lookup closed their connection, again at every reconnect.</summary>
+    [Fact]
+    public async Task ARoleInRecoveryIsShownOfflineInOthersProfileLookups()
+    {
+        await using var server = await TestServer.StartSyntheticAsync();
+        await using var reader = await server.InWorldAsync("Reader");
+        var stuck = await server.InWorldAsync("Stuck");
+        long role = stuck.Roles.Single().Id;
+        server.Service<RoleSessionService>().CleanupFailureForTest = (step, session) =>
+            step == "festival" && session.Role?.Id == role ? new IOException("injected cleanup failure") : null;
+        var owners = server.Service<OwnerRegistry>();
+        await stuck.DisposeAsync();
+        await server.UntilAsync(() => owners.Get(role).State == RoleOwnerState.RecoveryRequired, "the role never entered recovery");
+
+        for (int lookup = 0; lookup < 2; lookup++) // the connection answers again: the first one did not end it
+        {
+            var answer = await reader.GetRoleFieldsAsync([reader.Roles.Single().Id, role], "Base", "Name");
+            var profiles = Assert.IsType<object[]>(answer["Results"]).Cast<Dictionary<object, object?>>()
+                .Select(entry => Assert.IsType<Dictionary<object, object?>>(entry["Data"])).ToDictionary(d => (string)d["Name"]!, d => (bool)d["Online"]!);
+            Assert.Equal(2, profiles.Count);
+            Assert.True(profiles["Reader"]);
+            Assert.False(profiles["Stuck"]);
+        }
+    }
+
     [Fact]
     public void AnOwnerLeavingRecoveryIsNotCountedTwice()
     {
