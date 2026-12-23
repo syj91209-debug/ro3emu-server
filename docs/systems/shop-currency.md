@@ -38,6 +38,7 @@ opens the function (`OpenContent.Functions`) and adds rows to the tables of a cl
 | The rows are added while the table loads; an id the client's table uses keeps the client's row; a synthetic data set gets none | `AddedRows.AddTo`, `GameData.LoadConfig` |
 | A costume bought in class 503 unlocks only itself. Elsewhere a suit's costume includes its pieces | `ShopService.WholeSuit`, `WardrobeService.BuyFromShopLockedAsync` |
 | The client gets the same rows, and its shop and pool lists are built again | `StarlightShop.Inject` (client hooks) |
+| The draw's guarantee is a Starlight Stone or a red enchant scroll at even odds; the client's text 40996 promises the stone alone, so it names both in Chinese and English (owner's decision, 2026-12-23) | `StarlightShop.Relabel` (client hooks) |
 
 The two lists of rows must stay in step. A client without the hook hides the tab, since the tab has no commodity there.
 Selecting the costume previews the whole suit (`UI_Sys_AppearanceShopWidgetCtrl.ShowAppearanceEffect`), and the buy button
