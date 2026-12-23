@@ -154,7 +154,7 @@ namespace Ro3Emu.ClientHooks
             catch (Exception e) { Debug.LogWarning("[Ro3Emu.Avatars] " + e.GetType().Name + ": " + e.Message); }
             try { ReopenedLooks.Inject(dbm); }
             catch (Exception e) { Debug.LogWarning("[Ro3Emu.Looks] " + e.GetType().Name + ": " + e.Message); }
-            try { StarlightShop.Inject(dbm); }
+            try { StarlightShop.Inject(dbm, _global.Obf_RuA<Obf_R.Obf_ff>("LanguageKV")); }
             catch (Exception e) { Debug.LogWarning("[Ro3Emu.Starlight] " + e.GetType().Name + ": " + e.Message); }
             try { LimitedPetPool.Inject(dbm, _global.Obf_RuA<Obf_R.Obf_ff>("LanguageKV")); }
             catch (Exception e) { Debug.LogWarning("[Ro3Emu.LimitedPet] " + e.GetType().Name + ": " + e.Message); }

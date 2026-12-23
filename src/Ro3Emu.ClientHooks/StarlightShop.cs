@@ -18,8 +18,15 @@ namespace Ro3Emu.ClientHooks
         // The Phoenix hair's own icon is a placeholder; these are sprites no config row names (TextureSwap).
         private const string HairMale = "item_1011215.png", HairFemale = "item_1011216.png";
 
-        internal static void Inject(Obf_R.Obf_ff dbm)
+        /// <summary>
+        /// LanguageKV: "Draw ${1} more times to guarantee a Starlight Stone", under the treasure draw and its results
+        /// (m_kTTXT_Extraction of UI_Sys_LotteryWidgetCtrl and UI_Sys_LotteryGetWidgetCtrl).
+        /// </summary>
+        private const long GuaranteeText = 40996;
+
+        internal static void Inject(Obf_R.Obf_ff dbm, Obf_R.Obf_ff texts)
         {
+            Relabel(texts);
             var shop = dbm.Obf_RuA<Obf_R.Obf_ff>("m_kCFG_ShopCommodityConfig");
             var rows = PassChallenges.Values(dbm, "m_kCFG_ShopCommodityConfig");
             var build = shop?.Obf_RuA<Obf_R.Obf_Ef>("ctor");
@@ -42,6 +49,22 @@ namespace Ro3Emu.ClientHooks
             HairIcon(dbm);
             bool pool = Pool(dbm);
             Debug.Log("[Ro3Emu.Starlight] shop rows added; Starlight Stone " + (pool ? "listed" : "NOT listed") + " in the draw");
+        }
+
+        /// <summary>
+        /// The guaranteed draw is any row of group 202, a Starlight Stone or a red enchant scroll at even odds, so the text
+        /// names both (owner's decision, 2026-12-23). Chinese and English only; another language keeps the client's text.
+        /// AfkExpLabels calls it again after a language change.
+        /// </summary>
+        internal static void Relabel(Obf_R.Obf_ff texts)
+        {
+            string text = texts?.Obf_ruA<long, Obf_R.Obf_ff>(GuaranteeText)?.Obf_RuA<string>("_kDes");
+            if (text == null) return;
+            // Only as the text's end, so a text already changed stays as it is.
+            if (text.EndsWith("必出星芒石", System.StringComparison.Ordinal)) text += "或红色附魔卷轴";
+            else if (text.EndsWith("guarantee a Starlight Stone", System.StringComparison.Ordinal)) text += " or a red enchant scroll";
+            else return;
+            PassChallenges.Text(texts, GuaranteeText, text);
         }
 
         private static void Look(Obf_R.Obf_ff rows, long sort, long look, long price, string male, string female) =>
