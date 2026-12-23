@@ -167,7 +167,7 @@ function avatarRules(page) {
       ['Monster heads', h('span', { class: 'num' }, `${num(page.monsterKills)} kills`)]]),
     h('p', { class: 'hint' }, 'In the game, each picture is a head of its own in the avatar list, after the heads you already have, and the monster heads come last. Choose what to wear there.'),
     h('p', { class: 'hint' }, 'Other players see it once their game is up to date: the launcher updates it.'),
-    h('p', { class: 'hint' }, 'Upload only pictures you may share: everyone on the server sees them, and staff can take one down.')));
+    h('p', { class: 'hint' }, 'Upload only pictures you may share: everyone on the server sees them, they are also shown on this website, and staff can take one down.')));
 }
 
 async function avatarPage() {

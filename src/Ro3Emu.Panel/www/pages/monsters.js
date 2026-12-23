@@ -84,6 +84,7 @@ async function monsterPage(id) {
   const [detail, combat] = await Promise.all([api('GET', '/api/monsters/' + encodeURIComponent(id)),
     api('GET', '/api/monsters/' + encodeURIComponent(id) + '/combat').catch(() => null)]);
   const m = detail.monster;
+  mapScene(detail.spawns[0]?.kind || 'forest');
   const stat = name => detail.stats.find(s => s.name === name)?.value ?? '-';
   const rewards = detail.drops.filter(d => d.kind);
   // MvpService's kinds in the order it hands them out.

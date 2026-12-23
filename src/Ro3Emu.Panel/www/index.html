@@ -21,7 +21,10 @@
 <link rel="stylesheet" href="/pages/kafra-shop.css">
 <link rel="stylesheet" href="/pages/kafra-checkin.css">
 <link rel="stylesheet" href="/pages/avatar.css">
+<link rel="stylesheet" href="/scenes.css">
 <script src="/app.js" defer></script>
+<script src="/scenes.js" defer></script>
+<script src="/pages/home.js" defer></script>
 <!-- Admin pages, each in its own file; they register with app.js before the first route. -->
 <script src="/pages/admin-tools.js" defer></script>
 <script src="/pages/admin-mail.js" defer></script>
@@ -114,6 +117,8 @@
 <div class="sky" aria-hidden="true">
   <i class="cloud c1"></i><i class="cloud c2"></i><i class="cloud c3"></i><i class="cloud c4"></i>
 </div>
+<!-- the scene behind the page (scenes.js) -->
+<div class="stage" id="stage" aria-hidden="true"></div>
 
 <header class="top" id="top">
   <div class="wrap">

@@ -6,7 +6,7 @@ the player at once, and the panel never writes the database behind the server's 
 
 | Who | Pages |
 |---|---|
-| everyone | Home (status, version, players online, uptime, accounts and characters; latest news, who's online, top 5 by level) · Database (its overview, Items, Monsters, Maps) · Community (Who's online, Rankings, Guilds and the territory map, News) · Market · Kafra Shop · every character's public profile |
+| everyone | Home (the busiest map's scene with its players, see [The look](#the-look); today's things to do, latest news, top 5 by level, field bosses) · Database (its overview, Items, Monsters, Maps) · Community (Who's online, Rankings, Guilds and the territory map, News) · Market · Kafra Shop · every character's public profile |
 | a player, logged in with the game account | My account, a sidebar of pages: Overview (key figures, characters with class, level, map and guild, the latest points, created and last played) · Daily check-in · Kafra Points · Custom avatars · Security (password, 2FA, browsers, logins) · the sheet of each own character · buying in the Kafra Shop |
 | a Moderator | Dashboard (the server's own metrics) · Accounts (search, detail, login history, deleted characters, ban and unban, Kafra Points) · every character's sheet and mailbox · Reports · Audit log |
 | a GM | the Moderator's pages and Mail & rewards · Gift codes · GM console · News editor · Broadcasts · Economy log · Character actions (kick, teleport, rename, items and currencies, restore) · Kafra Points grants · Item tracking |
@@ -138,6 +138,7 @@ Each tool is a page of the admin area's sidebar; each change is written to the a
 - *My account → Custom avatars* (`/account/avatar`; `/avatar` leads there) holds three named picture slots per
   account: a player uploads a picture into one (the page crops it to 128x128), renames or empties it; characters wear
   one through the game's avatar list. Nobody reviews an upload. The overview shows how many slots hold a picture.
+- A picture some character wears is public: the pages show players with it (`/avatars/<16 hex digits>.png`, no login).
 - *Admin → Custom avatars* lists what every character wears for a Moderator, who can take a picture down; a GM gives
   a character nobody plays an NPC's head. Both are audited.
 
@@ -351,6 +352,24 @@ The panel can carry your server's name and look instead of RO3Emu's. Every field
 The values reach the pages as text. A colour that is not `#rrggbb` is ignored, and so is a logo path that leaves the
 data folder or a download address that is neither `https://` nor a path on the site. The logo is served at `/brand/logo` and cached by the browser until the file changes.
 
+## The look
+
+The site is drawn in the scenes of the game's own kinds of map *(a fork addition)*: `meadow`, `town` (by day from 06:00
+to 18:00 in the visitor's own time zone, else by night), `forest`, `sand`, `sea`, `mine`, `magic` and `war`. The
+drawings in `www/scenes/` are this project's own; the monsters, classes and map outlines come from the exported
+[pictures](#pictures). `www/scenes.js` puts up a page's scene and `www/scenes.css` styles it.
+
+- **Home** stands in the map most players are on now, towns included, with up to four of them in the scene and a sign
+  that names the map. Of two maps as busy, the kind this browser saw last stays. With nobody online it is the meadow.
+- A map's, a monster's and a map card's scene is the kind of that map. The server decides the kind
+  (`PanelMapKinds`) *(inferred: the client has no such field; the map's resource name and `_iSceneType` decide)* and
+  sends it as `mapKind` (`/api/online`) and `kind` (`/api/maps`, a monster's spawns).
+- Every other public page has one scene of its own (`pageScene` in `scenes.js`); the admin pages have none.
+- **Players** are shown with the head they wear in the game: their [custom avatar](../systems/custom-avatars.md) or
+  monster head, else the head outfit (`icons/heads/`), else the class emblem (`PanelBackend.Avatars.cs`).
+
+A browser that asks for reduced motion gets still scenes.
+
 ## Language
 
 The panel speaks English and Simplified Chinese. The button beside the theme button switches between them and the
@@ -447,6 +466,7 @@ decodes them from the client's Unity bundles into `icons/` of the data folder:
 | `icons/skills/` | SkillConfig `_kIcon` | skill icons for the character sheet |
 | `icons/guilds/` | GuildIconConfig `_kBigIcon` | guild badge frames and designs |
 | `icons/titles/` | TitleConfig `_kTitleIcon02` | title rank emblems for the profiles |
+| `icons/heads/` | SocialOutfitConfig `_kResource1` of the heads (`_iType` 1) | the players' heads on the public pages |
 | `icons/achievements/` | AchievementType, AchievementLevel `_kIcon` | achievement level and category icons |
 
 About 2 500 PNG files, 120 MB, in about 20 seconds; a later export decodes only what a client update changed

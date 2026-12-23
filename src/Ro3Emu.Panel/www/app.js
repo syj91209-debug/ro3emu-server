@@ -38,6 +38,7 @@ const mono = (text, attrs) => h('span', { class: 'mono', ...attrs }, text);
 
 function render(...children) {
   view.replaceChildren(...children.flat(Infinity).filter(Boolean));
+  dressView();
   view.focus({ preventScroll: true });
 }
 
@@ -344,7 +345,6 @@ document.addEventListener('keydown', e => {
 // ---------------------------------------------------------------- router
 
 const routes = [
-  [/^\/$/, homePage, 'home'],
   [/^\/online$/, onlinePage, 'online'],
   [/^\/rankings$/, rankingsPage, 'rankings'],
   [/^\/news$/, newsPage, 'news'],
@@ -365,6 +365,7 @@ async function route() {
   const path = location.pathname.replace(/\/+$/, '') || '/';
   const match = routes.map(([re, page, section]) => [path.match(re), page, section]).find(([m]) => m);
   const token = ++routeToken;
+  pageScene(path, match?.[2]);
   if (!match) { markNav(null); render(notFound()); return; }
   const [m, page, section] = match;
   markNav(section);
@@ -418,78 +419,44 @@ function failure(error) {
 const classCol = { label: 'Class', opt: true, value: r => r.class ? h('span', { class: 'named plain' }, thumb(r.classIcon, r.class, 'cls'), h('span', null, r.class)) : '' };
 const levelCol = { label: 'Level', num: true, value: r => num(r.level) };
 
-function onlineTable(players, admin, limit) {
-  const rows = limit ? players.slice(0, limit) : players;
-  return table([
-    { label: 'Name', grow: true, value: p => link('/profiles/' + encodeURIComponent(p.name), { class: 'row-link' }, p.name) },
-    classCol, levelCol,
-    { label: 'Map', opt: !limit, value: p => p.mapId ? link('/maps/' + p.mapId, { class: 'text-link' }, p.map) : p.map },
-    admin && !limit && { label: 'Account', opt: true, value: p => link('/admin/accounts/' + encodeURIComponent(p.account), { class: 'text-link mono' }, p.account) },
-  ].filter(Boolean), rows, { short: !!limit });
-}
-
-function boardTable(board, limit) {
+function boardTable(board) {
   const info = board.info;
-  const rows = limit ? board.rows.slice(0, limit) : board.rows;
   return table([
     { label: '#', value: r => h('span', { class: 'rank' + (r.rank <= 3 ? ' r' + r.rank : '') }, r.rank) },
     { label: info.guild ? 'Guild' : 'Name', grow: true, value: r => info.guild ? h('span', { class: 'strong' }, r.name)
-      : link('/profiles/' + encodeURIComponent(r.name), { class: 'row-link' }, r.name) },
+      : playerName(r) },
     !info.guild && classCol,
     { label: info.guild ? 'Guild level' : 'Level', num: true, value: r => num(r.level) },
     { label: info.score, num: true, value: r => num(r.score) },
-  ].filter(Boolean), rows, { short: !!limit });
-}
-
-// ---------------------------------------------------------------- home
-
-async function homePage() {
-  const [status, news, online, level] = await Promise.all([api('GET', '/api/status'), api('GET', '/api/news?limit=5'),
-    api('GET', '/api/online'), api('GET', '/api/rankings/level')]);
-  const s = state.session;
-  const mine = s?.account ? await api('GET', '/api/account').catch(() => null) : null;
-  const head = pageHead({
-    title: status.name, big: true, after: chip('online', 'Online'), subtitle: status.tagline,
-    meta: [['Area', status.area], ['Version', mono(status.version || '-')], ['Started', stamp(status.startedUtc)]],
-    actions: status.download && [h('a', { class: 'btn primary sm', href: status.download, download: true }, icon('download'), 'Download the launcher')],
-  });
-  const kpis = h('section', { class: 'kpis', 'aria-label': 'Server figures' },
-    kpi('Online now', 'users', num(status.players), status.players === 1 ? 'player' : 'players', 'characters in the world'),
-    kpi('Uptime', 'clock', duration(status.uptimeSeconds), null, ['since ', stamp(status.startedUtc)]),
-    kpi('Accounts', 'user', num(status.accounts), null, 'registered on this realm'),
-    kpi('Characters', 'trophy', num(status.characters), null, 'created in the game'));
-  const newsCard = card('Latest news', link('/news', { class: 'more' }, 'All news', icon('arrow')),
-    news.news.length
-      ? h('ul', { class: 'rows' }, news.news.map(n => h('li', null, h('span', { class: 't' }, n.title), day(n.published),
-        h('span', { class: 'm' }, n.pinned && chip('info', 'Pinned'), chip(n.tag, n.tag), n.author && ['by ', n.author]))))
-      : emptyState('book', 'No news yet', 'Announcements from the team will show up here.'));
-  const onlineCard = card("Who's online", link('/online', { class: 'more' }, 'All', icon('arrow')),
-    online.players.length ? onlineTable(online.players, false, 6) : emptyState('users', 'Nobody is in the world', null),
-    online.players.length > 6 ? `${num(online.players.length - 6)} more in the world` : null);
-  const levelCard = card('Top 5 by level', link('/rankings', { class: 'more' }, 'Rankings', icon('arrow')),
-    level.rows.length ? boardTable(level, 5) : emptyState('trophy', 'Nobody is ranked yet', null));
-  const meCard = card('Your characters', mine && link('/account', { class: 'more' }, 'Account', icon('arrow')),
-    mine
-      ? (mine.characters.length
-        ? table([{ label: 'Name', grow: true, value: c => h('span', { class: 'strong' }, c.name) }, levelCol,
-          { label: 'Status', value: c => c.online ? chip('online', 'Online') : chip('', 'Offline') }], mine.characters.slice(0, 5), { short: true })
-        : emptyState('user', 'No characters yet', 'Create one in the game.'))
-      : body(h('p', { class: 'hint' }, 'Log in with the account name and password you play with to see your characters and change your password.'),
-        h('div', { class: 'row' }, link('/login', { class: 'btn primary sm' }, 'Log in'),
-          s?.registration ? link('/register', { class: 'btn secondary sm' }, 'Create an account') : null)));
-  return [head, kpis,
-    h('div', { class: 'grid' }, h('div', { class: 'span-7' }, newsCard), h('div', { class: 'span-5' }, onlineCard)),
-    h('div', { class: 'grid' }, h('div', { class: 'span-7' }, levelCard), h('div', { class: 'span-5' }, meCard))];
+  ].filter(Boolean), board.rows);
 }
 
 // ---------------------------------------------------------------- public pages
+
+/** The players of one map in the map's own colours, with its shape (scenes.js). */
+function onlineCamp({ kind, mapId, map, image, players }, admin) {
+  return h('section', { class: 'camp ' + kindClass(kind) }, mapShape(image),
+    h('div', null, h('h2', null, mapId ? link('/maps/' + mapId, null, map) : map, h('small', null, players.length === 1 ? '1 adventurer' : `${num(players.length)} adventurers`)),
+      h('ul', null, players.map(p => h('li', null, face(p.avatar, p.name), h('div', null,
+        link('/profiles/' + encodeURIComponent(p.name), { class: 'who', translate: 'no' }, p.name),
+        h('small', null, p.class && [h('span', null, p.class), ' · '], h('span', null, `Lv ${p.level}`)),
+        admin && h('small', null, link('/admin/accounts/' + encodeURIComponent(p.account), { class: 'text-link mono' }, p.account))))))));
+}
 
 async function onlinePage() {
   const { players } = await api('GET', '/api/online');
   return [pageHead({ crumbs: [{ href: '/', label: 'Home' }, { label: "Who's online" }], title: "Who's online",
     subtitle: `${num(players.length)} ${players.length === 1 ? 'character is' : 'characters are'} in the world. Refreshed every 5 seconds at most.`,
-    actions: [densityToggle(), h('button', { type: 'button', class: 'btn secondary sm', onclick: route }, 'Refresh')] }),
-  card(null, null, players.length ? onlineTable(players, state.session?.admin) : emptyState('users', 'Nobody is in the world right now', 'Characters show up here while they play.'))];
+    actions: [h('button', { type: 'button', class: 'btn secondary sm', onclick: route }, 'Refresh')] }),
+  players.length ? h('div', { class: 'camps' }, playersByMap(players).map(camp => onlineCamp(camp, state.session?.admin)))
+    : card(null, null, emptyState('users', 'Nobody is in the world right now', 'Characters show up here while they play.'))];
+}
+
+/** The first three of a board on its podium, on the scene beside the heading. */
+function podium(rows, guild) {
+  if (!rows.length) return null;
+  return h('ol', { class: 'podium', translate: 'no' }, rows.slice(0, 3).map(r => h('li', { class: 'p' + r.rank },
+    face(r.avatar, r.name), guild ? h('b', null, r.name) : link('/profiles/' + encodeURIComponent(r.name), null, r.name), h('span', { class: 'step' }, r.rank))));
 }
 
 async function rankingsPage() {
@@ -505,9 +472,11 @@ async function rankingsPage() {
     ? h('select', { class: 'input', 'aria-label': 'Class', onchange: e => navigate(href(current.id, e.target.value)) },
       h('option', { value: '' }, 'Every class'), classes.map(c => h('option', { value: String(c.id), selected: String(c.id) === cls }, c.name)))
     : null;
-  return [pageHead({ crumbs: [{ href: '/', label: 'Home' }, { label: 'Rankings' }], title: 'Rankings',
-    subtitle: 'From the realm itself: the level board every 30 seconds, the others as the game refreshes them.', actions: densityToggle() }),
-  h('section', { class: 'card' },
+  const head = pageHead({ crumbs: [{ href: '/', label: 'Home' }, { label: 'Rankings' }], title: 'Rankings',
+    subtitle: 'From the realm itself: the level board every 30 seconds, the others as the game refreshes them.', actions: densityToggle() });
+  const best = podium(board.rows, current.guild || board.info?.guild);
+  if (best) head.append(best);
+  return [head, h('section', { class: 'card' },
     h('div', { class: 'card-head' }, h('div', { class: 'toolbar' }, tabs, filter && h('div', { class: 'end' }, filter))),
     board.rows.length ? boardTable(board) : emptyState('trophy', 'Nobody is ranked here yet', 'The board fills as characters play.'),
     h('div', { class: 'card-foot' }, h('span', null, mono(num(board.rows.length)), ' ranked · top 100 shown'), h('span', null, current.score)))];
