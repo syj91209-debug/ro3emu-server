@@ -10,8 +10,8 @@ namespace Ro3Emu.Server.Data.Config;
 /// <list type="bullet">
 /// <item>The Starlight Shop: the client ships the shop tab (ShopConfig 24: class 503, function 70511, currency 1250718
 /// Starlight Stone) without a commodity. It sells the Phoenix suit piece by piece and two mounts.</item>
-/// <item>The guild shop (class 260, paid with contribution 500) sells the vouchers of the Meow Go costume and the cat
-/// tail, once per character like its other rows.</item>
+/// <item>The guild shop (ShopConfig 2701: class 2701, paid with the player's own Guild Contribution 102) sells the
+/// vouchers of the Meow Go costume and the cat tail, each once per character for life.</item>
 /// <item>The treasure draw's red group 202 also holds a Starlight Stone, as likely as all its red scrolls together (28).
 /// It has no other source.</item>
 /// <item>The Limited-Time Pool (PetIncubationSlotConfig 10008, draw 109) names pet 33401 as its boosted pet but the
@@ -29,7 +29,7 @@ internal static class AddedRows
     /// <summary>ShopConfig 24 _iClassID. Its rows sell one look each, never the suit's other pieces.</summary>
     internal const long StarlightClass = 503;
 
-    private const int StarlightStone = 1250718, Contribution = 500, GuildShopClass = 260;
+    private const int StarlightStone = 1250718, Contribution = 102, GuildShopClass = 2701;
 
     /// <summary>PetIncubationSlotConfig 10008 _iUpPetID, and the DrawPoolConfig row that puts it into the pool.</summary>
     internal const int LimitedPet = 33401, LimitedPetRow = 1718;
@@ -102,6 +102,7 @@ internal static class AddedRows
         Look(6, 20060010, 3), // its face paint
         Look(7, 60040031, 1), // crab mount
         Look(8, 60050010, 5), // Sun Chariot mount
+        // First sold in the monster hunt shop (class 260), whose ids these are: a role's purchase count is kept by id.
         Commodity(26121, GuildShopClass, 21, look: 0, item: 3993403, limit: 1, Contribution, 50000), // Meow Go costume
         Commodity(26122, GuildShopClass, 22, look: 0, item: 3025503, limit: 1, Contribution, 30000), // cat tail
     ];

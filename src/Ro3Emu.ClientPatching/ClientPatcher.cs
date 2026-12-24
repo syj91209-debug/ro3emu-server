@@ -75,7 +75,7 @@ public static class ClientPatcher
     internal const string MarkerNamespace = "Ro3Emu", MarkerType = "PatchedByRo3Emu";
 
     /// <param name="purchaseUrl">Where the client's purchase links go (<see cref="OpenUrlPatch"/>); null: they open nothing.</param>
-    /// <param name="translate">false: the client keeps its own Chinese texts and images (<see cref="Extra"/>).</param>
+    /// <param name="translate">false: the client keeps its own Chinese texts (<see cref="Extra"/>).</param>
     public static void Patch(string clientDir, string serverBaseUrl, string publicKeyPem, string? hooksDll = null, string? locDll = null, string? purchaseUrl = null,
         bool translate = true)
     {
@@ -114,7 +114,8 @@ public static class ClientPatcher
     /// redirect: with no purchase address the publisher's store links open nothing (issue #147).
     /// Without <paramref name="translate"/> the translation's edits are left out: the sinks map nothing and only take out the
     /// developers' note to translators (<see cref="TextSink.Plain"/>), and the sid fallback (<see cref="TextSink.PatchLanguageGet"/>)
-    /// and the English images (<see cref="ImageSwapPatch"/>) are not patched in.
+    /// is not patched in. The images are swapped either way (<see cref="ImageSwapPatch"/>): the added goods and the
+    /// reopened looks draw their icons through it.
     /// </summary>
     internal static Func<ModuleDefinition, string>? Extra(string file, string hooksDll, string locDll, bool translate = true) => file switch
     {
@@ -124,7 +125,7 @@ public static class ClientPatcher
         "Unity.TextMeshPro.dll" => m => TextSink.PatchTmp(m, locDll, hooksDll, translate),
         "HUD.dll" => m => TextSink.PatchHud(m, locDll, translate),
         "HappyEngine.Resource.dll" => m => TextSink.PatchLauncher(m, locDll, translate),
-        "UnityEngine.UI.dll" when translate => m => ImageSwapPatch.Patch(m, hooksDll),
+        "UnityEngine.UI.dll" => m => ImageSwapPatch.Patch(m, hooksDll),
         "UnityEngine.CoreModule.dll" => m => OpenUrlPatch.Patch(m, hooksDll),
         _ => null,
     };

@@ -4,7 +4,7 @@ using Mono.Cecil.Cil;
 namespace Ro3Emu.ClientPatching;
 
 /// <summary>
-/// UnityEngine.UI.dll -> Ro3Emu.ClientHooks TextureSwap (English art for Chinese-text images):
+/// UnityEngine.UI.dll -> Ro3Emu.ClientHooks TextureSwap (icons of our own, English art for Chinese-text images):
 /// RawImage.set_texture / Image.set_sprite map their argument, and Graphic.OnEnable reports the graphic so images a
 /// prefab serialized are swapped too. All three are plain calls at method entry; the hook returns the argument
 /// unchanged for everything it has no replacement for.
