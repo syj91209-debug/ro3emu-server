@@ -86,11 +86,24 @@ public sealed partial class AuctionService(AuctionStore store, RoleStore roles, 
             try { await MarkDungeonRunReadyAsync(id); }
             catch (Exception e) { log.LogWarning(e, "Dungeon auction ready marker retry deferred for {Run}", id); }
         }
-        foreach (var run in (await store.PendingRunsAsync()).Where(r => r.Ready)) await FinalizeDungeonRunAsync(run.Id);
-        await ProcessPrebuysAsync();
+        // Every run and lot is a step of its own: one that cannot go on waits for the next pass and holds up no other.
+        int failed = 0;
+        async Task StepAsync(string step, long id, Func<Task> work)
+        {
+            try { await work(); }
+            catch (OperationCanceledException) { } // a participant is handing over, or in recovery until a restart
+            catch (Exception e)
+            {
+                if (failed++ == 0) log.LogError(e, "Auction sweep: {Step} {Id} failed, retried on the next pass", step, id); // one trace a pass
+            }
+        }
+        foreach (var run in (await store.PendingRunsAsync()).Where(r => r.Ready))
+            await StepAsync("publishing run", run.Id, () => FinalizeDungeonRunAsync(run.Id));
+        await StepAsync("prebuys", 0, ProcessPrebuysAsync);
         foreach (var row in (await store.OpenItemsAsync()).Where(r => r.End <= Now
             && (r.SettlementRecoveryReason.Length == 0 || SettlesPastDeletedRoles(r))))
-            await SettleAsync(row.Id);
+            await StepAsync("settling lot", row.Id, () => SettleAsync(row.Id));
+        if (failed > 1) log.LogError("Auction sweep: {Failed} steps failed in one pass", failed);
     }
 
     public async Task LoginAsync(GameSession s)
