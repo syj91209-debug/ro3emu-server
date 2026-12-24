@@ -40,6 +40,7 @@
     <Compile Include="..\Ro3Emu.ClientHooks\VoiceClip.cs" Link="Voice\VoiceClip.cs" />
     <!-- The custom avatar messages and picture check, shared with the client hooks like the voice clip. -->
     <Compile Include="..\Ro3Emu.ClientHooks\AvatarProtocol.cs" Link="Game\Social\AvatarProtocol.cs" />
+    <Compile Include="..\Ro3Emu.ClientHooks\ChristmasScript.cs" Link="Game\Activities\ChristmasScript.cs" />
     <!-- The translators' note taken out of the Chinese texts: one rule for the server's texts and the client's text sink. -->
     <Compile Include="..\Ro3Emu.Loc\TranslatorNote.cs" Link="Data\TranslatorNote.cs" />
   </ItemGroup>

@@ -154,6 +154,7 @@ namespace Ro3Emu.ClientHooks
                 GraphicsEnhancer.Install(global);
                 PreheatPanel.Install(manager, global);
                 CustomAvatars.Install(manager, global);
+                ChristmasLetters.Install(Module(manager, global, "lc_interactactions"));
                 // Last: requiring the panel's module pulls in lc_auctionserver and friends, and a throw there must not skip
                 // the installs above.
                 AuctionPanel.Install(Module(manager, global, "ui_sys_dungeon_auctionpanelctrl"));

@@ -15,6 +15,10 @@ public sealed partial class AccountStore
     /// <summary>Whether a Kafra Points change was recorded under <paramref name="key"/>.</summary>
     public Task<bool> HasKafraKeyAsync(string key) => ReadAsync<bool>(new KafraKeySeenRead(key));
 
+    /// <summary>The ledger keys of <paramref name="account"/>'s own changes that start with <paramref name="prefix"/>.</summary>
+    public Task<List<string>> ReadKafraKeysAsync(string account, string prefix) =>
+        ReadAsync<List<string>>(new KafraKeysRead(account, prefix));
+
     /// <summary>The accounts whose ledger has no row under <paramref name="prefix"/> followed by their name.</summary>
     public Task<List<string>> ReadKafraKeyMissingAsync(string prefix) => ReadAsync<List<string>>(new KafraKeyMissingRead(prefix));
 

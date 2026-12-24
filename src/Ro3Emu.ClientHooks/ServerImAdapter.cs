@@ -16,7 +16,7 @@ namespace Ro3Emu.ClientHooks
     /// Up: game message 77010; down: game message 77011.
     /// Its per-frame pump and receive hook also carry the voice relay ticket (77016) and pump (VoiceClient), and chat voice
     /// messages: cmd 5-9 are answered by VoicePtt once the server has said it takes them (77017, 77019), and the custom
-    /// avatar messages 77090-77093 (CustomAvatars).
+    /// avatar messages 77090-77093 (CustomAvatars) and the Christmas event's 77094 (ChristmasLetters).
     /// </summary>
     public sealed class ServerImAdapter : Obf_ci
     {
@@ -51,6 +51,7 @@ namespace Ro3Emu.ClientHooks
             _status.Enqueue(StatusLoginSucc);
             _imLoggedIn = true;
             CustomAvatars.LoggedIn();
+            ChristmasLetters.LoggedIn();
         }
 
         /// <summary>Send: remember Lua's reply callback (all replies and pushes go through it), forward the command.</summary>
@@ -78,6 +79,7 @@ namespace Ro3Emu.ClientHooks
             AttachHook();
             if (_imLoggedIn && _hooked != null) VoicePtt.AskServer();
             CustomAvatars.Pump();
+            ChristmasLetters.Pump();
             int n = 0;
             while (n++ < MaxPerFrame && _status.TryDequeue(out uint status))
             {
@@ -104,6 +106,7 @@ namespace Ro3Emu.ClientHooks
             PetCampBonus.ResetSession();
             GuildOverhead.ResetSession();
             CustomAvatars.LoggedOut();
+            ChristmasLetters.LoggedOut();
         }
 
         public void Obf_mkD()
@@ -120,6 +123,7 @@ namespace Ro3Emu.ClientHooks
             ChatCooldown.ResetSession();
             PetCampBonus.ResetSession();
             CustomAvatars.LoggedOut();
+            ChristmasLetters.LoggedOut();
         }
 
         /// <summary>Same hand-off as the Tencent adapter: cmd, length, pinned pointer, error code in the shared array.</summary>
@@ -154,6 +158,7 @@ namespace Ro3Emu.ClientHooks
             _hooked = client;
             VoicePtt.Reset(); // a new connection: its server is asked again
             CustomAvatars.ResetConnection();
+            ChristmasLetters.ResetConnection();
             Debug.Log("[Ro3Emu.Chat] hooked HappyEngineClient.OnMsgReceived");
         }
 
