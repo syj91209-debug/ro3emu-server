@@ -35,7 +35,8 @@ namespace Ro3Emu.ClientHooks
     /// <item>The party auction panel keeps its close buttons when its _init raises a Lua error (AuctionPanel).</item>
     /// <item>The market gets Buy tabs for totem skill books, Divine Totems and materials (TradeTabs, injected with PassChallenges).</item>
     /// <item>Custom avatars: the head outfit 990001 and the pictures drawn for it (CustomAvatars, its row injected with PassChallenges).</item>
-    /// <item>The six looks this build switches off are in the wardrobe, with icons (ReopenedLooks, injected with PassChallenges).</item>
+    /// <item>The six looks this build switches off are in the wardrobe, with icons, and their vouchers draw theirs
+    /// outside the item widgets' runtime atlas (ReopenedLooks, injected with PassChallenges).</item>
     /// <item>The Limited-Time Pool's Hatching Notes list its boosted pet at 30% (LimitedPetPool, injected with PassChallenges).</item>
     /// <item>The title ranks show the attributes this server gives them (TitleAttributes, injected with PassChallenges).</item>
     /// <item>The Lua info logs that cost frames in Auto-Battle are off (LuaLogs).</item>
@@ -119,6 +120,7 @@ namespace Ro3Emu.ClientHooks
                 if (param != null) param.Obf_luA<string, object>("StallsNameCharacterLimit", (long)StallNameMaxLength);
                 _doneEnv = env;
                 PatchCountdowns(manager, global);
+                ReopenedLooks.Install(item);
                 var functionHelper = Module(manager, global, "lc_functionhelper");
                 FeedbackButton.Install(global, functionHelper);
                 MailTab.Install(manager, global, functionHelper);
