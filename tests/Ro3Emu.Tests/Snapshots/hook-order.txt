@@ -391,7 +391,7 @@ SceneService.BeforeSelf (3)
   WardrobeService.ReconcileAsync
   MountService.ReconcileAsync
   InstanceService.RecoverOnReturnAsync
-SceneService.Leaving (29)
+SceneService.Leaving (30)
   CombatService.ClearSkillsAsync
   BuffService.ClearOnSceneAsync
   SkillCastingService.ClearSceneSkillProtocolAsync
@@ -408,6 +408,7 @@ SceneService.Leaving (29)
   CasualBattleService.<HookArena> lambda
   FestivalService.LeavingAsync
   TrainingService.<.ctor> lambda
+  ChristmasLettersService.LeavingAsync
   WildAfkService.<.ctor> lambda
   TerritoryWarsService.LeavingAsync
   FactionWorldService.GloryLeavingAsync
@@ -423,7 +424,7 @@ SceneService.Leaving (29)
   EmojiService.LeavingAsync
 SceneService.LineSwitchChecks (1)
   WorldInteractionService.<.ctor> lambda
-SceneService.Loaded (29)
+SceneService.Loaded (30)
   MountService.RemountOnArrivalAsync
   DungeonService.LoadedAsync
   ScriptedDungeonService.GiveLopeAsync
@@ -434,6 +435,7 @@ SceneService.Loaded (29)
   CasualBattleService.LoadedAsync
   FestivalService.LoadedAsync
   TrainingService.LoadedAsync
+  ChristmasLettersService.LoadedAsync
   GuildTechService.SyncAsync
   GuildHomeService.StatuesLoadedAsync
   GuildCampfireService.LoadedAsync
@@ -459,8 +461,9 @@ SceneService.PlayerEntering (0)
 SceneService.PublicLineOpened (2)
   MvpService.ActivateLine
   StallsService.ActivateLine
-SceneService.Resync (2)
+SceneService.Resync (3)
   AdventureActivityService.ReloadConchesAsync
+  ChristmasLettersService.ResyncAsync
   WorldEffectsService.ReplayAsync
 SeasonService.ScheduleChanged (1)
   NewActivityService.InvalidateAllSchedules

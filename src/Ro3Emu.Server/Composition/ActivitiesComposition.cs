@@ -55,6 +55,11 @@ internal static class ActivitiesComposition
         AddLifecycle<FestivalService>();
         AddLifecycle<TrainingService>();
         AddLifecycle<LotteryService>();
+
+        services.AddSingleton<ChristmasLettersService>();
+        services.AddSingleton<Game.Messaging.INpcInteractionHandler>(sp => sp.GetRequiredService<ChristmasLettersService>());
+        services.AddSingleton<Game.Messaging.IMessageModule>(sp => sp.GetRequiredService<ChristmasLettersService>());
+        AddLifecycle<ChristmasLettersService>();
     }
 
     public static void WireActivities(WebApplication app)
@@ -80,6 +85,7 @@ internal static class ActivitiesComposition
             timedBattles, app.Services.GetRequiredService<SkillService>(), app.Services.GetRequiredService<MountService>());
         app.Services.GetRequiredService<FestivalService>();
         app.Services.GetRequiredService<TrainingService>();
+        app.Services.GetRequiredService<ChristmasLettersService>().Wire();
     }
 
     public static void WireMvp(WebApplication app)
@@ -107,6 +113,8 @@ internal static class ActivitiesComposition
 
         gm.Register("casual", "open|close|start|at <s> (Mock Battle test aid: sign-ups outside the window, start the battle now"
             + " (alone while open), jump the own match to <s> seconds after its start)", casual.GmAsync);
+
+        gm.Register("xmas", ChristmasLettersService.GmUsage, app.Services.GetRequiredService<ChristmasLettersService>().GmAsync);
 
         gm.Register("rift", "| new | party [min] | <star 1-6> [boss name] (Rift Crisis test aid: status, new round, "
             + "smallest party, or a stone next to you)", rifts.RiftGmAsync);

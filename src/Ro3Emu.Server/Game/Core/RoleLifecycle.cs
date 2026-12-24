@@ -137,6 +137,7 @@ public static class RoleLifecycleOrder
     public const int MoveCombatWalked = 80; // Swift Warg's dash on the next walk
     public const int MoveEmoji = 90;
     public const int MoveDungeons = 100; // scripted scene regions and points
+    public const int MoveChristmasLetters = 110; // the event's NPCs come and go with the distance
 
     // ---- Leave (step names match RoleSessionService.CleanupFailureForTest) ----
     public const int LeaveScene = 10;

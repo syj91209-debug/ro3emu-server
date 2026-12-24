@@ -121,6 +121,26 @@ internal sealed class KafraKeySeenRead(string key) : DbReadPlan
     }
 }
 
+/// <summary>The keys of an account's kafra_ledger rows that start with <c>prefix</c>, oldest first.</summary>
+internal sealed class KafraKeysRead(string account, string prefix) : DbReadPlan
+{
+    internal override int Bytes => 2048 + Encoding.UTF8.GetByteCount(account) + Encoding.UTF8.GetByteCount(prefix);
+    internal override string Label => "kafra/keys";
+    internal override object? Execute(SqliteConnection db, SqliteTransaction tx)
+    {
+        using var cmd = DbSql.Command(db, tx, """
+            SELECT source_key FROM kafra_ledger
+            WHERE account = $account AND substr(source_key, 1, length($prefix)) = $prefix ORDER BY entry_id
+            """);
+        cmd.Parameters.AddWithValue("$account", account);
+        cmd.Parameters.AddWithValue("$prefix", prefix);
+        using var reader = cmd.ExecuteReader();
+        var keys = new List<string>();
+        while (reader.Read()) keys.Add(reader.GetString(0));
+        return keys;
+    }
+}
+
 /// <summary>The accounts with no kafra_ledger row under their own key (<c>prefix</c> followed by the account name), by name.</summary>
 internal sealed class KafraKeyMissingRead(string prefix) : DbReadPlan
 {
