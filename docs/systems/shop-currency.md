@@ -29,8 +29,8 @@ opens the function (`OpenContent.Functions`) and adds rows to the tables of a cl
 | 5030006 | Phoenix face paint 20060010 | 3 |
 | 5030007 | crab mount 60040031 | 1 |
 | 5030008 | Sun Chariot mount 60050010 | 5 |
-| 26121 (guild shop, class 260) | Meow Go costume voucher 3993403, once per character | 50,000 Guild Contribution (500) |
-| 26122 (guild shop, class 260) | cat tail voucher 3025503, once per character | 30,000 Guild Contribution (500) |
+| 26121 (guild shop, class 2701) | Meow Go costume voucher 3993403, once per character | 50,000 Guild Contribution (102) |
+| 26122 (guild shop, class 2701) | cat tail voucher 3025503, once per character | 30,000 Guild Contribution (102) |
 | `DrawPoolConfig` 20308 (group 202, weight 28) | the Starlight Stone in the treasure draw, as likely as all red scrolls together | |
 
 | Rule | Where |
@@ -39,6 +39,10 @@ opens the function (`OpenContent.Functions`) and adds rows to the tables of a cl
 | A costume bought in class 503 unlocks only itself. Elsewhere a suit's costume includes its pieces | `ShopService.WholeSuit`, `WardrobeService.BuyFromShopLockedAsync` |
 | The client gets the same rows, and its shop and pool lists are built again | `StarlightShop.Inject` (client hooks) |
 | The draw's guarantee is a Starlight Stone or a red enchant scroll at even odds; the client's text 40996 promises the stone alone, so it names both in Chinese and English (owner's decision, 2026-12-23) | `StarlightShop.Relabel` (client hooks) |
+
+The guild shop is `ShopConfig` 2701 (`enum_GuildBuildingShopClassID.GuildShop`, function 1342), bought with 82332 like any
+shop; the Marketplace 2702 beside it spends the guild's own funds (104) with 32301. Until 2026-12-24 the two vouchers were
+in class 260, the monster hunt shop, for its badges (500). They keep their ids, so a purchase made there still counts.
 
 The two lists of rows must stay in step. A client without the hook hides the tab, since the tab has no commodity there.
 Selecting the costume previews the whole suit (`UI_Sys_AppearanceShopWidgetCtrl.ShowAppearanceEffect`), and the buy button

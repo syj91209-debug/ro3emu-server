@@ -33,7 +33,8 @@ costume), 50050406 (cat tail), 60040032 (cat cart) and 60060010 (Starshatter Dra
 | The six are accepted like any other look: unlocked by their items, worn, saved in plans, lit with their mounts | `ReopenedLooks.Listed` (server), used by `WardrobeService.Validate` and `WardrobeService.Mounts.cs` |
 | 31188 refuses a look with `_iSyntheticMethod` 1, the dragon: its Lord's Mane pays for the ceremony in [starshatter.md](starshatter.md) **(inferred)** | `WardrobeService.RedeemAsync` |
 | The wardrobe lists them: `Lua_CFG_WardRobeConfig.ctor`, the only reader of `_iDisable`, runs again after the rows are changed | `ReopenedLooks.Inject` (client hooks) |
-| Five get icons of their own; the dragon keeps `wardrobe_icon_mount_dragon` | `src/Ro3Emu.ClientHooks/Textures/item_10112*.png` through `TextureSwap` |
+| Five get icons of their own; the dragon keeps `wardrobe_icon_mount_dragon` | `src/Ro3Emu.ClientHooks/Textures/item_10112*.png` through `TextureSwap`, which `ImageSwapPatch` installs in every language |
+| The item widgets copy an icon into a runtime atlas and draw it as a nameless sprite, which `TextureSwap` cannot match, so the vouchers name no atlas | `ReopenedLooks.Install` (client hooks), over `LC_ItemShowFunc.GetDynamicAtlasName` |
 
 Without the hook a player can still wear an unlocked one, but the wardrobe does not show it. Items unlock the costume
 (3993403, 3993404), the tail (3025503) and the dragon (1501004). The Starlight Shop sells the Phoenix pieces and the

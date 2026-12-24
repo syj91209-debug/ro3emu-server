@@ -232,12 +232,12 @@ public sealed class ClientPatcherTests : IDisposable
     }
 
     [Fact]
-    public void WithoutTranslationTheImageDllKeepsItsCode()
+    public void TheImagesAreSwappedInEveryLanguage()
     {
-        // --lang zh-CN: the client's own images, so the English ones are not patched in.
+        // The reopened looks and their vouchers have icons only through TextureSwap, in a Chinese client too.
         Assert.Contains("UnityEngine.UI.dll", ClientPatcher.PatchedFiles);
         Assert.NotNull(ClientPatcher.Extra("UnityEngine.UI.dll", "hooks.dll", "loc.dll"));
-        Assert.Null(ClientPatcher.Extra("UnityEngine.UI.dll", "hooks.dll", "loc.dll", translate: false));
+        Assert.NotNull(ClientPatcher.Extra("UnityEngine.UI.dll", "hooks.dll", "loc.dll", translate: false));
     }
 
     [Theory]

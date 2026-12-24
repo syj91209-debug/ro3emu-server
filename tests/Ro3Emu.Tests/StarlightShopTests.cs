@@ -15,8 +15,9 @@ namespace Ro3Emu.Tests;
 /// </summary>
 public sealed class StarlightShopTests : IAsyncLifetime
 {
-    private const int Stone = 1250718, Contribution = 500;
+    private const int Stone = 1250718, Contribution = 102;
     private const int Clothes = 5030001, Hair = 5030002, Chariot = 5030008, CostumeVoucher = 26121, TailVoucher = 26122;
+    private const long GuildShopClass = 2701; // enum_GuildBuildingShopClassID.GuildShop
     private const int ClothesLook = 40060010, HairLook = 70060010, ChariotLook = 60050010;
     private TestServer _server = null!;
 
@@ -95,6 +96,20 @@ public sealed class StarlightShopTests : IAsyncLifetime
         Assert.Equal((1L, 1L), (Count(alice, 3993403), Count(alice, 3025503)));
         Assert.NotEqual(0, await Buy(alice, (CostumeVoucher, 50000)));
         Assert.Equal(opening - 80000, Count(alice, Contribution));
+    }
+
+    [ClientDataFact]
+    public void EveryAddedCommodityIsPaidInTheCurrencyItsShopShows()
+    {
+        var data = _server.Service<GameData>();
+        foreach (int id in Enumerable.Range(Clothes, 8).Concat([CostumeVoucher, TailVoucher]))
+        {
+            var row = data.Row("ShopCommodityConfig", id)!.Value;
+            var shop = Assert.Single(data.Table("ShopConfig").Values, s => GameData.Int(s, "_iClassID") == GameData.Int(row, "_iClassID"));
+            Assert.Equal(row.GetProperty("_kItemPerPrice")[0].GetInt64(), Assert.Single(shop.GetProperty("_kCurrencyDisplay").EnumerateArray()).GetInt64());
+        }
+        Assert.Equal(GuildShopClass, GameData.Int(data.Row("ShopCommodityConfig", CostumeVoucher)!.Value, "_iClassID"));
+        Assert.Equal(GuildShopClass, GameData.Int(data.Row("ShopCommodityConfig", TailVoucher)!.Value, "_iClassID"));
     }
 
     [ClientDataFact]

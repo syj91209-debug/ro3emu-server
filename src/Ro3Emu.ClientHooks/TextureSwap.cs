@@ -7,8 +7,9 @@ using UnityEngine.UI;
 namespace Ro3Emu.ClientHooks
 {
     /// <summary>
-    /// Replacements for UI images, e.g. English versions of images that bake Chinese text (result banners, season and
-    /// event titles ...). Replacements are PNGs named after the original texture / sprite, embedded in this DLL from
+    /// Replacements for UI images: the icons of the reopened looks and their vouchers (<see cref="ReopenedLooks"/>), in
+    /// every language, and English versions of images that bake Chinese text (result banners, season and event titles
+    /// ...). An embedded English image would show in a Chinese client too: the patch is the same. Replacements are PNGs named after the original texture / sprite, embedded in this DLL from
     /// Textures/ (tools/ClientTextures renders them from a dump of your own client; none are distributed with the
     /// source). A texture without a replacement is drawn as the client ships it.
     /// The patcher makes UnityEngine.UI call in here (ClientTools ImageSwapPatch):

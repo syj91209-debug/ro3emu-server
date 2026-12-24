@@ -6,14 +6,14 @@ namespace Ro3Emu.ClientHooks
     /// The rows the server adds to the client's tables. Fork addition, the owner's decision of 2026-12-22; the server
     /// holds the same rows (Ro3Emu.Server.Data.Config.AddedRows), so keep the two in step.
     /// The client ships the Starlight Shop tab (ShopConfig 24, class 503) without a commodity, and a shop tab without
-    /// one is not shown. It gets the Phoenix suit piece by piece and two mounts; the guild shop (class 260) gets the
+    /// one is not shown. It gets the Phoenix suit piece by piece and two mounts; the guild shop (class 2701) gets the
     /// vouchers of the Meow Go costume and the cat tail; the treasure draw's red group 202 gets the Starlight Stone.
     /// Lua_CFG_ShopCommodityConfig and Lua_CFG_DrawPoolConfig build their lists from the rows in ctor, starting from
     /// empty ones, so ctor runs once more after the rows are in (as in ReopenedLooks).
     /// </summary>
     internal static class StarlightShop
     {
-        private const long StarlightStone = 1250718, Contribution = 500, StarlightClass = 503, GuildShopClass = 260;
+        private const long StarlightStone = 1250718, Contribution = 102, StarlightClass = 503, GuildShopClass = 2701;
 
         // The Phoenix hair's own icon is a placeholder; these are sprites no config row names (TextureSwap).
         private const string HairMale = "item_1011215.png", HairFemale = "item_1011216.png";
